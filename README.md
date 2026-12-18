@@ -9,6 +9,8 @@
   https://github.com/HappyHackingSpace/privacy-policy-analyzer/network
 )
 
+English · [Kurmancî](README.kmr.md)
+
 Analyze a website's privacy policy end-to-end: **auto-discover** the policy URL, **fetch** clean text
 (HTTP first, Selenium fallback), **chunk** the content, **evaluate** it via an LLM with a structured rubric,
 and **aggregate** category scores into an overall score with strengths, risks, red flags, and recommendations.
