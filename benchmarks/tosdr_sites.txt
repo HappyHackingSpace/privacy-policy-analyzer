@@ -1,0 +1,36 @@
+# Services ToS;DR marked comprehensively reviewed when this list was made (2026-12).
+# Grades are looked up live at run time; sites that lose that status are skipped.
+# Usage: uv run ppa-bench benchmarks/tosdr_sites.txt
+
+# ToS;DR grade B
+wikipedia.org
+startpage.com
+qwant.com
+
+# ToS;DR grade C
+apple.com
+proton.me
+mozilla.org
+archive.org
+mastodon.social
+openai.com
+ecosia.org
+
+# ToS;DR grade D
+amazon.com
+dropbox.com
+reddit.com
+steampowered.com
+
+# ToS;DR grade E
+facebook.com
+instagram.com
+x.com
+google.com
+youtube.com
+discord.com
+whatsapp.com
+pinterest.com
+tiktok.com
+paypal.com
+openstreetmap.org

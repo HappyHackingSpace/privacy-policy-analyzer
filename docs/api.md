@@ -17,6 +17,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Change Tracking](#change-tracking)
 - [GDPR Disclosure Checklist](#gdpr-disclosure-checklist)
 - [ToS;DR Cross-check](#tosdr-cross-check)
+- [Benchmark](#benchmark)
 - [HTTP API](#http-api)
 - [Browser Extension](#browser-extension)
 - [Environment Variables](#environment-variables)
@@ -265,6 +266,25 @@ against the text. This is a checklist of what the policy says, not legal advice.
 `grade` is `null` when ToS;DR has not graded the service; `tosdr` is `null` when the site is unknown,
 and `{"error": "ToS;DR is unavailable (HTTP 429)", "attribution": …}` when ToS;DR could not be asked
 (network error, rate limit, or invalid response).
+
+## Benchmark
+
+`ppa-bench` measures how often the analyzer agrees with ToS;DR's human-reviewed grades:
+
+```bash
+uv run ppa-bench benchmarks/tosdr_sites.txt              # privacy policy + terms, merged
+uv run ppa-bench benchmarks/tosdr_sites.txt --doc-type terms --json
+```
+
+For each listed site it looks up ToS;DR first and analyzes only sites ToS;DR marks as comprehensively
+reviewed, so the others cost no LLM calls. With the default `--doc-type both`, the category classes of
+the privacy policy and the terms are merged into one service grade with the [same rules](#letter-grade),
+because ToS;DR grades the whole service. The result reports exact agreement, agreement within one
+grade, mean error in grade steps, and a confusion table (`{tosdr_grade: {our_grade: count}}`). Sites where
+one of the documents could not be analyzed are reported as `partial` and left out of the metrics.
+ToS;DR queries are spaced by `--pause` seconds (default 2) and retried with backoff when rate-limited.
+Results are cached like any other run, so re-running after a model or prompt change only re-analyzes
+what changed.
 
 ## HTTP API
 
