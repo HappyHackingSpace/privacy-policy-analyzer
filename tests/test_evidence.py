@@ -72,3 +72,18 @@ def test_aggregate_keeps_only_verified_quotes():
     agg = aggregate_chunk_results([item, dict(item)])
     assert agg["category_scores"]["retention_and_deletion"]["evidence"] == ["for 30 days after deletion."]
     assert agg["evidence_check"] == {"verified": 2, "rejected": 2}
+
+
+def test_quote_without_list_bullets_matches_bulleted_source():
+    # Real case (TikTok terms, llama3.2): the model dropped the "- " bullets when quoting.
+    source = (
+        "6.2 TikTok's rights\nWe can suspend or terminate your account at any time and without prior "
+        "notice to you, if:\n- we believe you breach these Terms;\n- the law requires us to do so; or\n"
+        "\u2022 we need to deal with a security issue."
+    )
+    quote = (
+        "We can suspend or terminate your account at any time and without prior notice to you, if: "
+        "we believe you breach these Terms; the law requires us to do so; or we need to deal with a security issue."
+    )
+    assert is_verbatim(quote, source)
+    assert not is_verbatim("We can suspend your account if we feel like it.", source)

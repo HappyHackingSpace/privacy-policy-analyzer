@@ -3,7 +3,7 @@
 LLMs paraphrase and occasionally invent quotes. A quote only counts as evidence
 when it matches the excerpt it was drawn from, after normalizing the differences
 that HTML extraction and model output routinely introduce (case, whitespace,
-curly quotes, dashes, and ellipses marking omitted text).
+curly quotes, dashes, list bullets, and ellipses marking omitted text).
 """
 
 import re
@@ -21,14 +21,17 @@ _TRANSLATE = str.maketrans(
     }
 )
 _WS = re.compile(r"\s+")
+# Extracted text keeps list bullets ("if: - we believe ...") that models drop when quoting.
+_BULLET = re.compile(r"(?:^|(?<=\s))[-*\u2022\u00b7](?=\s)")
 _ELLIPSIS = re.compile(r"\s*(?:\.\.\.|\u2026|\[\.\.\.\]|\[\u2026\])\s*")
 # Fragments shorter than this match too easily to prove anything.
 _MIN_FRAGMENT = 12
 
 
 def normalize(text: str) -> str:
-    """Fold case, Unicode forms, punctuation variants, and whitespace."""
+    """Fold case, Unicode forms, punctuation variants, list bullets, and whitespace."""
     text = unicodedata.normalize("NFKC", text or "").translate(_TRANSLATE)
+    text = _BULLET.sub(" ", text)
     return _WS.sub(" ", text).strip().casefold()
 
 
