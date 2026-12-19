@@ -137,13 +137,23 @@ def _head_ok(url: str, timeout: int = 3) -> bool:
             allow_redirects=True,
             headers=_DEFAULT_HEADERS,
         )
-        if 200 <= r.status_code < 300:
-            return True
-        if r.status_code in (301, 302, 303, 307, 308):
-            return True
-        return False
+        if r.status_code in _HEAD_REFUSED:
+            # Some servers and CDNs refuse HEAD but serve GET (help.netflix.com: 403).
+            # Stream so only the headers are read.
+            with _session.get(
+                url, timeout=timeout, allow_redirects=True, headers=_DEFAULT_HEADERS, stream=True
+            ) as r:
+                return _exists(r.status_code)
+        return _exists(r.status_code)
     except Exception:
         return False
+
+
+_HEAD_REFUSED = {403, 405, 501}
+
+
+def _exists(status_code: int) -> bool:
+    return 200 <= status_code < 300 or status_code in (301, 302, 303, 307, 308)
 
 
 def _extract_text_http(url: str) -> str | None:
