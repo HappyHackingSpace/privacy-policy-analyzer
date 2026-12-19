@@ -194,3 +194,10 @@ def test_analyze_verifies_evidence_against_chunk_text(monkeypatch):
         "We delete inactive accounts after two years."
     ]
     assert result.category_scores["security_and_breach"]["evidence"] == []
+
+
+def test_summary_includes_grade():
+    r = _result()
+    r.aggregate["grade"] = "B"
+    assert r.grade == "B"
+    assert r.to_dict(report="summary")["grade"] == "B"

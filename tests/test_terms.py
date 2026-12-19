@@ -112,5 +112,7 @@ def test_unaddressed_terms_categories_do_not_count_as_zero():
     )
     assert agg["overall_score"] == pytest.approx(expected * 10, abs=0.01)
     assert [k for k, _ in agg["top_risks"]] == ["billing_renewal_and_refunds", "dispute_resolution", "liability_and_indemnity"]
-    assert agg["category_scores"]["changes_and_notice"]["score"] is None
+    assert agg["category_scores"]["changes_and_notice"] == {
+        "score": None, "class": "not_addressed", "weight": w["changes_and_notice"], "rationale": "", "evidence": []
+    }
     assert agg["category_scores"]["billing_renewal_and_refunds"]["rationale"] == "No refunds on renewal."

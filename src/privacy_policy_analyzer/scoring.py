@@ -1,5 +1,7 @@
 from typing import Any
 
+from privacy_policy_analyzer.grading import classify, letter_grade
+
 __all__ = ["SCORING_WEIGHTS", "TERMS_SCORING_WEIGHTS", "WEIGHTS_BY_DOC_TYPE", "aggregate_chunk_results"]
 
 SCORING_WEIGHTS: dict[str, int] = {
@@ -112,15 +114,18 @@ def aggregate_chunk_results(
     weighted_sum = 0.0
     total_weight = 0
 
+    point_classes: list[str] = []
     for cat, weight in weights.items():
         if not per_cat[cat]:
             # A category the document never addresses is neither good nor bad: an absent
             # arbitration clause must not drag a terms score down to zero.
-            category_scores[cat] = {"score": None, "weight": weight, "rationale": "", "evidence": []}
+            category_scores[cat] = {"score": None, "class": "not_addressed", "weight": weight, "rationale": "", "evidence": []}
             continue
         s10 = round(_avg(per_cat[cat]), 2)
+        point_classes.append(classify(s10))
         category_scores[cat] = {
             "score": s10,
+            "class": point_classes[-1],
             "weight": weight,
             "rationale": rationales[cat][0] if rationales[cat] else "",
             "evidence": quotes[cat][:3],
@@ -140,6 +145,7 @@ def aggregate_chunk_results(
 
     return {
         "overall_score": overall_score,
+        "grade": letter_grade(point_classes),
         "confidence": confidence,
         "category_scores": category_scores,
         "top_strengths": strengths,
