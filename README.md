@@ -9,6 +9,8 @@
   https://github.com/HappyHackingSpace/privacy-policy-analyzer/network
 )
 
+English · [Kurmancî](README.kmr.md)
+
 Analyze a website's privacy policy end-to-end: **auto-discover** the policy URL, **fetch** clean text
 (HTTP first, Selenium fallback), **chunk** the content, **evaluate** it via an LLM with a structured rubric,
 and **aggregate** category scores into an overall score with strengths, risks, red flags, and recommendations.
@@ -280,6 +282,10 @@ We welcome contributions! Please see our
 - 🐛 **Bug Reports**: [GitHub Issues](https://github.com/HappyHackingSpace/privacy-policy-analyzer/issues)
 - 💬 **Discussions**: [GitHub Discussions](https://github.com/HappyHackingSpace/privacy-policy-analyzer/discussions)
 - 📧 **Contact**: [Happy Hacking Space](https://github.com/HappyHackingSpace)
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=HappyHackingSpace/privacy-policy-analyzer&type=Date)](https://star-history.com/#HappyHackingSpace/privacy-policy-analyzer&Date)
 
 ## License
 
