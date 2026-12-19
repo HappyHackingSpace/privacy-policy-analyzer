@@ -1,9 +1,10 @@
-"""Discovery of a site's privacy policy URL (links, sitemaps, common paths)."""
+"""Discovery of a site's legal document URLs (links, sitemaps, common paths)."""
 
 import gzip
 import io
 import re
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from urllib.parse import urljoin, urlparse
 
 import click
@@ -72,21 +73,121 @@ _COMMON_PATHS = [
     "/tr/gizlilik-politikasi",
 ]
 
+_TERMS_REGEX_PATTERNS = [
+    re.compile(r"terms[-_]?of[-_]?(?:service|use)\b", re.IGNORECASE),
+    re.compile(r"terms[-_]?and[-_]?conditions\b", re.IGNORECASE),
+    re.compile(r"\bterms/(?:service|use)\b", re.IGNORECASE),
+    re.compile(r"\buser-agreement\b", re.IGNORECASE),
+    re.compile(r"\b(?:tos|eula)\b", re.IGNORECASE),
+    re.compile(r"\bconditions-of-use\b", re.IGNORECASE),
+    re.compile(r"\bterms\b", re.IGNORECASE),
+    re.compile(r"\blegal\b", re.IGNORECASE),
+]
+
+_TERMS_CUES = (
+    "terms",
+    "user agreement",
+    "user-agreement",
+    "eula",
+    "conditions of use",
+    "conditions-of-use",
+    "kullanım koşulları",
+    "kullanim-kosullari",
+    "hizmet şartları",
+    "términos",
+    "terminos",
+    "termos de uso",
+    "nutzungsbedingungen",
+    "conditions générales",
+    "conditions d'utilisation",
+    "termini e condizioni",
+    "利用規約",
+    "服务条款",
+    "服務條款",
+    "이용약관",
+)
+
+_TERMS_KEYWORDS = [
+    "terms of service",
+    "terms of use",
+    "terms and conditions",
+    "user agreement",
+]
+
+_TERMS_COMMON_PATHS = [
+    "/terms",
+    "/terms-of-service",
+    "/terms-of-use",
+    "/terms-and-conditions",
+    "/tos",
+    "/legal/terms",
+    "/legal/terms-of-service",
+    "/policies/terms",
+    "/en/terms",
+    "/tr/kullanim-kosullari",
+]
+
+
+@dataclass(frozen=True)
+class DocumentProfile:
+    """Discovery cues for one legal document type.
+
+    Patterns are ordered by priority (lower index wins), cues decide whether a
+    URL or anchor is relevant at all, and keywords give an anchor-text bonus.
+    """
+
+    doc_type: str
+    patterns: tuple[re.Pattern[str], ...]
+    cues: tuple[str, ...]
+    keywords: tuple[str, ...]
+    common_paths: tuple[str, ...]
+
+
+PROFILES: dict[str, DocumentProfile] = {
+    "privacy": DocumentProfile(
+        "privacy",
+        tuple(_PRIVACY_REGEX_PATTERNS),
+        _PRIVACY_CUES,
+        tuple(_PRIVACY_KEYWORDS),
+        tuple(_COMMON_PATHS),
+    ),
+    "terms": DocumentProfile(
+        "terms",
+        tuple(_TERMS_REGEX_PATTERNS),
+        _TERMS_CUES,
+        tuple(_TERMS_KEYWORDS),
+        tuple(_TERMS_COMMON_PATHS),
+    ),
+}
+DOC_TYPES: tuple[str, ...] = tuple(PROFILES)
+
+_PRIVACY = PROFILES["privacy"]
+
+
+def get_profile(doc_type: str) -> DocumentProfile:
+    """Return the discovery profile for ``doc_type`` ("privacy" or "terms")."""
+    try:
+        return PROFILES[doc_type]
+    except KeyError:
+        raise ValueError(f"unknown doc_type {doc_type!r}; expected one of {DOC_TYPES}") from None
+
+
 # Priority/discovery configurations
 _NO_MATCH_PRIORITY = 999
 
 
-def _is_privacy_like(s: str) -> bool:
-    """Heuristic check for privacy-related terms in a string.
+def _is_document_like(s: str, profile: DocumentProfile = _PRIVACY) -> bool:
+    """Heuristic check for document-type cues in a string.
 
     Args:
-        s: The string to check for privacy cues.
+        s: The string to check.
+        profile: Which document type's cues to look for. Defaults to privacy.
 
     Returns:
-        True if any privacy cue is found in the string, False otherwise.
+        True if any cue of the profile is found in the string, False otherwise.
     """
     s = (s or "").lower()
-    return any(k in s for k in _PRIVACY_CUES)
+    return any(k in s for k in profile.cues)
 
 
 def _light_verify(url: str) -> bool:
@@ -125,8 +226,10 @@ def _get_sitemaps_from_robots(base_url: str) -> list[str]:
     return uniq
 
 
-def _fetch_sitemap_urls(url: str, max_urls: int = 50) -> list[str]:
-    """Return privacy-like URLs found in the sitemap (gz and index supported)."""
+def _fetch_sitemap_urls(
+    url: str, max_urls: int = 50, profile: DocumentProfile = _PRIVACY
+) -> list[str]:
+    """Return URLs matching the profile found in the sitemap (gz and index supported)."""
     r = _http_get(url)
     if not r:
         return []
@@ -147,13 +250,13 @@ def _fetch_sitemap_urls(url: str, max_urls: int = 50) -> list[str]:
             if i >= 5:
                 break
             child = (loc.text or "").strip()
-            urls.extend(_fetch_sitemap_urls(child, max_urls=max_urls))
+            urls.extend(_fetch_sitemap_urls(child, max_urls=max_urls, profile=profile))
             if len(urls) >= max_urls:
                 break
     else:
         for loc in root.findall(".//sm:loc", ns):
             u = (loc.text or "").strip()
-            if u and _is_privacy_like(u):
+            if u and _is_document_like(u, profile):
                 urls.append(u)
                 if len(urls) >= max_urls:
                     break
@@ -165,29 +268,36 @@ def _fetch_sitemap_urls(url: str, max_urls: int = 50) -> list[str]:
     return uniq
 
 
-def _get_url_priority(url: str) -> int:
+def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
     """Return the priority index of a URL based on regex patterns. Lower is better.
 
     Args:
         url: The URL to evaluate.
+        profile: Which document type's patterns to use. Defaults to privacy.
 
     Returns:
         The priority index (0-based) based on the matching regex pattern,
         or _NO_MATCH_PRIORITY if no pattern matches.
     """
-    for idx, pattern in enumerate(_PRIVACY_REGEX_PATTERNS):
+    for idx, pattern in enumerate(profile.patterns):
         if pattern.search(url):
             return idx
     return _NO_MATCH_PRIORITY
 
 
-def _collect_link_candidates(html_content: str, base_url: str, limit: int = 100) -> list[tuple[str, str]]:
-    """Collect all privacy-related link candidates from HTML.
+def _collect_link_candidates(
+    html_content: str,
+    base_url: str,
+    limit: int = 100,
+    profile: DocumentProfile = _PRIVACY,
+) -> list[tuple[str, str]]:
+    """Collect all link candidates for the profile's document type from HTML.
 
     Args:
         html_content: The HTML page content to extract links from.
         base_url: The base URL of the page to resolve relative URLs.
         limit: Maximum number of candidate links to collect. Defaults to 100.
+        profile: Which document type to collect links for. Defaults to privacy.
 
     Returns:
         List of (full_url, anchor_text) tuples, de-duplicated.
@@ -213,18 +323,18 @@ def _collect_link_candidates(html_content: str, base_url: str, limit: int = 100)
         anchor_text = (a.get_text(strip=True) or "").lower()
 
         # select candidates based on privacy-likeness or priority instead of just any link
-        url_priority = _get_url_priority(full_url)
-        anchor_priority = _get_url_priority(anchor_text)
+        url_priority = _get_url_priority(full_url, profile)
+        anchor_priority = _get_url_priority(anchor_text, profile)
         if (
-            _is_privacy_like(full_url)
-            or _is_privacy_like(anchor_text)
+            _is_document_like(full_url, profile)
+            or _is_document_like(anchor_text, profile)
             or url_priority < _NO_MATCH_PRIORITY
             or anchor_priority < _NO_MATCH_PRIORITY
         ):
             existing = candidates.get(full_url, "")
             if (
                 not existing
-                or (any(kw in anchor_text for kw in _PRIVACY_KEYWORDS) and not any(kw in existing for kw in _PRIVACY_KEYWORDS))
+                or (any(kw in anchor_text for kw in profile.keywords) and not any(kw in existing for kw in profile.keywords))
             ):
                 candidates[full_url] = anchor_text
         if len(candidates) >= limit:
@@ -233,43 +343,51 @@ def _collect_link_candidates(html_content: str, base_url: str, limit: int = 100)
     return [(url, text) for url, text in candidates.items()]
 
 
-def _score_candidate(url: str, anchor_text: str = "") -> tuple[int, int]:
+def _score_candidate(
+    url: str, anchor_text: str = "", profile: DocumentProfile = _PRIVACY
+) -> tuple[int, int]:
     """Score a candidate URL and anchor text.
 
     Args:
         url: The candidate URL to score.
         anchor_text: The anchor text associated with the candidate URL. Defaults to "".
+        profile: Which document type to score for. Defaults to privacy.
 
     Returns:
         A tuple of (priority_index, anchor_bonus) where lower values are better.
-        anchor_bonus is -1 if anchor explicitly matches privacy keywords, otherwise 0.
+        anchor_bonus is -1 if anchor explicitly matches the profile's keywords, otherwise 0.
     """
-    url_priority = _get_url_priority(url)
+    url_priority = _get_url_priority(url, profile)
     anchor_bonus = 0
 
-    # Give extra credit if anchor text explicitly mentions "privacy policy"
+    # Explicit anchor text ("privacy policy", "terms of service") beats a URL-only match
     anchor_lower = (anchor_text or "").lower()
-    if any(kw in anchor_lower for kw in _PRIVACY_KEYWORDS):
+    if any(kw in anchor_lower for kw in profile.keywords):
         anchor_bonus = -1  # Lower is better, so -1 boosts the score
 
     return (url_priority, anchor_bonus)
 
 
-def _pick_best_verified_candidate(candidates: list[tuple[str, str]], max_verify: int = 5) -> str | None:
+def _pick_best_verified_candidate(
+    candidates: list[tuple[str, str]],
+    max_verify: int = 5,
+    profile: DocumentProfile = _PRIVACY,
+) -> str | None:
     """Score candidates, verify top ones, and return the best verified candidate URL.
 
     Args:
         candidates: A list of (url, anchor_text) candidates.
         max_verify: Maximum number of candidates to verify. Defaults to 5.
+        profile: Which document type to rank for. Defaults to privacy.
 
     Returns:
-        The best verified privacy policy URL, or None if no candidate is verified.
+        The best verified document URL, or None if no candidate is verified.
     """
     if not candidates:
         return None
 
     # Score all candidates
-    scored = [(url, text, _score_candidate(url, text)) for url, text in candidates]
+    scored = [(url, text, _score_candidate(url, text, profile)) for url, text in candidates]
     # Sort by (priority, anchor_bonus), ascending
     scored.sort(key=lambda x: (x[2][0], x[2][1]))
 
@@ -285,17 +403,23 @@ def _pick_best_verified_candidate(candidates: list[tuple[str, str]], max_verify:
     return None
 
 
-def resolve_privacy_url(input_url: str) -> tuple[str, str | None]:
-    """Resolve a likely privacy policy URL using link-based discovery, sitemaps, or common paths.
+def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str, str | None]:
+    """Resolve a likely legal document URL using link-based discovery, sitemaps, or common paths.
 
     Args:
-        input_url: The initial URL provided to find a privacy policy for.
+        input_url: The site or document URL to start from.
+        doc_type: "privacy" or "terms".
 
     Returns:
         A tuple of (resolved_url, original_input_url).
+
+    Raises:
+        ValueError: If ``doc_type`` is unknown.
     """
-    # If input looks like privacy policy already
-    if _is_privacy_like(input_url):
+    profile = get_profile(doc_type)
+
+    # If input already looks like the requested document
+    if _is_document_like(input_url, profile):
         return input_url, None
 
     parsed = urlparse(input_url)
@@ -309,26 +433,31 @@ def resolve_privacy_url(input_url: str) -> tuple[str, str | None]:
         if not (resp := _http_get(page_url)):
             continue
 
-        for url, text in _collect_link_candidates(resp.text, resp.url, limit=100):
+        for url, text in _collect_link_candidates(resp.text, resp.url, limit=100, profile=profile):
             candidates_set.setdefault(url, text)
 
     if candidates_set:
         candidates_list = [(url, text) for url, text in candidates_set.items()]
-        best_url = _pick_best_verified_candidate(candidates_list, max_verify=5)
+        best_url = _pick_best_verified_candidate(candidates_list, max_verify=5, profile=profile)
         if best_url:
             return best_url, input_url
 
     # === PHASE 2: Sitemap-based discovery ===
     for sm in _get_sitemaps_from_robots(base):
-        for cand in _fetch_sitemap_urls(sm, max_urls=50):
+        for cand in _fetch_sitemap_urls(sm, max_urls=50, profile=profile):
             if _light_verify(cand):
                 click.secho(f"      DEBUG: Found via sitemap: {cand}", fg="yellow", dim=True, err=True)
                 return cand, input_url
 
     # === PHASE 3: Common paths (last resort) ===
-    for candidate_url in (base + path for path in _COMMON_PATHS):
+    for candidate_url in (base + path for path in profile.common_paths):
         if _light_verify(candidate_url):
             click.secho(f"      DEBUG: Found via common path: {candidate_url}", fg="yellow", dim=True, err=True)
             return candidate_url, input_url
 
     return input_url, None
+
+
+def resolve_privacy_url(input_url: str) -> tuple[str, str | None]:
+    """Resolve a likely privacy policy URL (see ``resolve_document_url``)."""
+    return resolve_document_url(input_url, "privacy")

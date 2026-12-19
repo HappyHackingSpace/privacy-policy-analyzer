@@ -74,16 +74,94 @@ Return only one JSON object. No extra text. Excerpt:
 """
 
 
-def build_user_prompt(text: str, max_len: int = 6000) -> str:
+_USER_TERMS_SCORING_JSON: Final[str] = """
+Act as a senior consumer-protection lawyer reviewing Terms of Service / Terms of Use.
+Given a terms excerpt, return ONE JSON object with category scores (0–10, higher is
+fairer to the user), concise rationales, red flags, and optional evidence quotes.
+Use widely recognized unfair-terms principles (e.g., the EU Unfair Contract Terms
+Directive 93/13/EEC grey list) without opining on legal validity in any jurisdiction.
+If the excerpt says nothing about a category, set its score to null and its
+rationale to "not addressed" so it does not count toward the average.
+
+Schema (required fields):
+{
+  "scores": {
+    "changes_and_notice": int | null,
+    "termination_and_suspension": int | null,
+    "dispute_resolution": int | null,
+    "jurisdiction_and_governing_law": int | null,
+    "liability_and_indemnity": int | null,
+    "content_ownership_and_license": int | null,
+    "content_moderation_and_removal": int | null,
+    "billing_renewal_and_refunds": int | null,
+    "consent_and_contract_formation": int | null,
+    "clarity_and_readability": int | null
+  },
+  "rationales": {
+    "changes_and_notice": string,
+    "termination_and_suspension": string,
+    "dispute_resolution": string,
+    "jurisdiction_and_governing_law": string,
+    "liability_and_indemnity": string,
+    "content_ownership_and_license": string,
+    "content_moderation_and_removal": string,
+    "billing_renewal_and_refunds": string,
+    "consent_and_contract_formation": string,
+    "clarity_and_readability": string
+  },
+  "evidence": {
+    "<category key>": string?
+  },
+  "red_flags": string[],
+  "notes": string[]
+}
+
+Scoring guidance (0–10 per category, balanced view):
+- changes_and_notice: may the provider change the terms unilaterally; advance notice; right to reject or exit before changes apply.
+- termination_and_suspension: may the provider terminate or suspend at its sole discretion or without reason; notice; data export and refunds on termination.
+- dispute_resolution: mandatory arbitration, class-action or jury-trial waivers, opt-out windows, small-claims carve-outs.
+- jurisdiction_and_governing_law: forum and law far from the user or overriding consumer-protection rules of the user's residence.
+- liability_and_indemnity: blanket exclusions or caps of liability (including for negligence or data loss); one-sided indemnification by the user.
+- content_ownership_and_license: who owns user content; scope of the license granted (perpetual, irrevocable, sublicensable, worldwide); waiver of moral rights; use for AI training.
+- content_moderation_and_removal: removal of content or accounts without reason, notice, or appeal.
+- billing_renewal_and_refunds: auto-renewal, cancellation ease, price changes, refund policy, free-trial conversion.
+- consent_and_contract_formation: consent inferred merely from browsing or use ("contract by using"); incorporation of other documents by reference.
+- clarity_and_readability: plain language, structure, summaries, defined terms, accessible contact for questions.
+
+Red flags (reduce scores where present):
+- Mandatory arbitration combined with a class-action waiver.
+- Unilateral changes effective without notice or with continued use as acceptance.
+- Termination or content removal at sole discretion without reason or appeal.
+- Perpetual, irrevocable, sublicensable license to user content, or use of it for AI training without opt-out.
+- Exclusion of all liability, including for the provider's own negligence.
+- Auto-renewal without clear, easy cancellation.
+
+Return only one JSON object. No extra text. Excerpt:
+{chunk}
+"""
+
+_PROMPTS: Final[dict[str, str]] = {
+    "privacy": _USER_SCORING_JSON,
+    "terms": _USER_TERMS_SCORING_JSON,
+}
+
+
+def build_user_prompt(text: str, max_len: int = 6000, doc_type: str = "privacy") -> str:
     """
     Avoid str.format() because the schema contains many braces. Use a safe replace.
 
     Args:
         text: Text of the input.
         max_len: Length of input.
+        doc_type: "privacy" or "terms"; selects the rubric.
 
     Returns:
         Built user prompt.
+
+    Raises:
+        ValueError: If ``doc_type`` is unknown.
     """
+    if doc_type not in _PROMPTS:
+        raise ValueError(f"unknown doc_type {doc_type!r}; expected one of {tuple(_PROMPTS)}")
     chunk = text[:max_len] if text else ""
-    return dedent(_USER_SCORING_JSON).replace("{chunk}", chunk)
+    return dedent(_PROMPTS[doc_type]).replace("{chunk}", chunk)
