@@ -109,3 +109,49 @@ def test_cache_values_round_trip_as_json(tmp_path):
     assert [(zlib.decompress(k), zlib.decompress(v)) for k, v in rows] == [
         (b'"k"', b'[{"scores": {"a": 1}}]')
     ]
+
+
+def test_cache_stores_raw_replies_and_rechecks_on_every_read(monkeypatch, tmp_path):
+    text = "We delete inactive accounts after two years. " * 20
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": text)
+    monkeypatch.setattr(
+        analysis,
+        "analyze_chunk_json",
+        lambda chunk, model, doc_type: {
+            "scores": {"retention_and_deletion": 8},
+            "rationales": {},
+            "evidence": {"retention_and_deletion": "We delete inactive accounts after two years."},
+        },
+    )
+    with AnalysisCache(tmp_path) as cache:
+        first = analysis.analyze("https://example.com", model="m", cache=cache)
+        assert first.aggregate["evidence_check"]["verified"] == 1
+        (stored,) = [cache.get_results(k) for k in cache._cache.iterkeys() if k.startswith("results:")]
+        assert "verified_evidence" not in stored[0]
+
+        # A stricter verifier must apply to the cached replies too.
+        monkeypatch.setattr(analysis, "verify_evidence", lambda res, chunk, field="evidence": {"verified": {}, "rejected": {"x": ["q"]}})
+        second = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert second.cached
+    assert second.aggregate["evidence_check"]["verified"] == 0
+
+
+def test_cached_quotes_verify_when_whitespace_moves_chunk_boundaries(monkeypatch, tmp_path):
+    # Same normalized text, so the same cache entry, but the raw text splits differently.
+    paras = [" ".join(f"Rule {i}.{j}: we keep account data for {i * 3 + j} days after closure." for j in range(3)) for i in range(80)]
+    pages = iter([" ".join(paras), "\n\n".join(paras)])
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": next(pages))
+
+    def model(chunk, model, doc_type):
+        last = chunk.rstrip().rsplit("Rule ", 1)[1]  # a quote from the very end of the chunk
+        return {"scores": {"retention_and_deletion": 8}, "rationales": {}, "evidence": {"retention_and_deletion": "Rule " + last}}
+
+    monkeypatch.setattr(analysis, "analyze_chunk_json", model)
+    with AnalysisCache(tmp_path) as cache:
+        first = analysis.analyze("https://example.com", model="m", cache=cache, chunk_size=8000)
+        second = analysis.analyze("https://example.com", model="m", cache=cache, chunk_size=8000)
+    assert second.cached
+    assert second.aggregate["evidence_check"] == first.aggregate["evidence_check"]
+    assert second.aggregate["evidence_check"]["rejected"] == 0
