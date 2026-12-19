@@ -16,6 +16,7 @@ from privacy_policy_analyzer.analysis import (
     analyze_chunk_json,
     split_text_into_chunks,
 )
+from privacy_policy_analyzer.cache import AnalysisCache, content_hash
 from privacy_policy_analyzer.discovery import DOC_TYPES, resolve_document_url, resolve_privacy_url
 from privacy_policy_analyzer.fetching import fetch_content_with_selenium, fetch_policy_text
 from privacy_policy_analyzer.models import (
@@ -35,6 +36,8 @@ __version__ = "0.1.0"
 
 __all__ = [
     "analyze",
+    "AnalysisCache",
+    "content_hash",
     "AnalysisResult",
     "AnalyzerError",
     "FetchError",

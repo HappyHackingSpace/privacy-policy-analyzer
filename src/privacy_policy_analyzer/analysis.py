@@ -14,6 +14,7 @@ from google.genai import types as genai_types
 from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_random_exponential
 
+from privacy_policy_analyzer.cache import AnalysisCache, content_hash
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
 from privacy_policy_analyzer.evidence import verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
@@ -167,6 +168,7 @@ def analyze(
     discover: bool = True,
     max_workers: int = 5,
     on_progress: ProgressCallback | None = None,
+    cache: AnalysisCache | None = None,
 ) -> AnalysisResult:
     """Analyze a site's privacy policy or terms of service end to end.
 
@@ -187,6 +189,8 @@ def analyze(
         on_progress: Optional callback receiving (event, payload) pairs:
             ``resolve_start``, ``resolved``, ``fetch_start``, ``fetched``,
             ``analyze_start``, ``analyzed``.
+        cache: Optional ``AnalysisCache``. When given, the discovered document
+            URL and the per-chunk LLM results are reused for unchanged text.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
@@ -211,7 +215,15 @@ def analyze(
     # --- Phase 1: Resolve URL ---
     _emit("resolve_start", {"url": url})
     start_discovery = time.time()
-    resolved_url, _ = resolve_document_url(url, doc_type) if discover else (url, None)
+    remembered_url = cache.get_resolved_url(url, doc_type) if cache and discover else None
+    if remembered_url:
+        resolved_url = remembered_url
+    elif discover:
+        resolved_url, origin = resolve_document_url(url, doc_type)
+        if cache and origin is not None:
+            cache.set_resolved_url(url, doc_type, resolved_url)
+    else:
+        resolved_url = url
     discovery_time = time.time() - start_discovery
     _emit("resolved", {"resolved_url": resolved_url, "seconds": discovery_time})
 
@@ -219,6 +231,13 @@ def analyze(
     _emit("fetch_start", {"resolved_url": resolved_url})
     start_fetch = time.time()
     content = fetch_policy_text(resolved_url, prefer=fetch_method)
+    if not content and remembered_url and cache:
+        # The site moved its policy since we remembered it: discover again once.
+        cache.forget_resolved_url(url, doc_type)
+        resolved_url, origin = resolve_document_url(url, doc_type)
+        if origin is not None:
+            cache.set_resolved_url(url, doc_type, resolved_url)
+        content = fetch_policy_text(resolved_url, prefer=fetch_method)
     fetch_time = time.time() - start_fetch
     _emit("fetched", {"chars": len(content) if content else 0, "seconds": fetch_time})
 
@@ -238,14 +257,25 @@ def analyze(
         chunks = head + [tail]
 
     # --- Phase 3: LLM analysis ---
-    _emit("analyze_start", {"num_chunks": len(chunks)})
+    digest = content_hash(content)
+    cache_key = AnalysisCache.results_key(
+        digest,
+        doc_type=doc_type,
+        model=model,
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        max_chunks=max_chunks,
+    )
+    cached_results = cache.get_results(cache_key) if cache else None
+    _emit("analyze_start", {"num_chunks": len(chunks), "cached": cached_results is not None})
     start_analysis = time.time()
-    results: list[dict[str, Any]] = []
+    results: list[dict[str, Any]] = cached_results or []
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
             executor.submit(analyze_chunk_json, chunk, model, doc_type): (i, chunk)
             for i, chunk in enumerate(chunks, 1)
+            if cached_results is None
         }
         for future in futures:
             idx, chunk = futures[future]
@@ -256,6 +286,10 @@ def analyze(
                 res["verified_evidence"] = checked["verified"]
                 res["rejected_evidence"] = checked["rejected"]
                 results.append(res)
+
+    # Only cache complete runs; a partial one would pin a degraded score.
+    if cache and cached_results is None and len(results) == len(chunks):
+        cache.set_results(cache_key, results)
 
     analysis_time = time.time() - start_analysis
     total_time = time.time() - start_total
@@ -270,6 +304,8 @@ def analyze(
         resolved_url=resolved_url,
         model=model,
         doc_type=doc_type,
+        content_sha256=digest,
+        cached=cached_results is not None,
         num_chunks=len(chunks),
         valid_chunks=len(results),
         aggregate=agg,

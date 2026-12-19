@@ -13,6 +13,7 @@ from typing import Any
 import click
 
 from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.discovery import DOC_TYPES
 from privacy_policy_analyzer.models import AnalyzerError
 
@@ -28,6 +29,8 @@ from privacy_policy_analyzer.models import AnalyzerError
 @click.option("--report", type=click.Choice(["summary", "detailed", "full"]), default="summary", help="Report detail level.")
 @click.option("--fetch", "fetch_method", type=click.Choice(["auto", "http", "selenium"]), default="auto", help="Fetch method preference.")
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
+@click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
+@click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $PPA_CACHE_DIR or ~/.cache/privacy-policy-analyzer).")
 @click.option("--json", "json_output", is_flag=True, help="Print only the JSON report (no progress or performance output).")
 def main(
     url: str | None,
@@ -40,6 +43,8 @@ def main(
     report: str,
     fetch_method: str,
     no_discover: bool,
+    no_cache: bool,
+    cache_dir: str | None,
     json_output: bool,
 ) -> None:
     """Policy Analyzer – privacy policy and terms of service scoring.
@@ -72,10 +77,16 @@ def main(
                 f" ({payload['seconds']:.2f}s)"
             )
         elif event == "analyze_start":
-            click.secho(
-                f"[3/3] Analyzing {payload['num_chunks']} chunk(s) in parallel...",
-                fg="cyan",
-            )
+            if payload.get("cached"):
+                click.secho(
+                    f"[3/3] Reusing cached scores for {payload['num_chunks']} chunk(s) (unchanged text)",
+                    fg="cyan",
+                )
+            else:
+                click.secho(
+                    f"[3/3] Analyzing {payload['num_chunks']} chunk(s) in parallel...",
+                    fg="cyan",
+                )
 
     error_messages = {
         "fetch_failed": "Error: Failed to fetch policy content.",
@@ -85,6 +96,7 @@ def main(
 
     results = {}
     errors: dict[str, AnalyzerError] = {}
+    cache = None if no_cache else AnalysisCache(cache_dir)
     for dt in doc_types:
         current["doc_type"] = dt
         try:
@@ -98,10 +110,13 @@ def main(
                 fetch_method=fetch_method,
                 discover=not no_discover,
                 on_progress=on_progress,
+                cache=cache,
             )
         except AnalyzerError as exc:
             click.secho(error_messages.get(exc.reason, f"Error: {exc.reason}."), fg="red", err=True)
             errors[dt] = exc
+    if cache:
+        cache.close()
 
     if len(doc_types) == 1:
         if errors:
