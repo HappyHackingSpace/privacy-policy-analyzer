@@ -235,6 +235,29 @@ uv run ppa https://www.example.com/legal/privacy --no-discover --report detailed
 uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunks 30 --report summary
 ```
 
+## HTTP API
+
+For the browser extension and other clients (needs the `server` extra):
+
+```bash
+uv sync --extra server
+uv run ppa-server --host 127.0.0.1 --port 8000
+curl -H 'X-PPA-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms&report=detailed&tosdr=true"
+```
+
+- `GET /v1/analyze?url=&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false` returns the same JSON
+  as the CLI. It needs an `X-PPA-Client` header (any value) so other web pages cannot use a local server.
+  Errors come back as `400` (URL not allowed), `403` (no `X-PPA-Client` header), `422` (bad parameters),
+  `429` (rate limit), or `502` (`detail` holds the usual error payload).
+- `GET /healthz` returns the status and version.
+- Results come from the content-hash cache when the policy is unchanged. Uncached analyses are limited
+  per client IP (`PPA_RATE_LIMIT`, default 20 per hour; behind a reverse proxy that is the proxy's IP), and
+  all requests share a limit five times higher.
+- Every fetch, including each redirect hop, must resolve to a public address (no loopback, private,
+  link-local, or metadata endpoints), and the Selenium fallback is off. DNS is resolved separately for
+  the check and the request, so also run an exposed server behind an egress firewall.
+- CORS allows browser-extension origins only. Configure with `PPA_HOST`, `PPA_PORT`, `PPA_CACHE_DIR`.
+
 ## CLI Options (summary)
 
 - `URL` **(positional)**: Site homepage or direct privacy policy / terms URL

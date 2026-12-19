@@ -10,7 +10,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 
-from privacy_policy_analyzer.fetching import _DEFAULT_HEADERS
+from privacy_policy_analyzer.fetching import _DEFAULT_HEADERS, _session
 
 __all__ = ["lookup_tosdr"]
 
@@ -63,7 +63,7 @@ class _Unavailable(Exception):
 
 def _get_json(url: str, timeout: int) -> Any:
     try:
-        resp = requests.get(url, timeout=timeout, headers=_DEFAULT_HEADERS)
+        resp = _session.get(url, timeout=timeout, headers=_DEFAULT_HEADERS)
     except requests.RequestException as exc:
         raise _Unavailable("network error") from exc
     if resp.status_code != 200:

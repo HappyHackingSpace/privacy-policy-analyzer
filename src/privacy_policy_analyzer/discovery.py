@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlparse
 import click
 from bs4 import BeautifulSoup
 
-from privacy_policy_analyzer.fetching import _fetch_text, _head_ok, _http_get
+from privacy_policy_analyzer.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get
 
 # ---------------------------------------------------------------------------
 # Priority-based regex patterns for privacy URL discovery.
@@ -236,8 +236,11 @@ def _fetch_sitemap_urls(
     data = r.content
     if url.endswith(".gz"):
         try:
-            data = gzip.GzipFile(fileobj=io.BytesIO(data)).read()
+            # Read one byte past the cap so a gzip bomb is refused, not inflated in memory.
+            data = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MAX_DOWNLOAD_BYTES + 1)
         except Exception:
+            return []
+        if len(data) > MAX_DOWNLOAD_BYTES:
             return []
     try:
         root = ET.fromstring(data)

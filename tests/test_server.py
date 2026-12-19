@@ -1,0 +1,138 @@
+"""HTTP API (analysis, DNS, and ToS;DR stubbed)."""
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from privacy_policy_analyzer import AnalysisCache, AnalysisResult, FetchError, fetching, server  # noqa: E402
+from privacy_policy_analyzer.netguard import UnsafeURLError  # noqa: E402
+
+AGG = {"overall_score": 70.0, "grade": "B", "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": []}
+
+
+@pytest.fixture(autouse=True)
+def _stubs(monkeypatch):
+    def fake_guard(url):
+        if "127.0.0.1" in url or "internal" in url:
+            raise UnsafeURLError("non-public")
+
+    monkeypatch.setattr(server, "ensure_public_url", fake_guard)
+    yield
+    fetching.set_public_only(False)
+
+
+def _client(tmp_path, monkeypatch, cached=False, limit=2, error=None):
+    calls: list[dict] = []
+
+    def fake_analyze(url, *, doc_type, fetch_method, cache, on_progress):
+        calls.append({"url": url, "doc_type": doc_type, "fetch_method": fetch_method})
+        if error:
+            raise error
+        on_progress("analyze_start", {"num_chunks": 1, "cached": cached})
+        return AnalysisResult(url, url + "/privacy", "m", 1, 1, dict(AGG), doc_type=doc_type, cached=cached)
+
+    monkeypatch.setattr(server, "analyze", fake_analyze)
+    app = server.create_app(AnalysisCache(tmp_path), analyses_per_hour=limit)
+    return TestClient(app, headers={server.CLIENT_HEADER: "test"}), calls
+
+
+def test_healthz(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    assert client.get("/healthz").json()["status"] == "ok"
+
+
+def test_analyze_returns_report_and_forces_http_fetch(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch)
+    r = client.get("/v1/analyze", params={"url": "example.com", "doc_type": "terms"})
+    assert r.status_code == 200
+    assert r.json()["grade"] == "B" and r.json()["doc_type"] == "terms"
+    assert calls == [{"url": "https://example.com", "doc_type": "terms", "fetch_method": "http"}]
+
+
+def test_create_app_turns_on_public_only_fetching(tmp_path, monkeypatch):
+    _client(tmp_path, monkeypatch)
+    assert fetching._public_only is True
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8000/", "http://internal.example/"])
+def test_non_public_urls_rejected(tmp_path, monkeypatch, url):
+    client, calls = _client(tmp_path, monkeypatch)
+    r = client.get("/v1/analyze", params={"url": url})
+    assert r.status_code == 400
+    assert calls == []
+
+
+@pytest.mark.parametrize("params", [{"url": "example.com", "doc_type": "cookies"}, {"url": "example.com", "report": "huge"}, {}])
+def test_bad_parameters_are_422(tmp_path, monkeypatch, params):
+    client, _ = _client(tmp_path, monkeypatch)
+    assert client.get("/v1/analyze", params=params).status_code == 422
+
+
+def test_uncached_analyses_are_rate_limited_per_client(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, limit=2)
+    codes = [client.get("/v1/analyze", params={"url": "example.com"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+
+
+def test_cached_results_do_not_spend_the_limit(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, cached=True, limit=1)
+    codes = {client.get("/v1/analyze", params={"url": "example.com"}).status_code for _ in range(5)}
+    assert codes == {200}
+
+
+def test_fetch_failure_maps_to_502(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, error=FetchError("fetch_failed", "https://example.com", None))
+    r = client.get("/v1/analyze", params={"url": "example.com"})
+    assert r.status_code == 502
+    assert r.json()["detail"]["reason"] == "fetch_failed"
+
+
+def test_tosdr_is_opt_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "lookup_tosdr", lambda url: {"grade": "D"})
+    client, _ = _client(tmp_path, monkeypatch)
+    assert "tosdr" not in client.get("/v1/analyze", params={"url": "example.com"}).json()
+    assert client.get("/v1/analyze", params={"url": "example.com", "tosdr": "true"}).json()["tosdr"] == {"grade": "D"}
+
+
+def test_cors_allows_extension_origins_only(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    ext = client.get("/healthz", headers={"Origin": "chrome-extension://abcdef"})
+    assert ext.headers.get("access-control-allow-origin") == "chrome-extension://abcdef"
+    web = client.get("/healthz", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in web.headers
+
+
+def test_importing_server_has_no_side_effects():
+    import importlib
+
+    importlib.reload(server)
+    assert "app" not in vars(server)
+    assert fetching._public_only is False
+
+
+def test_requests_without_the_client_header_are_refused(tmp_path, monkeypatch):
+    # An <img src> on any web page would otherwise run an analysis on the user's key.
+    client, calls = _client(tmp_path, monkeypatch)
+    del client.headers[server.CLIENT_HEADER]
+    r = client.get("/v1/analyze", params={"url": "example.com"})
+    assert r.status_code == 403
+    assert calls == []
+
+
+def test_cross_site_preflight_for_the_client_header_is_rejected(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    preflight = {"Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": server.CLIENT_HEADER}
+    web = client.options("/v1/analyze", headers={"Origin": "https://evil.example", **preflight})
+    ext = client.options("/v1/analyze", headers={"Origin": "chrome-extension://abcdef", **preflight})
+    assert web.status_code == 400 and "access-control-allow-origin" not in web.headers
+    assert ext.status_code == 200 and ext.headers["access-control-allow-origin"] == "chrome-extension://abcdef"
+
+
+def test_every_request_counts_toward_a_looser_limit_before_any_work(tmp_path, monkeypatch):
+    # Failing fetches never reach the LLM, but discovery still makes outbound requests.
+    client, calls = _client(tmp_path, monkeypatch, limit=1, error=FetchError("fetch_failed", "https://example.com", None))
+    codes = [client.get("/v1/analyze", params={"url": "example.com"}).status_code for _ in range(6)]
+    assert codes == [502] * 5 + [429]
+    assert len(calls) == 5
