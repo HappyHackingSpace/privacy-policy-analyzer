@@ -85,7 +85,7 @@ def aggregate_chunk_results(
     per_cat: dict[str, list[float]] = {k: [] for k in required_keys}
     rationales: dict[str, list[str]] = {k: [] for k in required_keys}
     quotes: dict[str, list[str]] = {k: [] for k in required_keys}
-    verified_count = rejected_count = 0
+    verified_count = rejected_count = echo_count = 0
     all_red_flags: list[str] = []
     all_notes: list[str] = []
 
@@ -105,6 +105,7 @@ def aggregate_chunk_results(
             if k in quotes:
                 quotes[k].extend(q for q in qs if q not in quotes[k])
         rejected_count += sum(len(qs) for qs in (item.get("rejected_evidence") or {}).values())
+        echo_count += int(item.get("rubric_echoes") or 0)
         if isinstance(item.get("red_flags"), list):
             all_red_flags.extend(x for x in item["red_flags"] if isinstance(x, str))
         if isinstance(item.get("notes"), list):
@@ -155,5 +156,6 @@ def aggregate_chunk_results(
         "evidence_check": {
             "verified": verified_count,
             "rejected": rejected_count,
+            "rubric_echoes": echo_count,
         },
     }

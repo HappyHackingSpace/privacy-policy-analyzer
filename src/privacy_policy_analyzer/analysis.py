@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from collections.abc import Callable
@@ -20,10 +21,11 @@ from privacy_policy_analyzer.cache import AnalysisCache, content_hash
 from privacy_policy_analyzer.changes import diff_texts
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
 from privacy_policy_analyzer.disclosures import aggregate_disclosures
-from privacy_policy_analyzer.evidence import verify_evidence
+from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
-from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
+from privacy_policy_analyzer.grading import classify
+from privacy_policy_analyzer.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt
 from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
 
 logger = logging.getLogger(__name__)
@@ -287,6 +289,7 @@ def analyze(
     start_analysis = time.time()
     results: list[dict[str, Any]] = cached_results or []
 
+    rubric = build_user_prompt("", doc_type=doc_type)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
             executor.submit(analyze_chunk_json, chunk, model, doc_type): (i, chunk)
@@ -303,6 +306,7 @@ def analyze(
                 res["rejected_evidence"] = checked["rejected"]
                 if doc_type == "privacy":
                     res["verified_disclosures"] = verify_evidence(res, chunk, "disclosures")["verified"]
+                res["rubric_echoes"] = _drop_rubric_echoes(res, rubric, doc_type)
                 results.append(res)
 
     # Only cache complete runs; a partial one would pin a degraded score.
@@ -382,3 +386,46 @@ def _track_changes(
         "previous_grade": previous.get("grade"),
         **diff_texts(previous.get("text", ""), text),
     }
+
+
+_GUIDANCE_LINE = re.compile(r"^- (\w+): (.+)$", re.MULTILINE)
+
+
+def _rubric_lines(rubric: str, doc_type: str) -> list[tuple[str, tuple[str, ...]]]:
+    """Rubric lines a finding may repeat, each with the categories it is about."""
+    guidance = [(m[2], (m[1],)) for m in _GUIDANCE_LINE.finditer(rubric)]
+    return [*RED_FLAGS.get(doc_type, ()), *guidance]
+
+
+def _drop_rubric_echoes(result: dict[str, Any], rubric: str, doc_type: str = "privacy") -> int:
+    """Remove red flags and notes that merely repeat the prompt's own wording.
+
+    Small models often paste rubric bullets ("No actionable rights instructions
+    or contacts.") back as findings; text found verbatim in the prompt says
+    nothing about the policy. A repeated line still stands when the model scored
+    one of its categories bad or worse and backed that with a verified quote,
+    because then the document really has the problem. Returns how many entries
+    were dropped.
+    """
+    scores = result.get("scores") or {}
+    backed_bad = {
+        k
+        for k, quotes in (result.get("verified_evidence") or {}).items()
+        if quotes and isinstance(scores.get(k), int) and classify(scores[k]) in ("bad", "blocker")
+    }
+    lines = _rubric_lines(rubric, doc_type)
+
+    def is_echo(item: Any) -> bool:
+        if not (isinstance(item, str) and is_verbatim(item, rubric)):
+            return False
+        about = {cat for text, cats in lines if is_verbatim(item, text) for cat in cats}
+        return not (about & backed_bad)
+
+    dropped = 0
+    for key in ("red_flags", "notes"):
+        items = result.get(key)
+        if isinstance(items, list):
+            kept = [x for x in items if not is_echo(x)]
+            dropped += len(items) - len(kept)
+            result[key] = kept
+    return dropped

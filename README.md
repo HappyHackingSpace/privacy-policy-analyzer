@@ -31,7 +31,9 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   the CLAUDETTE unfair-clause categories, ToS;DR topics, and the EU Unfair Contract Terms Directive.
 - **Verified evidence**: every category asks the model for a verbatim supporting quote, and each quote is
   matched against the exact text the model saw (case, whitespace, curly quotes, dashes, and `...` gaps are
-  normalized). Invented or paraphrased quotes are dropped and counted in `evidence_check`.
+  normalized). Invented or paraphrased quotes are dropped and counted in `evidence_check`. Red flags and
+  notes that only repeat the rubric's own wording (common with small local models) are dropped too and
+  counted as `rubric_echoes`.
 - **GDPR disclosure checklist** (privacy policies): the 14 disclosures GDPR Art. 13/14 require of a
   privacy notice (controller contact, DPO, purposes and legal basis, recipients, transfers, retention,
   rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with
