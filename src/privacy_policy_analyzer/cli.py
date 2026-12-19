@@ -76,6 +76,17 @@ def main(
                 f"      Content length: {payload['chars']} chars"
                 f" ({payload['seconds']:.2f}s)"
             )
+        elif event == "changes":
+            if payload["changed"]:
+                click.secho(
+                    f"      Changed since {payload['since']}: +{payload['added_count']} / "
+                    f"-{payload['removed_count']} sentences (was grade {payload['previous_grade']},"
+                    f" score {payload['previous_overall_score']})",
+                    fg="magenta",
+                    err=True,
+                )
+            else:
+                click.echo(f"      Unchanged since {payload['since']}", err=True)
         elif event == "analyze_start":
             if payload.get("cached"):
                 click.secho(
