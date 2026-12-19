@@ -16,6 +16,7 @@ from privacy_policy_analyzer.analysis import analyze
 from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.discovery import DOC_TYPES
 from privacy_policy_analyzer.models import AnalyzerError
+from privacy_policy_analyzer.tosdr import lookup_tosdr
 
 
 @click.command()
@@ -31,6 +32,7 @@ from privacy_policy_analyzer.models import AnalyzerError
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
 @click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $PPA_CACHE_DIR or ~/.cache/privacy-policy-analyzer).")
+@click.option("--tosdr", "with_tosdr", is_flag=True, help="Also show the site's ToS;DR community grade (sends only the domain to api.tosdr.org).")
 @click.option("--json", "json_output", is_flag=True, help="Print only the JSON report (no progress or performance output).")
 def main(
     url: str | None,
@@ -45,6 +47,7 @@ def main(
     no_discover: bool,
     no_cache: bool,
     cache_dir: str | None,
+    with_tosdr: bool,
     json_output: bool,
 ) -> None:
     """Policy Analyzer – privacy policy and terms of service scoring.
@@ -133,8 +136,10 @@ def main(
         if errors:
             click.echo(json.dumps(errors[doc_type].to_dict()))
             raise SystemExit(1)
-        result = results[doc_type]
-        click.echo(json.dumps(result.to_dict(report=report), ensure_ascii=False, indent=2))
+        out = results[doc_type].to_dict(report=report)
+        if with_tosdr:
+            out["tosdr"] = lookup_tosdr(url)
+        click.echo(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         # Partial success is still useful output; only fail when nothing was analyzed.
         status = "error" if not results else "partial" if errors else "ok"
@@ -142,7 +147,10 @@ def main(
             dt: results[dt].to_dict(report=report) if dt in results else errors[dt].to_dict()
             for dt in doc_types
         }
-        click.echo(json.dumps({"status": status, "url": url, "documents": documents}, ensure_ascii=False, indent=2))
+        combined: dict[str, Any] = {"status": status, "url": url, "documents": documents}
+        if with_tosdr and results:
+            combined["tosdr"] = lookup_tosdr(url)
+        click.echo(json.dumps(combined, ensure_ascii=False, indent=2))
         if not results:
             raise SystemExit(1)
 

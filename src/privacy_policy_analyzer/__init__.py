@@ -26,6 +26,7 @@ from privacy_policy_analyzer.models import (
     FetchError,
 )
 from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
+from privacy_policy_analyzer.tosdr import lookup_tosdr
 from privacy_policy_analyzer.scoring import (
     SCORING_WEIGHTS,
     TERMS_SCORING_WEIGHTS,
@@ -45,6 +46,7 @@ __all__ = [
     "DOC_TYPES",
     "resolve_document_url",
     "resolve_privacy_url",
+    "lookup_tosdr",
     "fetch_policy_text",
     "fetch_content_with_selenium",
     "split_text_into_chunks",
