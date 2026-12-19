@@ -1,55 +1,85 @@
 # API Reference
 
-This project currently exposes a **command-line interface (CLI)** rather than a stable importable class-based API.  
-Use the CLI to discover, extract, and evaluate privacy policies, and consume the JSON it prints to stdout.
+The analyzer is an importable Python library with a thin `ppa` command-line interface on top.
+Both analyze a site's **privacy policy**, its **terms of service**, or both, and return the same JSON.
 
 ## 📋 Table of Contents
 
+- [Library](#library)
 - [Command](#command)
 - [Options](#options)
 - [Output Schemas](#output-schemas)
-- [Categories & Weights](#categories--weights)
+- [Privacy Categories & Weights](#privacy-categories--weights)
+- [Terms of Service Categories & Weights](#terms-of-service-categories--weights)
+- [Letter Grade](#letter-grade)
+- [Evidence Verification](#evidence-verification)
+- [Caching](#caching)
+- [Change Tracking](#change-tracking)
+- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist)
+- [ToS;DR Cross-check](#tosdr-cross-check)
+- [HTTP API](#http-api)
+- [Browser Extension](#browser-extension)
 - [Environment Variables](#environment-variables)
 - [Exit Codes](#exit-codes)
 - [Examples](#examples)
 
+## Library
+
+```python
+from privacy_policy_analyzer import AnalysisCache, AnalyzerError, analyze
+
+try:
+    with AnalysisCache() as cache:  # optional; omit for no on-disk side effects
+        result = analyze("https://example.com", doc_type="terms", cache=cache)
+except AnalyzerError as exc:
+    print(exc.to_dict())  # {"status": "error", "reason": ..., "url": ..., "resolved_url": ...}
+else:
+    print(result.grade, result.overall_score, result.top_risks)
+    print(result.to_dict(report="detailed"))
+```
+
+`analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
+fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None)` returns an
+`AnalysisResult`. It raises `FetchError` (`fetch_failed`) or `AnalysisError` (`no_chunks`,
+`no_valid_scores`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
+
+Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
+`fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
+`analyze_chunk_json(chunk, model, doc_type)`, `aggregate_chunk_results(results, weights)`,
+`content_hash(text)`, `SCORING_WEIGHTS`, `TERMS_SCORING_WEIGHTS`, `DOC_TYPES`.
+
 ## Command
 
 ```bash
-# Using uv
-uv run python src/main.py [OPTIONS]
-
-# Or module form
-python -m src.main [OPTIONS]
+uv run ppa [OPTIONS] [URL]
+# or
+python -m privacy_policy_analyzer [OPTIONS] [URL]
 ```
 
-**Required:** `--url` (site URL for auto-discovery or a direct privacy policy URL)
+`URL` is a site homepage or a direct policy / terms URL. It is prompted for (on stderr) when omitted.
 
 ## Options
 
-- `--url TEXT`  
-  Input URL. If it’s a homepage or non-policy page, the tool will try to resolve a likely policy URL.
-
-- `--model TEXT`  
-  Override the OpenAI model (defaults to `OPENAI_MODEL` or `gpt-4o`).
-
-- `--chunk-size INT` (default: `3500`)  
-  Character-based chunk size for splitting long policies.
-
-- `--chunk-overlap INT` (default: `350`)  
-  Overlap between chunks.
-
-- `--max-chunks INT` (default: `30`)  
+- `--doc-type {privacy|terms|both}` (default: `privacy`)
+  Which document to analyze. `both` analyzes each and prints a combined report.
+- `--model TEXT`
+  LLM model (defaults to `OPENAI_MODEL` or `gpt-4o`). Names starting with `gemini` use Google Gemini.
+- `--chunk-size INT` (default: `10000`), `--chunk-overlap INT` (default: `350`)
+  Character-based chunking.
+- `--max-chunks INT` (default: `30`)
   Hard cap for analyzed chunks; remaining tail chunks are merged.
-
-- `--report {summary|detailed|full}` (default: `summary`)  
+- `--report {summary|detailed|full}` (default: `summary`)
   Output verbosity level.
-
-- `--fetch {auto|http|selenium}` (default: `auto`)  
-  Extraction method. `auto` tries HTTP first and can fall back to Selenium.
-
-- `--no-discover`  
+- `--fetch {auto|http|selenium}` (default: `auto`)
+  Extraction method. `auto` tries HTTP first and falls back to Selenium.
+- `--no-discover`
   Analyze the given URL as-is (skip auto-discovery).
+- `--no-cache`, `--cache-dir DIR`
+  Disable the on-disk cache, or move it. Without the cache there is no change tracking.
+- `--tosdr`
+  Add the site's ToS;DR community grade (sends only the domain to `api.tosdr.org`).
+- `--json`
+  Print only the JSON report (no progress or performance output).
 
 ## Output Schemas
 
@@ -59,96 +89,255 @@ The CLI prints **JSON** to stdout.
 
 ```json
 {
-"status": "ok",
-"url": "https://example.com",
-"resolved_url": "https://example.com/privacy",
-"model": "gpt-4o",
-"chunks": 12,
-"valid_chunks": 11,
-"overall_score": 82.5,
-"confidence": 0.9,
-"top_strengths": [["user_rights_and_redress", 8.7], ["security_and_breach", 8.2], ["transparency_and_notice", 7.9]],
-"top_risks": [["cross_border_transfers", 5.1], ["retention_and_deletion", 6.0], ["secondary_use_and_limits", 6.2]],
-"red_flags_count": 2
+  "status": "ok",
+  "doc_type": "privacy",
+  "url": "https://example.com",
+  "resolved_url": "https://example.com/privacy",
+  "content_sha256": "3f1c…",
+  "cached": false,
+  "model": "gpt-4o",
+  "chunks": 3,
+  "valid_chunks": 3,
+  "overall_score": 72.4,
+  "grade": "C",
+  "confidence": 0.9,
+  "top_strengths": [["user_rights_and_redress", 8.7], ["security_and_breach", 8.2], ["transparency_and_notice", 7.9]],
+  "top_risks": [["cross_border_transfers", 3.1], ["retention_and_deletion", 4.0], ["secondary_use_and_limits", 5.2]],
+  "red_flags_count": 2,
+  "disclosure_coverage": 0.71,
+  "changes": { "changed": false, "since": "2026-12-01T10:00:00+00:00" }
 }
 ```
 
+`disclosure_coverage` appears for privacy policies only. `changes` appears once the document has been
+seen before (see [Change Tracking](#change-tracking)); in `summary` it omits the sentence lists.
+
+`content_sha256` hashes the normalized document text, so it changes exactly when the policy text does.
+
 ### `detailed`
+
 Adds:
-- `category_scores`: `{ [category]: { "score": number (0–10), "weight": number, "rationale": string } }`
+
+- `category_scores`: `{ [category]: { "score": 0–10 | null, "class": "good" | "neutral" | "bad" | "blocker" | "not_addressed", "weight": number, "rationale": string, "evidence": string[] } }`.
+  A category the document never addresses has `score: null` and class `not_addressed`; it is left out of
+  `overall_score`, `top_strengths`, `top_risks`, and the grade.
 - `red_flags`: `string[]`
 - `recommendations`: `string[]`
+- `evidence_check`: `{ "verified": int, "rejected": int, "rubric_echoes": int }`
+- `disclosures` (privacy only): `{ [item]: { "status": "found" | "not_found", "reference": "GDPR Art. …", "evidence": string[] | null } }`
+- `disclosure_coverage` (privacy only): share of checklist items found, 0 to 1
 
 ### `full`
-Adds:
-- `chunks`: raw per-chunk model outputs (including per-chunk `scores`, `rationales`, and optional `red_flags`/`notes`)
 
-## Categories & Weights
+Like `detailed`, but `chunks` holds the per-chunk model outputs (with `verified_evidence` and
+`rejected_evidence`) instead of the chunk count.
 
-Each category is scored **0–10** per chunk by the model; scores are averaged and combined with the weights below to form the **0–100 overall score**.
+### `--doc-type both`
 
-- **lawful_basis_and_purpose** — weight **12**  
-  Clarity of purposes/justifications; purpose limitation; consent/choice clarity where relevant.
+```json
+{
+  "status": "ok | partial | error",
+  "url": "https://example.com",
+  "documents": {
+    "privacy": { "...": "one report as above, or an error payload" },
+    "terms": { "...": "..." }
+  }
+}
+```
 
-- **collection_and_minimization** — weight **10**  
-  Specificity/necessity of collected data categories; proportionality/minimization.
+## Privacy Categories & Weights
 
-- **secondary_use_and_limits** — weight **8**  
-  Limits on additional/compatible uses; avoidance of vague blanket purposes.
+Each category is scored **0–10** per chunk; scores are averaged and weighted into the **0–100 overall score**.
 
-- **retention_and_deletion** — weight **8**  
-  Concrete periods or clear criteria; deletion/archiving language; avoiding indefinite retention without justification.
+| Category | Weight | What is assessed |
+|---|---|---|
+| `lawful_basis_and_purpose` | 12 | Purposes and justifications; purpose limitation; consent clarity |
+| `collection_and_minimization` | 10 | Specificity and necessity of the data collected |
+| `secondary_use_and_limits` | 8 | Limits on further use; no vague blanket purposes |
+| `retention_and_deletion` | 8 | Concrete periods or criteria; deletion |
+| `third_parties_and_processors` | 12 | Recipients, purposes, controller/processor roles |
+| `cross_border_transfers` | 8 | Destinations and safeguards |
+| `user_rights_and_redress` | 14 | How to exercise rights, timelines, contacts, escalation |
+| `security_and_breach` | 12 | Measures, breach handling, security/DPO contact |
+| `transparency_and_notice` | 8 | Plain language, structure, change notices |
+| `sensitive_children_ads_profiling` | 8 | Sensitive and children's data, ads/selling, profiling |
 
-- **third_parties_and_processors** — weight **12**  
-  Processors/third parties, categories & purposes, and role clarity (controller/processor/joint).
+## Terms of Service Categories & Weights
 
-- **cross_border_transfers** — weight **8**  
-  Destinations (if any) and plain-language safeguards for international transfers.
+Drawn from the CLAUDETTE unfair-clause categories, ToS;DR topics, and the EU Unfair Contract Terms
+Directive (93/13/EEC). Higher scores are fairer to the user. Categories the excerpt does not address are
+returned as `null` and excluded from averages.
 
-- **user_rights_and_redress** — weight **14**  
-  How rights can be exercised (access/rectification/erasure/restriction/portability/objection), timelines, contacts, escalation paths.
+| Category | Weight | What is assessed |
+|---|---|---|
+| `changes_and_notice` | 12 | Unilateral changes, advance notice, right to exit |
+| `termination_and_suspension` | 10 | Termination without reason or notice; data export and refunds |
+| `dispute_resolution` | 14 | Mandatory arbitration, class-action and jury waivers, opt-outs |
+| `jurisdiction_and_governing_law` | 6 | Distant forum or law overriding local consumer protection |
+| `liability_and_indemnity` | 12 | Blanket liability exclusions; one-sided indemnification |
+| `content_ownership_and_license` | 12 | Ownership, license scope, moral rights, AI training |
+| `content_moderation_and_removal` | 8 | Removal without reason, notice, or appeal |
+| `billing_renewal_and_refunds` | 10 | Auto-renewal, cancellation, price changes, refunds |
+| `consent_and_contract_formation` | 6 | Consent by mere use; terms incorporated by reference |
+| `clarity_and_readability` | 10 | Plain language, structure, summaries |
 
-- **security_and_breach** — weight **12**  
-  Organizational/technical measures; breach handling language; security/DPO contact if applicable.
+## Letter Grade
 
-- **transparency_and_notice** — weight **8**  
-  Plain language, structure, contact details, change/version notices, cookie/consent pointers where relevant.
+Each addressed category becomes one point: **good** (score ≥ 7), **neutral** (≥ 4), **bad** (≥ 2), or
+**blocker** (< 2). The grade follows
+[ToS;DR's rating rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated):
+with `balance = goods − bads − 3 × blockers`, the first match wins:
+**E** (balance ≤ −10 or blockers > goods), **D** (blockers ≥ 3 or bads > goods), **C** (balance < 5),
+**B** (bads remain), **A** (no bads or blockers). With no addressed categories the grade is `N/A`.
 
-- **sensitive_children_ads_profiling** — weight **8**  
-  Handling of sensitive/special categories; children data statements/age gates; selling/sharing for ads and opt-out/limit choices; automated decisions/profiling.
+## Evidence Verification
+
+The model is asked for one verbatim supporting quote per category. Each quote is matched against the
+document text, after normalizing case, whitespace, curly quotes, dashes, list bullets, and
+`...` gaps (fragments must appear in order; quotes under 12 characters are rejected). Only verified
+quotes reach `category_scores[*].evidence`; the rest are counted in `evidence_check.rejected`.
+
+Small models often copy the rubric's own examples back as findings. Red flags and notes that appear
+verbatim in the rubric are dropped and counted in `evidence_check.rubric_echoes`, unless the same reply
+scored one of the categories that rubric line is about as bad or blocker and backed it with a verified
+quote: then the document really has the problem and the finding stays.
+
+Policy text is placed inside `<excerpt>` tags and treated as untrusted data; tag lookalikes in the text
+are neutralized so a page cannot end the data block early and inject instructions.
+
+## Caching
+
+Per-chunk LLM results are cached by `content_sha256` plus doc type, model, prompt version, and chunking
+parameters. An unchanged policy is not re-sent to the model; a changed policy or prompt misses the cache
+automatically. Only complete runs are cached, and the cache stores the model's raw replies: quote
+verification runs again on every read, so verifier fixes also apply to cached policies. Discovered document URLs are remembered for 30 days and
+rediscovered if they stop working. The cache is JSON (not pickle) in `$PPA_CACHE_DIR`, else
+`$XDG_CACHE_HOME/privacy-policy-analyzer`, else `~/.cache/privacy-policy-analyzer`. The library only
+caches when you pass an `AnalysisCache`; the CLI caches by default.
+
+## Change Tracking
+
+With the cache on, each run stores the analyzed text per document URL. The next run reports whether the
+text changed since then, and if it did, which sentences were added or removed (up to 50 each; the counts
+are exact) along with the previous score and grade:
+
+```json
+"changes": {
+  "changed": true,
+  "since": "2026-12-01T10:00:00+00:00",
+  "previous_sha256": "9a0b…",
+  "previous_overall_score": 74.0,
+  "previous_grade": "B",
+  "added_count": 2,
+  "removed_count": 1,
+  "added": ["We may use your content to train our models."],
+  "removed": ["We do not use your content to train our models."]
+}
+```
+
+The first run for a document has no `changes` key; an unchanged document reports
+`{"changed": false, "since": …}`.
+
+## GDPR Disclosure Checklist
+
+For privacy policies the model also reports a verbatim quote for each information item that GDPR
+Articles 13 and 14 require (controller identity, DPO contact, purposes and legal basis, legitimate
+interests, recipients, international transfers, retention period, data subject rights, withdrawing
+consent, complaint to a supervisory authority, whether data is required, automated decision-making,
+categories of data, and source of data). An item counts as `found` only when its quote is verified
+against the text. This is a checklist of what the policy says, not legal advice.
+
+## ToS;DR Cross-check
+
+`--tosdr` (CLI) or `tosdr=true` (API) adds the site's grade from the community-run
+[ToS;DR](https://tosdr.org) project as a second opinion:
+
+```json
+"tosdr": {
+  "service": "TikTok",
+  "grade": "E",
+  "comprehensively_reviewed": true,
+  "url": "https://tosdr.org/en/service/…",
+  "attribution": "ToS;DR, CC BY-SA 3.0"
+}
+```
+
+`grade` is `null` when ToS;DR has not graded the service; `tosdr` is `null` when the site is unknown,
+and `{"error": "ToS;DR is unavailable (HTTP 429)", "attribution": …}` when ToS;DR could not be asked
+(network error, rate limit, or invalid response).
+
+## HTTP API
+
+Install the optional extra and start the server:
+
+```bash
+uv sync --extra server
+uv run ppa-server            # http://127.0.0.1:8000, interactive docs at /docs
+```
+
+- `GET /healthz`: liveness check.
+- `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false`:
+  returns the same JSON as the CLI. Send an `X-PPA-Client` header with any value:
+
+```bash
+curl -H 'X-PPA-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
+```
+
+The header stops other web pages from using a local server: a page cannot add it to an image or form
+request, and a script that adds it needs a CORS preflight that only browser extensions pass.
+
+Errors: `400` for URLs that are not public http(s) addresses, `403` without the `X-PPA-Client` header,
+`422` for invalid parameters or a document with no text, `429` when a rate limit is reached, `502` when
+the site or the model fails.
+
+The server only fetches public internet addresses: every request, including redirects, is checked, and
+private, loopback, link-local, and reserved addresses are refused. Each download is capped at 10 MB
+(after decompression, sitemaps included) and 30 seconds. Uncached analyses count toward
+the per-client rate limit (`PPA_RATE_LIMIT` per hour, default 20, `0` disables it); all requests,
+cached or not, share a limit five times higher, checked before any outbound request. CORS allows browser
+extension origins only. Selenium is not used by the server.
+
+## Browser Extension
+
+[`extension/`](https://github.com/HappyHackingSpace/privacy-policy-analyzer/tree/main/extension) is a
+Manifest V3 extension for Chrome, Edge, Brave, and Firefox. Its popup asks the HTTP API about the site
+in the current tab and shows both grades, the weakest categories with their verified quotes, GDPR
+disclosure coverage, changes since the last analysis, and the ToS;DR grade. It reads no page content,
+holds no API keys, and analyzes only on click. See its README to load it unpacked.
 
 ## Environment Variables
 
-- `OPENAI_API_KEY` (**required**)  
-- `OPENAI_MODEL` (optional; default model if `--model` is not set)
+- `OPENAI_API_KEY`: required for OpenAI-compatible models
+- `OPENAI_BASE_URL`: optional, for OpenAI-compatible endpoints
+- `OPENAI_MODEL`: optional default model
+- `GEMINI_API_KEY`: required for `gemini*` models
+- `PPA_CACHE_DIR`: optional cache location
+- `PPA_RATE_LIMIT`, `PPA_HOST`, `PPA_PORT`: HTTP API rate limit (per client per hour), bind address, and port
 
 ## Exit Codes
 
-- `0`: success (JSON printed)  
-- non-zero: error (a JSON error payload is printed where possible)
+- `0`: success (JSON printed); with `--doc-type both`, at least one document was analyzed
+- `1`: analysis failed (a JSON error payload is printed)
+- `2`: invalid command-line usage
 
 ## Examples
 
-Analyze a homepage (auto-discovery):
-
 ```bash
-uv run python src/main.py --url https://example.com
-```
+# Privacy policy via auto-discovery
+uv run ppa https://example.com
 
-Analyze a known policy URL directly:
+# Terms of service, detailed report
+uv run ppa https://example.com --doc-type terms --report detailed
 
-```bash
-uv run python src/main.py --url https://example.com/privacy-policy --no-discover --report detailed
-```
+# Both documents, machine-readable
+uv run ppa https://example.com --doc-type both --json
 
-Force Selenium for a client-rendered page:
+# A known policy URL as-is, forcing Selenium for a client-rendered page
+uv run ppa https://example.com/privacy --no-discover --fetch selenium
 
-```bash
-uv run python src/main.py --url https://example.com/privacy --fetch selenium
-```
+# Terms of service with the ToS;DR community grade for comparison
+uv run ppa https://example.com --doc-type terms --tosdr
 
-Tune chunking for very long policies:
-
-```bash
-uv run python src/main.py --url https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
+# Tune chunking for very long policies
+uv run ppa https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
 ```

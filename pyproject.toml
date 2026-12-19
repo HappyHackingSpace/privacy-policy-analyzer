@@ -1,7 +1,7 @@
 [project]
 name = "privacy-policy-analyzer"
 version = "0.1.0"
-description = "Add your description here"
+description = "Find a website's privacy policy and terms of service and grade them with an LLM, quoting the text behind each finding."
 readme = "README.md"
 requires-python = ">=3.10.11"
 dependencies = [
