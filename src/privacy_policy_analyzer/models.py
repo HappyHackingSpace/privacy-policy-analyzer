@@ -145,7 +145,7 @@ class AnalysisResult:
                 else self.changes
             )
         if report == "summary":
-            return {
+            summary = {
                 **base_info,
                 "overall_score": self.aggregate["overall_score"],
                 "grade": self.grade,
@@ -154,6 +154,9 @@ class AnalysisResult:
                 "top_risks": self.aggregate["top_risks"],
                 "red_flags_count": len(self.aggregate["red_flags"]),
             }
+            if "disclosure_coverage" in self.aggregate:
+                summary["disclosure_coverage"] = self.aggregate["disclosure_coverage"]
+            return summary
         if report == "detailed":
             return {**base_info, **self.aggregate}
         # "full": per-chunk results replace the chunk count (historical shape)

@@ -32,6 +32,11 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **Verified evidence**: every category asks the model for a verbatim supporting quote, and each quote is
   matched against the exact text the model saw (case, whitespace, curly quotes, dashes, and `...` gaps are
   normalized). Invented or paraphrased quotes are dropped and counted in `evidence_check`.
+- **GDPR disclosure checklist** (privacy policies): the 14 disclosures GDPR Art. 13/14 require of a
+  privacy notice (controller contact, DPO, purposes and legal basis, recipients, transfers, retention,
+  rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with
+  a verified quote; `not_found` means no such passage was seen, not a legal finding. `disclosure_coverage`
+  is the found share.
 - **A-E letter grade**: each category the document addresses becomes a ToS;DR-style point (good ≥ 7,
   neutral ≥ 4, bad ≥ 2, blocker < 2) and the grade follows
   [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), so grades
@@ -251,9 +256,11 @@ uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunk
   and `cached`. From the second cached run on, it also carries `changes`: `changed`, `since`, and for a
   changed document `previous_overall_score`, `previous_grade`, `added_count`, `removed_count` (plus the
   `added` / `removed` sentences in `detailed` and `full`).
-- **summary**: overall score, grade, confidence, top strengths/risks, red-flags count.
+- **summary**: overall score, grade, confidence, top strengths/risks, red-flags count, and for privacy
+  policies `disclosure_coverage`.
 - **detailed**: adds per-category scores (0–10) with their point class, rationales, verified evidence quotes (up to 3 per
-  category), deduped red flags, recommendations, and `evidence_check` (`verified` / `rejected` quote counts).
+  category), deduped red flags, recommendations, `evidence_check` (`verified` / `rejected` quote counts), and
+  for privacy policies `disclosures` (`{item: {"status", "reference", "evidence"}}`).
 - **full**: includes all per-chunk JSON items along with the aggregated report.
 
 ## Notes & Tips

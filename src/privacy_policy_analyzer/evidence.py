@@ -58,20 +58,23 @@ def is_verbatim(quote: str, source: str) -> bool:
     return True
 
 
-def verify_evidence(result: dict[str, Any], source: str) -> dict[str, dict[str, list[str]]]:
-    """Split a chunk result's evidence into verified and rejected quotes.
+def verify_evidence(
+    result: dict[str, Any], source: str, field: str = "evidence"
+) -> dict[str, dict[str, list[str]]]:
+    """Split a chunk result's quotes into verified and rejected ones.
 
     Args:
-        result: One chunk's JSON from the model; ``result["evidence"]`` maps a
-            category to a quote string (or a list of quote strings).
+        result: One chunk's JSON from the model; ``result[field]`` maps a
+            key to a quote string (or a list of quote strings).
         source: The exact chunk text that was sent to the model.
+        field: Which quote mapping to check ("evidence" or "disclosures").
 
     Returns:
         ``{"verified": {category: [quotes]}, "rejected": {category: [quotes]}}``.
     """
     verified: dict[str, list[str]] = {}
     rejected: dict[str, list[str]] = {}
-    evidence = result.get("evidence")
+    evidence = result.get(field)
     if not isinstance(evidence, dict):
         return {"verified": verified, "rejected": rejected}
     for category, quotes in evidence.items():
