@@ -68,7 +68,9 @@ def aggregate_chunk_results(
         chunk_json_list: A list of chunk evaluation results from LLM. Each item must contain
             "scores" (dict mapping category keys to int 0..10), "rationales" (dict mapping
             category keys to string explanations), optional "red_flags" (list of strings),
-            and optional "notes" (list of strings).
+            and optional "notes" (list of strings). Items checked by
+            ``evidence.verify_evidence`` also carry "verified_evidence" and
+            "rejected_evidence" (category -> quotes).
         weights: Category weights to score against. Defaults to ``SCORING_WEIGHTS``
             (privacy); pass ``TERMS_SCORING_WEIGHTS`` for terms of service.
 
@@ -80,6 +82,8 @@ def aggregate_chunk_results(
     required_keys = set(weights)
     per_cat: dict[str, list[float]] = {k: [] for k in required_keys}
     rationales: dict[str, list[str]] = {k: [] for k in required_keys}
+    quotes: dict[str, list[str]] = {k: [] for k in required_keys}
+    verified_count = rejected_count = 0
     all_red_flags: list[str] = []
     all_notes: list[str] = []
 
@@ -94,6 +98,11 @@ def aggregate_chunk_results(
                 r = rats.get(k)
                 if isinstance(r, str) and r:
                     rationales[k].append(r)
+        for k, qs in (item.get("verified_evidence") or {}).items():
+            verified_count += len(qs)
+            if k in quotes:
+                quotes[k].extend(q for q in qs if q not in quotes[k])
+        rejected_count += sum(len(qs) for qs in (item.get("rejected_evidence") or {}).values())
         if isinstance(item.get("red_flags"), list):
             all_red_flags.extend(x for x in item["red_flags"] if isinstance(x, str))
         if isinstance(item.get("notes"), list):
@@ -107,13 +116,14 @@ def aggregate_chunk_results(
         if not per_cat[cat]:
             # A category the document never addresses is neither good nor bad: an absent
             # arbitration clause must not drag a terms score down to zero.
-            category_scores[cat] = {"score": None, "weight": weight, "rationale": ""}
+            category_scores[cat] = {"score": None, "weight": weight, "rationale": "", "evidence": []}
             continue
         s10 = round(_avg(per_cat[cat]), 2)
         category_scores[cat] = {
             "score": s10,
             "weight": weight,
             "rationale": rationales[cat][0] if rationales[cat] else "",
+            "evidence": quotes[cat][:3],
         }
         weighted_sum += (s10 / 10.0) * weight
         total_weight += weight
@@ -136,4 +146,8 @@ def aggregate_chunk_results(
         "top_risks": risks,
         "red_flags": sorted(set(all_red_flags)),
         "recommendations": all_notes[:10],
+        "evidence_check": {
+            "verified": verified_count,
+            "rejected": rejected_count,
+        },
     }

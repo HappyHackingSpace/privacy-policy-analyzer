@@ -1,0 +1,84 @@
+"""Check that evidence quotes returned by the LLM actually occur in the source text.
+
+LLMs paraphrase and occasionally invent quotes. A quote only counts as evidence
+when it matches the excerpt it was drawn from, after normalizing the differences
+that HTML extraction and model output routinely introduce (case, whitespace,
+curly quotes, dashes, and ellipses marking omitted text).
+"""
+
+import re
+import unicodedata
+from typing import Any
+
+__all__ = ["normalize", "is_verbatim", "verify_evidence"]
+
+_TRANSLATE = str.maketrans(
+    {
+        "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u2032": "'",
+        "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2033": '"',
+        "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
+        "\u00a0": " ", "\u200b": "",
+    }
+)
+_WS = re.compile(r"\s+")
+_ELLIPSIS = re.compile(r"\s*(?:\.\.\.|\u2026|\[\.\.\.\]|\[\u2026\])\s*")
+# Fragments shorter than this match too easily to prove anything.
+_MIN_FRAGMENT = 12
+
+
+def normalize(text: str) -> str:
+    """Fold case, Unicode forms, punctuation variants, and whitespace."""
+    text = unicodedata.normalize("NFKC", text or "").translate(_TRANSLATE)
+    return _WS.sub(" ", text).strip().casefold()
+
+
+def is_verbatim(quote: str, source: str) -> bool:
+    """Return True if ``quote`` occurs in ``source`` after normalization.
+
+    Ellipses split the quote into fragments that must appear in order. Surrounding
+    quotation marks and trailing punctuation the model adds are ignored.
+    """
+    q = normalize(quote).strip("\"' ")
+    if not q:
+        return False
+    src = normalize(source)
+    fragments = [f.strip(" .,;:") for f in _ELLIPSIS.split(q)]
+    fragments = [f for f in fragments if f]
+    if not fragments or sum(len(f) for f in fragments) < _MIN_FRAGMENT:
+        return False
+    pos = 0
+    for frag in fragments:
+        found = src.find(frag, pos)
+        if found < 0:
+            return False
+        pos = found + len(frag)
+    return True
+
+
+def verify_evidence(result: dict[str, Any], source: str) -> dict[str, dict[str, list[str]]]:
+    """Split a chunk result's evidence into verified and rejected quotes.
+
+    Args:
+        result: One chunk's JSON from the model; ``result["evidence"]`` maps a
+            category to a quote string (or a list of quote strings).
+        source: The exact chunk text that was sent to the model.
+
+    Returns:
+        ``{"verified": {category: [quotes]}, "rejected": {category: [quotes]}}``.
+    """
+    verified: dict[str, list[str]] = {}
+    rejected: dict[str, list[str]] = {}
+    evidence = result.get("evidence")
+    if not isinstance(evidence, dict):
+        return {"verified": verified, "rejected": rejected}
+    for category, quotes in evidence.items():
+        if isinstance(quotes, str):
+            quotes = [quotes]
+        if not isinstance(quotes, list):
+            continue
+        for quote in quotes:
+            if not isinstance(quote, str) or not quote.strip():
+                continue
+            bucket = verified if is_verbatim(quote, source) else rejected
+            bucket.setdefault(category, []).append(quote.strip())
+    return {"verified": verified, "rejected": rejected}

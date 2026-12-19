@@ -163,3 +163,34 @@ def test_analyze_rejects_unknown_doc_type():
 
     with pytest.raises(ValueError):
         ppa.analyze("https://example.com", doc_type="cookies")
+
+
+def test_analyze_verifies_evidence_against_chunk_text(monkeypatch):
+    from privacy_policy_analyzer import analysis
+
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(
+        analysis,
+        "fetch_policy_text",
+        lambda url, prefer="auto": "We delete inactive accounts after two years. " * 10,
+    )
+    monkeypatch.setattr(
+        analysis,
+        "analyze_chunk_json",
+        lambda chunk, model, doc_type: {
+            "scores": {"retention_and_deletion": 8},
+            "rationales": {},
+            "evidence": {
+                "retention_and_deletion": "We delete inactive accounts after two years.",
+                "security_and_breach": "All data is encrypted with AES-256 at rest.",
+            },
+        },
+    )
+
+    result = analysis.analyze("https://example.com", model="fake-model")
+    assert result.num_chunks == 1
+    assert result.aggregate["evidence_check"] == {"verified": 1, "rejected": 1}
+    assert result.category_scores["retention_and_deletion"]["evidence"] == [
+        "We delete inactive accounts after two years."
+    ]
+    assert result.category_scores["security_and_breach"]["evidence"] == []
