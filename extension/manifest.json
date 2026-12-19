@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Policy Analyzer",
+  "version": "0.1.0",
+  "description": "Grades the privacy policy and terms of service of the site you are on, with verified quotes.",
+  "action": {
+    "default_title": "Policy Analyzer",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["http://127.0.0.1:8000/*", "http://localhost:8000/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "policy-analyzer@happyhackingspace.org",
+      "strict_min_version": "128.0"
+    }
+  }
+}

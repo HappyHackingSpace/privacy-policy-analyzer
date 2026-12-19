@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  analyzeUrl,
+  changeSummary,
+  errorMessage,
+  gradeClass,
+  normalizeApiBase,
+  siteFromUrl,
+  worstCategories,
+} from "../lib.js";
+
+test("siteFromUrl keeps only http(s) origins", () => {
+  assert.equal(siteFromUrl("https://www.example.com/a/b?c=1#d"), "https://www.example.com");
+  assert.equal(siteFromUrl("http://localhost:3000/x"), "http://localhost:3000");
+  for (const url of ["chrome://extensions", "about:blank", "file:///etc/hosts", "not a url", undefined]) {
+    assert.equal(siteFromUrl(url), null, String(url));
+  }
+});
+
+test("normalizeApiBase accepts http(s) and strips paths", () => {
+  assert.equal(normalizeApiBase(" https://api.example.org/some/path "), "https://api.example.org");
+  assert.throws(() => normalizeApiBase("ftp://x"));
+  assert.throws(() => normalizeApiBase("javascript:alert(1)"));
+  assert.throws(() => normalizeApiBase(""));
+});
+
+test("analyzeUrl encodes the site and options", () => {
+  const url = new URL(analyzeUrl("http://127.0.0.1:8000", "https://a.example?x=1&y=2", "terms", { tosdr: true }));
+  assert.equal(url.pathname, "/v1/analyze");
+  assert.equal(url.searchParams.get("url"), "https://a.example?x=1&y=2");
+  assert.equal(url.searchParams.get("doc_type"), "terms");
+  assert.equal(url.searchParams.get("report"), "detailed");
+  assert.equal(url.searchParams.get("tosdr"), "true");
+  assert.equal(new URL(analyzeUrl("http://h", "https://s", "privacy")).searchParams.has("tosdr"), false);
+});
+
+test("gradeClass only trusts A-E", () => {
+  assert.equal(gradeClass("B"), "grade-b");
+  assert.equal(gradeClass("N/A"), "grade-na");
+  assert.equal(gradeClass('E" onclick="x'), "grade-na");
+  assert.equal(gradeClass(null), "grade-na");
+});
+
+test("worstCategories skips unaddressed and sorts ascending", () => {
+  const out = worstCategories({
+    dispute_resolution: { score: 1, class: "blocker", evidence: ["binding arbitration"] },
+    clarity_and_readability: { score: 8, class: "good", evidence: [] },
+    billing_renewal_and_refunds: { score: 0, class: "not_addressed", evidence: [] },
+    changes_and_notice: { score: 3, class: "bad" },
+  }, 2);
+  assert.deepEqual(out.map((c) => c.key), ["dispute_resolution", "changes_and_notice"]);
+  assert.equal(out[0].label, "Dispute resolution");
+  assert.equal(out[0].quote, "binding arbitration");
+  assert.equal(out[1].quote, null);
+});
+
+test("errorMessage explains common failures", () => {
+  assert.match(errorMessage(0, null, "http://127.0.0.1:8000"), /ppa-server/);
+  assert.match(errorMessage(429, null), /Rate limit/);
+  assert.match(errorMessage(502, { detail: { reason: "fetch_failed" } }), /fetch/);
+  assert.match(errorMessage(500, { detail: "boom" }), /HTTP 500/);
+});
+
+test("changeSummary only reports real changes", () => {
+  assert.equal(changeSummary(null), null);
+  assert.equal(changeSummary({ changed: false, since: "2026-01-01T00:00:00+00:00" }), null);
+  assert.equal(
+    changeSummary({ changed: true, since: "2026-12-01T10:00:00+00:00", added_count: 2, removed_count: 1, previous_grade: "B" }),
+    "Changed since 2026-12-01: +2 / -1 sentences (was B).",
+  );
+});

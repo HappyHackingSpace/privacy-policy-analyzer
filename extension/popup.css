@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; --muted: #6b7280; --border: #d1d5db; }
+body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; width: 360px; margin: 0; padding: 12px; }
+h1 { font-size: 15px; margin: 0; }
+.muted { color: var(--muted); margin: 2px 0 8px; word-break: break-all; }
+.card { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+.card h2 { font-size: 13px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.grade { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-weight: 700; color: #fff; }
+.grade-a { background: #15803d; } .grade-b { background: #65a30d; } .grade-c { background: #ca8a04; }
+.grade-d { background: #ea580c; } .grade-e { background: #dc2626; } .grade-na { background: #6b7280; }
+.risk { margin: 6px 0 0; }
+.risk strong { font-weight: 600; }
+.quote { margin: 2px 0 0 8px; padding-left: 6px; border-left: 2px solid var(--border); color: var(--muted); font-style: italic; }
+.error { color: #dc2626; }
+.change { color: #7c3aed; }
+footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+button { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; }
+a { color: inherit; }
