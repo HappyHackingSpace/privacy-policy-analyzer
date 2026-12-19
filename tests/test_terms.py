@@ -116,3 +116,24 @@ def test_unaddressed_terms_categories_do_not_count_as_zero():
         "score": None, "class": "not_addressed", "weight": w["changes_and_notice"], "rationale": "", "evidence": []
     }
     assert agg["category_scores"]["billing_renewal_and_refunds"]["rationale"] == "No refunds on renewal."
+
+
+def test_wikipedia_footer_picks_the_privacy_policy_not_the_donor_policy(monkeypatch):
+    from privacy_policy_analyzer import discovery
+
+    monkeypatch.setattr(discovery, "_light_verify", lambda url: False)
+    base = "https://foundation.wikimedia.org/wiki/Special:MyLanguage/Policy:"
+    candidates = [  # footer order on wikipedia.org
+        (base + "Donor_privacy_policy?uselang=en", "donor privacy policy"),
+        (base + "Terms_of_Use", "terms of use"),
+        (base + "Privacy_policy", "privacy policy"),
+    ]
+    assert discovery._pick_best_verified_candidate(candidates, profile=get_profile("privacy")) == base + "Privacy_policy"
+    assert discovery._pick_best_verified_candidate(candidates, profile=get_profile("terms")) == base + "Terms_of_Use"
+
+
+@pytest.mark.parametrize("url", ["https://w.example/wiki/Policy:Privacy_policy", "https://x.example/data_protection"])
+def test_privacy_patterns_accept_underscores(url):
+    from privacy_policy_analyzer.discovery import _get_url_priority
+
+    assert _get_url_priority(url, get_profile("privacy")) <= 3
