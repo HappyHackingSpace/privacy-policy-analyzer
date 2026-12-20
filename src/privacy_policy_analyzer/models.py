@@ -156,6 +156,8 @@ class AnalysisResult:
             }
             if "disclosure_coverage" in self.aggregate:
                 summary["disclosure_coverage"] = self.aggregate["disclosure_coverage"]
+            if "third_parties" in self.aggregate:
+                summary["third_parties_not_named"] = self.aggregate["third_parties"]["not_named"]
             return summary
         if report == "detailed":
             return {**base_info, **self.aggregate}

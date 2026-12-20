@@ -14,3 +14,11 @@ if str(SRC) not in sys.path:
 def _isolated_cache_dir(tmp_path, monkeypatch):
     """Keep the CLI's default on-disk cache out of the real home directory."""
     monkeypatch.setenv("PPA_CACHE_DIR", str(tmp_path / "ppa-cache"))
+
+
+@pytest.fixture(autouse=True)
+def _no_homepage_fetch(monkeypatch):
+    """The third-party check fetches the homepage; tests opt in by patching _http_get."""
+    from privacy_policy_analyzer import thirdparty
+
+    monkeypatch.setattr(thirdparty, "_http_get", lambda url, timeout=5: None)
