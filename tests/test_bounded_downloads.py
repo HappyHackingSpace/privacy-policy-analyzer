@@ -55,3 +55,13 @@ def test_gzip_bomb_sitemap_is_refused(monkeypatch):
     assert discovery._fetch_sitemap_urls("https://site.example/sitemap.xml.gz") == []
     _serve(monkeypatch, small)
     assert discovery._fetch_sitemap_urls("https://site.example/sitemap.xml.gz") == ["https://site.example/privacy"]
+
+
+def test_sitemap_with_entity_declarations_is_refused(monkeypatch):
+    # Entity expansion is how XML bombs grow; a sitemap never needs a DTD.
+    xml = (
+        b'<?xml version="1.0"?><!DOCTYPE urlset [<!ENTITY p "https://site.example/privacy">]>'
+        b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>&p;</loc></url></urlset>'
+    )
+    _serve(monkeypatch, xml)
+    assert discovery._fetch_sitemap_urls("https://site.example/sitemap.xml") == []

@@ -3,7 +3,7 @@
 import gzip
 import io
 import re
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlparse
 
