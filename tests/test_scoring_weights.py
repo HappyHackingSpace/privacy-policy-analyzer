@@ -67,3 +67,10 @@ def test_confidence_partial_coverage_and_recommendations_capped():
     assert agg["confidence"] == 0.9
     assert set(agg["red_flags"]) == {"a", "b"}
     assert len(agg["recommendations"]) == 10
+
+def test_only_whole_numbers_are_scores():
+    from privacy_policy_analyzer.scoring import is_score
+
+    assert [is_score(v) for v in (0, 7, 10, 7.0)] == [True] * 4
+    # JSON true used to count as a score of 1 (bool is an int in Python).
+    assert [is_score(v) for v in (True, False, 7.5, -1, 11, "8", None)] == [False] * 7

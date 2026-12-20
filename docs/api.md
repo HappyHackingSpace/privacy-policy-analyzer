@@ -362,10 +362,12 @@ extension origins only. Selenium is not used by the server.
 ## Browser Extension
 
 [`extension/`](https://github.com/HappyHackingSpace/privacy-policy-analyzer/tree/main/extension) is a
-Manifest V3 extension for Chrome, Edge, Brave, and Firefox. Its popup asks the HTTP API about the site
-in the current tab and shows both grades, the weakest categories with their verified quotes, GDPR
-disclosure coverage, changes since the last analysis, and the ToS;DR grade. It reads no page content,
-holds no API keys, and analyzes only on click. See its README to load it unpacked.
+Manifest V3 extension for Chrome, Edge, Brave, and Firefox. Its popup shows both grades for the site in
+the current tab, the weakest categories with their verified quotes (each links to its passage), and
+GDPR disclosure coverage. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
+grade; in direct mode it runs the analysis itself against your OpenAI-compatible endpoint, using
+prompts and rules exported from this package (`scripts/export_extension_data.py`) and tested against
+Python's outputs. It never reads the page you are on and analyzes only on click. See its README.
 
 ## Environment Variables
 
