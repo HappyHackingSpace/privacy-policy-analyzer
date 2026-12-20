@@ -11,7 +11,13 @@ from bs4 import BeautifulSoup
 
 from privacy_policy_analyzer.fetching import _http_get
 
-__all__ = ["KNOWN_SERVICES", "check_third_parties", "third_party_hosts"]
+__all__ = [
+    "KNOWN_SERVICES",
+    "SECOND_LEVEL_LABELS",
+    "check_third_parties",
+    "registrable_domain",
+    "third_party_hosts",
+]
 
 # Company -> (names a policy would use, host suffixes). Kept to common trackers,
 # analytics, ads, session replay, and support widgets: the services a policy must name.
@@ -116,7 +122,7 @@ SECOND_LEVEL_LABELS = frozenset(
 )
 
 
-def _site_key(host: str) -> str:
+def registrable_domain(host: str) -> str:
     """Approximate registrable domain: the last two labels, or three when the second-to-last
     is a known country second level (example.co.uk). Avoids a public-suffix dependency."""
     labels = host.lower().rstrip(".").split(".")
@@ -134,7 +140,7 @@ def _host(url: str) -> str | None:
 
 def third_party_hosts(html: str, site_url: str) -> set[str]:
     """Hosts referenced by the page's resources and inline scripts, minus the site's own."""
-    own = _site_key(urlsplit(site_url).hostname or "")
+    own = registrable_domain(urlsplit(site_url).hostname or "")
     soup = BeautifulSoup(html, "html.parser")
     hosts: set[str] = set()
     for tag, attr in _RESOURCE_ATTRS:
@@ -144,7 +150,7 @@ def third_party_hosts(html: str, site_url: str) -> set[str]:
                 hosts.add(host.lower())
     for script in soup.find_all("script", src=False):
         hosts.update(m.lower() for m in _URL_IN_SCRIPT.findall(script.get_text()))
-    return {h for h in hosts if "." in h and _site_key(h) != own}
+    return {h for h in hosts if "." in h and registrable_domain(h) != own}
 
 
 def _service_for(host: str) -> str | None:
