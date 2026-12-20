@@ -1,0 +1,37 @@
+/* Shared look, following the Happy Hacking Space brand used by ferheng.krd: neutral ink on paper,
+   blue only for actions and focus, quiet borders instead of shadows, pill buttons. */
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff; --ink: #101114; --sub: #575d67; --quiet: #656b75;
+  --wash: #f6f7f9; --line: #e2e4e8; --edge: #bfc3cb;
+  --blue: #184be0; --tint: #edf2ff; --bad: #ac2951;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101114; --ink: #f8f9fb; --sub: #bdc1cb; --quiet: #a3a9b5;
+    --wash: #1a1c21; --line: #30333a; --edge: #494d57;
+    --blue: #90aeff; --tint: #1c2b4a; --bad: #ff98b5;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --sub: var(--ink); --quiet: var(--ink); --line: var(--edge); }
+}
+body { background: var(--paper); color: var(--ink); font: 400 13px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+button {
+  font: inherit; font-weight: 600; min-height: 32px; padding: 4px 14px; border-radius: 100px; cursor: pointer;
+  border: 1px solid var(--blue); background: var(--blue); color: var(--paper);
+  transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
+}
+button:hover:not(:disabled) { opacity: .9; }
+button:disabled { cursor: default; opacity: .5; }
+input[type="url"], input[type="text"], input[type="password"] {
+  font: inherit; color: inherit; background: var(--wash); width: 100%; box-sizing: border-box;
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px;
+}
+code { font-family: var(--mono); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
