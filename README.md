@@ -269,6 +269,13 @@ curl -H 'X-PPA-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&d
 `uv run ppa-bench benchmarks/tosdr_sites.txt` compares the analyzer's grades with ToS;DR's
 human-reviewed grades and prints the agreement. See the [API reference](docs/api.md#benchmark).
 
+## Watching for changes
+
+`uv run ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa` re-checks every
+site and reports only documents whose text changed since the previous run, as an Atom feed and/or a
+JSON webhook. Run it from cron; unchanged documents are served from the cache. See the
+[API reference](docs/api.md#watching-for-changes).
+
 ## Browser extension
 
 [`extension/`](extension/README.md) is a Manifest V3 extension (Chrome, Edge, Brave, Firefox) that shows
