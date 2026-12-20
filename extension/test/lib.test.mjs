@@ -7,6 +7,7 @@ import {
   errorMessage,
   gradeClass,
   normalizeApiBase,
+  quoteLink,
   siteFromUrl,
   worstCategories,
 } from "../lib.js";
@@ -70,4 +71,18 @@ test("changeSummary only reports real changes", () => {
     changeSummary({ changed: true, since: "2026-12-01T10:00:00+00:00", added_count: 2, removed_count: 1, previous_grade: "B" }),
     "Changed since 2026-12-01: +2 / -1 sentences (was B).",
   );
+});
+
+test("quoteLink points a text fragment at the quote", () => {
+  assert.equal(
+    quoteLink("https://example.com/privacy#top", "We sell your data, e-mail & more."),
+    "https://example.com/privacy#:~:text=We%20sell%20your%20data%2C%20e%2Dmail%20%26%20more.",
+  );
+  const long = "one two three four five six seven eight nine ten eleven twelve";
+  assert.equal(
+    quoteLink("https://example.com/p", long),
+    "https://example.com/p#:~:text=one%20two%20three%20four%20five,eight%20nine%20ten%20eleven%20twelve",
+  );
+  assert.equal(quoteLink("javascript:alert(1)", "x"), null);
+  assert.equal(quoteLink("https://example.com/p", "   "), null);
 });

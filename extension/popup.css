@@ -10,6 +10,8 @@ h1 { font-size: 15px; margin: 0; }
 .risk { margin: 6px 0 0; }
 .risk strong { font-weight: 600; }
 .quote { margin: 2px 0 0 8px; padding-left: 6px; border-left: 2px solid var(--border); color: var(--muted); font-style: italic; }
+.quote-link { text-decoration: none; }
+.quote-link:hover .quote { color: inherit; border-left-color: currentColor; }
 .error { color: #dc2626; }
 .change { color: #7c3aed; }
 footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }

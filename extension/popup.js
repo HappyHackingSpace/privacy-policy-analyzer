@@ -7,6 +7,7 @@ import {
   changeSummary,
   errorMessage,
   gradeClass,
+  quoteLink,
   siteFromUrl,
   worstCategories,
 } from "./lib.js";
@@ -39,6 +40,13 @@ async function fetchReport(base, site, docType, tosdr) {
   return resp.ok ? { report: body } : { error: errorMessage(resp.status, body, base) };
 }
 
+function renderQuote(docUrl, quote) {
+  const quoteEl = el("p", { className: "quote", textContent: `“${quote}”` });
+  const href = quoteLink(docUrl, quote);
+  if (!href) return quoteEl;
+  return el("a", { className: "quote-link", href, target: "_blank", rel: "noopener", title: "Show this passage in the document" }, quoteEl);
+}
+
 function renderCard(docType, { report, error }) {
   const card = el("section", { className: "card" });
   if (error) {
@@ -67,7 +75,7 @@ function renderCard(docType, { report, error }) {
         "div",
         { className: "risk" },
         el("strong", { textContent: `${risk.label}: ${risk.score}/10` }),
-        risk.quote ? el("p", { className: "quote", textContent: `“${risk.quote}”` }) : null,
+        risk.quote ? renderQuote(report.resolved_url, risk.quote) : null,
       ),
     );
   }

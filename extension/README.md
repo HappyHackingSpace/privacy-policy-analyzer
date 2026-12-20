@@ -2,7 +2,8 @@
 
 A thin Manifest V3 client: the popup sends the current site to a running `ppa-server` and shows the
 privacy policy and terms of service grades, the weakest categories with their verified quotes, GDPR
-disclosure coverage, changes since the last analysis, and the site's ToS;DR grade.
+disclosure coverage, changes since the last analysis, and the site's ToS;DR grade. Clicking a quote
+opens the document scrolled to that passage and highlighted (a URL text fragment).
 
 The extension never reads page content and holds no API keys. Analyses run only when you click
 **Analyze this site**, because each uncached analysis costs LLM tokens on the server.
