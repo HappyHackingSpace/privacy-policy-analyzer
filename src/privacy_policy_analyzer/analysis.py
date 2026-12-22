@@ -16,7 +16,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from google import genai
 from google.genai import types as genai_types
 from openai import OpenAI
-from tenacity import retry, stop_after_attempt, wait_random_exponential
+from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_random_exponential
 
 from privacy_policy_analyzer.cache import AnalysisCache, content_hash
 from privacy_policy_analyzer.changes import diff_texts
@@ -39,6 +39,32 @@ logger = logging.getLogger(__name__)
 # privacy, and named clauses) can pass 3000 tokens; 4096 is the output cap of the smallest
 # common models.
 _MAX_REPLY_TOKENS = 4096
+
+
+class ReplyTruncatedError(Exception):
+    """A model reply hit the output token limit, so its JSON is cut off. Retrying hits it again."""
+
+
+# Gemini 2.5 models think by default, and thinking counts against the output limit.
+_GEMINI_MAX_REPLY_TOKENS = 8192
+
+
+def _max_reply_tokens(default: int = _MAX_REPLY_TOKENS) -> int:
+    # Reasoning models (qwen3, deepseek-r1, gpt-oss on Ollama) spend this budget on hidden
+    # thinking before the JSON starts, so they need a larger one.
+    raw = os.getenv("PPA_MAX_REPLY_TOKENS")
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        value = 0
+    if value <= 0:
+        # A typo such as "16k" must not fail every chunk (and be retried five times first).
+        logger.warning("PPA_MAX_REPLY_TOKENS=%r is not a positive integer; using %d", raw, default)
+        return default
+    return value
+
 
 # Where the document text comes from (see analyze()).
 SOURCES = ("site", "ota", "auto")
@@ -71,6 +97,7 @@ def split_text_into_chunks(
 
 
 @retry(
+    retry=retry_if_not_exception_type(ReplyTruncatedError),
     stop=stop_after_attempt(5),
     wait=wait_random_exponential(min=2, max=30),
     reraise=True
@@ -103,9 +130,14 @@ def _analyze_chunk_gemini(
             system_instruction=SYSTEM_SCORER,
             response_mime_type="application/json",
             temperature=0.0,
-            max_output_tokens=8192,
+            max_output_tokens=_max_reply_tokens(_GEMINI_MAX_REPLY_TOKENS),
         ),
     )
+    candidates = resp.candidates or []
+    if candidates and candidates[0].finish_reason == genai_types.FinishReason.MAX_TOKENS:
+        limit = _max_reply_tokens(_GEMINI_MAX_REPLY_TOKENS)
+        logger.warning("model %s hit the %d-token reply limit; chunk skipped", model, limit)
+        raise ReplyTruncatedError(model)
     content = (resp.text or "").strip()
     try:
         return json.loads(content)  # type: ignore[no-any-return]
@@ -114,6 +146,7 @@ def _analyze_chunk_gemini(
 
 
 @retry(
+    retry=retry_if_not_exception_type(ReplyTruncatedError),
     stop=stop_after_attempt(5),
     wait=wait_random_exponential(min=2, max=30),
     reraise=True
@@ -145,14 +178,14 @@ def _analyze_chunk_openai(
             {"role": "user", "content": build_user_prompt(text_chunk, doc_type=doc_type)},
         ],
         temperature=0,
-        max_tokens=_MAX_REPLY_TOKENS,
+        max_tokens=_max_reply_tokens(),
         response_format={"type": "json_object"},
     )
     choice = resp.choices[0]
     if choice.finish_reason == "length":
         # Cut-off JSON cannot be parsed; say why the chunk is lost instead of dropping it silently.
-        logger.warning("model %s hit the %d-token reply limit; chunk skipped", model, _MAX_REPLY_TOKENS)
-        return None
+        logger.warning("model %s hit the %d-token reply limit; chunk skipped", model, _max_reply_tokens())
+        raise ReplyTruncatedError(model)
     content = (choice.message.content or "").strip()
     try:
         return json.loads(content)  # type: ignore[no-any-return]
@@ -176,6 +209,9 @@ def analyze_chunk_json(
 
     Returns:
         The scored and analyzed dictionary if successful, None otherwise.
+
+    Raises:
+        ReplyTruncatedError: If the reply hit ``PPA_MAX_REPLY_TOKENS``.
     """
     if model.lower().startswith("gemini"):
         return _analyze_chunk_gemini(text_chunk, model, doc_type)
@@ -232,7 +268,8 @@ def analyze(
         FetchError: If the policy content could not be fetched (``fetch_failed``),
             or with ``source="ota"``, Open Terms Archive does not track it (``not_in_ota``).
         AnalysisError: If no chunks were produced (``no_chunks``) or the model
-            returned no valid scores (``no_valid_scores``).
+            returned no valid scores (``no_valid_scores``, or ``reply_limit`` when every
+            reply was cut off at the output token limit).
     """
     def _emit(event: str, payload: dict[str, Any]) -> None:
         if on_progress is not None:
@@ -310,6 +347,7 @@ def analyze(
     start_analysis = time.time()
     raw: list[dict[str, Any]] = cached_results or []
 
+    truncated = 0
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
             executor.submit(analyze_chunk_json, chunk, model, doc_type): i
@@ -317,7 +355,11 @@ def analyze(
             if cached_results is None
         }
         for future in futures:
-            res = future.result()
+            try:
+                res = future.result()
+            except ReplyTruncatedError:
+                truncated += 1
+                continue
             if res:
                 res["index"] = futures[future]
                 raw.append(res)
@@ -338,7 +380,8 @@ def analyze(
     _emit("analyzed", {"seconds": analysis_time, "valid_chunks": len(results)})
 
     if not results:
-        raise AnalysisError("no_valid_scores", url, resolved_url)
+        # Every reply cut off usually means a reasoning model spent the budget thinking.
+        raise AnalysisError("reply_limit" if truncated else "no_valid_scores", url, resolved_url)
 
     agg = aggregate_report(results, doc_type)
     if doc_type == "privacy":

@@ -54,7 +54,10 @@ async function findDocument(site, profile, shared, loadPage) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** One chat completion as a JSON object, or null for an unusable reply. Throws on configuration errors. */
+/** callModel's answer for a reply cut off at the token limit: kept apart from other unusable replies so the user learns why. */
+export const TRUNCATED = Symbol("truncated");
+
+/** One chat completion as a JSON object, TRUNCATED, or null for an unusable reply. Throws on configuration errors. */
 export async function callModel(settings, system, user, shared, fetchImpl = fetch, wait = sleep) {
   for (let attempt = 0; ; attempt++) {
     const resp = await fetchImpl(`${settings.llmBase}/chat/completions`, {
@@ -77,8 +80,9 @@ export async function callModel(settings, system, user, shared, fetchImpl = fetc
     }
     if (!resp.ok) throw new Error(`The model endpoint returned HTTP ${resp.status}. Check the URL, model, and key in the settings.`);
     const choice = (await resp.json())?.choices?.[0];
+    if (!choice) return null;
     // A reply cut off at the token limit is not valid JSON.
-    if (!choice || choice.finish_reason === "length") return null;
+    if (choice.finish_reason === "length") return TRUNCATED;
     try {
       const parsed = JSON.parse(choice.message?.content ?? "");
       return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
@@ -132,8 +136,15 @@ export async function analyzeDirect(site, docType, settings, deps) {
   } catch (err) {
     return { error: err.message };
   }
-  const valid = replies.filter(Boolean);
-  if (!valid.length) return { error: "The model returned no usable scores." };
+  const valid = replies.filter((r) => r && r !== TRUNCATED);
+  if (!valid.length) {
+    if (replies.includes(TRUNCATED)) {
+      return {
+        error: `Every model reply hit the ${shared.max_reply_tokens}-token limit. Reasoning models spend it on hidden thinking; pick a model without a thinking phase.`,
+      };
+    }
+    return { error: "The model returned no usable scores." };
+  }
   const report = buildReport(valid, doc.text, docType, shared);
   return {
     report: {

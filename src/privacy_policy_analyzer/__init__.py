@@ -13,6 +13,7 @@ Typical usage:
 
 from privacy_policy_analyzer.analysis import (
     analyze,
+    ReplyTruncatedError,
     analyze_chunk_json,
     split_text_into_chunks,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "fetch_content_with_selenium",
     "split_text_into_chunks",
     "analyze_chunk_json",
+    "ReplyTruncatedError",
     "aggregate_chunk_results",
     "SCORING_WEIGHTS",
     "TERMS_SCORING_WEIGHTS",

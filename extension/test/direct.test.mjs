@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { analyzeDirect, callModel, candidateUrls, directOrigins, normalizeLlmBase, registrableDomain } from "../direct.js";
+import { TRUNCATED, analyzeDirect, callModel, candidateUrls, directOrigins, normalizeLlmBase, registrableDomain } from "../direct.js";
 import { buildReport } from "../pipeline.js";
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -86,7 +86,7 @@ test("model failures: retry, cut-off replies, configuration errors", async () =>
   assert.deepEqual(await callModel(settings, "s", "u", shared, retried.fetchImpl, wait), { scores: {} });
   assert.equal(retried.calls.length, 3);
   assert.deepEqual(waits, [2000, 4000]);
-  assert.equal(await callModel(settings, "s", "u", shared, modelReplying(reply({ a: 1 }, "length")).fetchImpl), null);
+  assert.equal(await callModel(settings, "s", "u", shared, modelReplying(reply({ a: 1 }, "length")).fetchImpl), TRUNCATED);
   assert.equal(await callModel(settings, "s", "u", shared, modelReplying({ finish_reason: "stop", message: { content: "[1]" } }).fetchImpl), null);
   await assert.rejects(callModel(settings, "s", "u", shared, modelReplying(401).fetchImpl), /HTTP 401/);
   const { error } = await analyzeDirect("https://www.example.com", "privacy", settings, {
@@ -106,6 +106,12 @@ test("missing documents and empty replies become user-facing errors", async () =
     fetch: modelReplying({ finish_reason: "stop", message: { content: "not json" } }).fetchImpl,
   });
   assert.match(empty.error, /no usable scores/);
+  const cut = await analyzeDirect("https://www.example.com", "privacy", settings, {
+    shared,
+    loadPage,
+    fetch: modelReplying(reply({ a: 1 }, "length")).fetchImpl,
+  });
+  assert.match(cut.error, /hit the 4096-token limit/);
 });
 
 test("a failed model call stops the other workers from starting new calls", async () => {
