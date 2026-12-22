@@ -388,6 +388,7 @@
     "\\bprivacy/policy\\b",
     "privacy[-_]policy[-_][a-z]+",
     "\\bdata[-_]protection\\b",
+    "gizlilik|veri[-_\\s]+politikas|aydınlatma[-_\\s]+metni|aydinlatma[-_\\s]+metni|\\bkvkk\\b|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\\s]+(?:sulla[-_\\s]+)?privacy",
     "\\bsecurity[-_]policy\\b",
     "\\blegal[-_]notice\\b",
     "\\bprivacy\\b",
@@ -443,6 +444,7 @@
     "\\buser-agreement\\b",
     "\\b(?:tos|eula)\\b",
     "\\bconditions-of-use\\b",
+    "kullan[iı]m[-_\\s]+(?:ko[sş]ullar|[sş]artlar)|hizmet[-_\\s]+[sş]artlar|nutzungsbedingungen|\\bagb\\b|t[eé]rminos[-_\\s]+(?:y[-_\\s]+condiciones|de[-_\\s]+uso)|condiciones[-_\\s]+(?:de[-_\\s]+uso|generales)|termos[-_\\s]+de[-_\\s]+uso|conditions[-_\\s]+g[eé]n[eé]rales|\\bcgu\\b|termini[-_\\s]+e[-_\\s]+condizioni",
     "\\bterms\\b",
     "\\blegal\\b"
    ],

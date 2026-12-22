@@ -16,18 +16,25 @@ from privacy_policy_analyzer.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _h
 # Priority-based regex patterns for privacy URL discovery.
 # Lower index = higher priority. The resolver picks the URL matching the
 # lowest-index pattern, so "privacy-policy" (idx 0) always beats a generic
-# "privacy" (idx 6) hub page.
+# "privacy" (idx 7) hub page.
 # ---------------------------------------------------------------------------
 _PRIVACY_REGEX_PATTERNS = [
     re.compile(r"privacy[-_]policy\b", re.IGNORECASE),       # 1. Target: Full legal text (also MediaWiki's Privacy_policy)
     re.compile(r"\bprivacy/policy\b", re.IGNORECASE),        # 2
     re.compile(r"privacy[-_]policy[-_][a-z]+", re.IGNORECASE),  # 3
     re.compile(r"\bdata[-_]protection\b", re.IGNORECASE),    # 4
-    re.compile(r"\bsecurity[-_]policy\b", re.IGNORECASE),    # 5
-    re.compile(r"\blegal[-_]notice\b", re.IGNORECASE),       # 6
-    re.compile(r"\bprivacy\b", re.IGNORECASE),               # 7. Target: Menu/Hub page
-    re.compile(r"\blegal\b", re.IGNORECASE),                 # 8
-    re.compile(r"\bterms\b", re.IGNORECASE),                 # 9
+    # 5. The same in other languages, in URLs ("veri-politikasi") and anchors ("Gizlilik Politikası").
+    #    No \b next to non-ASCII letters: the extension runs these in JavaScript, where \b is ASCII-only.
+    re.compile(
+        r"gizlilik|veri[-_\s]+politikas|aydınlatma[-_\s]+metni|aydinlatma[-_\s]+metni|\bkvkk\b"
+        r"|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\s]+(?:sulla[-_\s]+)?privacy",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bsecurity[-_]policy\b", re.IGNORECASE),    # 6
+    re.compile(r"\blegal[-_]notice\b", re.IGNORECASE),       # 7
+    re.compile(r"\bprivacy\b", re.IGNORECASE),               # 8. Target: Menu/Hub page
+    re.compile(r"\blegal\b", re.IGNORECASE),                 # 9
+    re.compile(r"\bterms\b", re.IGNORECASE),                 # 10
 ]
 
 _PRIVACY_CUES = (
@@ -80,6 +87,14 @@ _TERMS_REGEX_PATTERNS = [
     re.compile(r"\buser-agreement\b", re.IGNORECASE),
     re.compile(r"\b(?:tos|eula)\b", re.IGNORECASE),
     re.compile(r"\bconditions-of-use\b", re.IGNORECASE),
+    # The same in other languages, in URLs ("kullanim-kosullari") and anchors ("Kullanım Koşulları").
+    # No \b next to non-ASCII letters: the extension runs these in JavaScript, where \b is ASCII-only.
+    re.compile(
+        r"kullan[iı]m[-_\s]+(?:ko[sş]ullar|[sş]artlar)|hizmet[-_\s]+[sş]artlar|nutzungsbedingungen|\bagb\b"
+        r"|t[eé]rminos[-_\s]+(?:y[-_\s]+condiciones|de[-_\s]+uso)|condiciones[-_\s]+(?:de[-_\s]+uso|generales)"
+        r"|termos[-_\s]+de[-_\s]+uso|conditions[-_\s]+g[eé]n[eé]rales|\bcgu\b|termini[-_\s]+e[-_\s]+condizioni",
+        re.IGNORECASE,
+    ),
     re.compile(r"\bterms\b", re.IGNORECASE),
     re.compile(r"\blegal\b", re.IGNORECASE),
 ]
