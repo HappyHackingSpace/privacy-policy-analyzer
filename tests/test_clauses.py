@@ -1,0 +1,70 @@
+"""Named clauses (LLM stubbed)."""
+
+import privacy_policy_analyzer as ppa
+from privacy_policy_analyzer import analysis
+from privacy_policy_analyzer.clauses import CLAUSES, POLARITIES, aggregate_clauses
+from privacy_policy_analyzer.prompts import build_user_prompt
+
+TERMS = (
+    "We may use your content to train our machine learning models. "
+    "You keep ownership of everything you upload. "
+    "Any dispute will be resolved by binding arbitration. "
+) * 5
+
+
+def test_every_clause_has_a_known_polarity_and_is_in_its_prompt_only():
+    for doc_type, catalog in CLAUSES.items():
+        prompt = build_user_prompt("x", doc_type=doc_type)
+        other = build_user_prompt("x", doc_type="terms" if doc_type == "privacy" else "privacy")
+        for key, (polarity, label, _) in catalog.items():
+            assert polarity in POLARITIES and label
+            assert f"- {key}: " in prompt
+            assert f"- {key}: " not in other
+
+
+def test_aggregate_lists_found_clauses_worst_first_with_first_quote():
+    results = [
+        {"verified_clauses": {"does_not_sell_data": ["We do not sell data"], "bogus": ["x"]}},
+        {"verified_clauses": {"sells_personal_data": ["We sell data"], "does_not_sell_data": ["later"]}},
+        {"verified_clauses": {"shares_for_targeted_ads": ["ads partners"]}},
+    ]
+    assert aggregate_clauses(results, "privacy") == [
+        {"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": "We sell data"},
+        {"key": "shares_for_targeted_ads", "label": "Shares data for targeted ads", "polarity": "bad", "evidence": "ads partners"},
+        {"key": "does_not_sell_data", "label": "Does not sell your data", "polarity": "good", "evidence": "We do not sell data"},
+    ]
+
+
+def test_analyze_reports_only_clauses_quoted_from_the_document(monkeypatch):
+    reply = {
+        "scores": {k: 5 for k in ppa.TERMS_SCORING_WEIGHTS},
+        "rationales": {},
+        "clauses": {
+            "trains_ai_on_user_content": "We may use your content to train our machine learning models.",
+            "user_keeps_ownership": "You keep ownership of everything you upload.",
+            # invented: the document never says this
+            "class_action_waiver": "You waive any right to a class action.",
+        },
+    }
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": TERMS)
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type: dict(reply))
+    result = analysis.analyze("https://example.com", model="m", doc_type="terms")
+    assert [c["key"] for c in result.aggregate["clauses"]] == ["trains_ai_on_user_content", "user_keeps_ownership"]
+    assert result.to_dict()["clauses"] == [
+        {"label": "Trains AI on your content", "polarity": "bad"},
+        {"label": "You keep ownership of your content", "polarity": "good"},
+    ]
+
+
+def test_red_flags_that_match_a_clause_description_are_kept(monkeypatch):
+    # Clause descriptions name real practices; only the scoring rubric counts as an echo.
+    reply = {
+        "scores": {k: 5 for k in ppa.TERMS_SCORING_WEIGHTS},
+        "red_flags": ["Payments are non-refundable.", "Mandatory arbitration combined with a class-action waiver."],
+    }
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": TERMS)
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type: dict(reply))
+    result = analysis.analyze("https://example.com", model="m", doc_type="terms")
+    assert result.aggregate["red_flags"] == ["Payments are non-refundable."]

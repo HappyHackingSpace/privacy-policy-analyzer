@@ -1,0 +1,71 @@
+"""Named clauses: specific practices a reader cares about, such as training AI on user
+content or a class-action waiver, each reported only with a verified quote.
+
+Category scores say how good a document is overall; clauses say what it actually
+contains, in the style of ToS;DR's points. A clause the model cannot quote verbatim is
+not reported, so absence means "not seen in the analyzed text", never "not there".
+"""
+
+from typing import Any, Final
+
+__all__ = ["CLAUSES", "POLARITIES", "aggregate_clauses", "clause_prompt_lines"]
+
+# Same polarity words as ToS;DR, best to worst; reports list clauses worst first.
+POLARITIES: Final[tuple[str, ...]] = ("good", "neutral", "bad", "blocker")
+
+# key -> (polarity, short label for readers, what the clause must say for the model)
+CLAUSES: Final[dict[str, dict[str, tuple[str, str, str]]]] = {
+    "privacy": {
+        "sells_personal_data": ("blocker", "Sells your personal data", "personal data is sold or exchanged for money or other value"),
+        "shares_for_targeted_ads": ("bad", "Shares data for targeted ads", "personal data is shared with third parties for targeted or cross-context behavioral advertising"),
+        "trains_ai_on_user_data": ("bad", "Trains AI on your data", "personal data or user content is used to train or improve AI or machine learning models"),
+        "buys_data_from_third_parties": ("bad", "Gets data about you from others", "personal data is obtained from data brokers, partners, or other third parties"),
+        "collects_biometric_data": ("bad", "Collects biometric data", "biometric data (face, voice, fingerprint) is collected"),
+        "collects_precise_location": ("bad", "Collects precise location", "precise geolocation is collected"),
+        "keeps_data_indefinitely": ("bad", "Keeps data indefinitely", "data is kept indefinitely or for as long as the provider wishes"),
+        "does_not_sell_data": ("good", "Does not sell your data", "an explicit statement that personal data is not sold"),
+        "account_and_data_deletion": ("good", "Lets you delete your data", "users can delete their account and have their data erased"),
+        "breach_notification": ("good", "Tells you about breaches", "users are notified of data breaches"),
+    },
+    "terms": {
+        "trains_ai_on_user_content": ("bad", "Trains AI on your content", "user content may be used to train or improve AI or machine learning models"),
+        "binding_arbitration": ("bad", "Forces arbitration", "disputes must go to binding arbitration instead of court"),
+        "class_action_waiver": ("bad", "Bans class actions", "users waive the right to join class actions or class arbitration"),
+        "changes_without_notice": ("bad", "Changes terms without notice", "terms may change without advance notice, or continued use counts as acceptance"),
+        "terminate_without_reason": ("bad", "Can close your account without reason", "the provider may suspend or terminate accounts at its discretion or without reason"),
+        "broad_content_license": ("bad", "Takes a broad license to your content", "users grant a perpetual, irrevocable, or sublicensable license to their content"),
+        "auto_renewal": ("neutral", "Renews automatically", "subscriptions or paid plans renew automatically"),
+        "no_refunds": ("bad", "No refunds", "payments are non-refundable"),
+        "user_keeps_ownership": ("good", "You keep ownership of your content", "users keep ownership of the content they create or upload"),
+        "notice_before_changes": ("good", "Gives notice before changes", "users get advance notice of material changes to the terms"),
+    },
+}
+
+
+def clause_prompt_lines(doc_type: str) -> str:
+    """One prompt line per clause: ``- key: description``."""
+    return "\n".join(f"- {key}: {desc}" for key, (_, _, desc) in CLAUSES[doc_type].items())
+
+
+def aggregate_clauses(chunk_results: list[dict[str, Any]], doc_type: str) -> list[dict[str, Any]]:
+    """Clauses with at least one verified quote, worst first, then in catalog order.
+
+    Args:
+        chunk_results: Chunk results carrying "verified_clauses" (key -> verified quotes).
+        doc_type: "privacy" or "terms".
+
+    Returns:
+        ``[{"key", "label", "polarity", "evidence"}]``; evidence is the first verified quote.
+    """
+    catalog = CLAUSES[doc_type]
+    found: dict[str, str] = {}
+    for item in chunk_results:
+        for key, quotes in (item.get("verified_clauses") or {}).items():
+            if key in catalog and quotes and key not in found:
+                found[key] = quotes[0]
+    order = list(catalog)
+    keys = sorted(found, key=lambda k: (-POLARITIES.index(catalog[k][0]), order.index(k)))
+    return [
+        {"key": k, "label": catalog[k][1], "polarity": catalog[k][0], "evidence": found[k]}
+        for k in keys
+    ]

@@ -74,7 +74,7 @@ def verify_evidence(
         result: One chunk's JSON from the model; ``result[field]`` maps a
             key to a quote string (or a list of quote strings).
         source: The document text the quotes must come from.
-        field: Which quote mapping to check ("evidence" or "disclosures").
+        field: Which quote mapping to check ("evidence", "disclosures" or "clauses").
 
     Returns:
         ``{"verified": {category: [quotes]}, "rejected": {category: [quotes]}}``.

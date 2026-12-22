@@ -69,6 +69,23 @@ function renderCard(docType, { report, error }) {
     facts.push(`${Math.round(report.disclosure_coverage * 100)}% of GDPR disclosures found`);
   }
   card.append(el("p", { className: "muted", textContent: facts.join(" · ") }));
+  const clauses = report.clauses || [];
+  if (clauses.length) {
+    card.append(
+      el(
+        "ul",
+        { className: "clauses" },
+        ...clauses.map((c) =>
+          el(
+            "li",
+            { className: `clause ${c.polarity}` },
+            el("strong", { textContent: c.label }),
+            renderQuote(report.resolved_url, c.evidence),
+          ),
+        ),
+      ),
+    );
+  }
   const change = changeSummary(report.changes);
   if (change) card.append(el("p", { className: "change", textContent: change }));
   for (const risk of worstCategories(report.category_scores)) {

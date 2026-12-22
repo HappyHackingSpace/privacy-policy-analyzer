@@ -208,6 +208,22 @@ export function aggregateDisclosures(items, shared) {
   return { disclosures, disclosure_coverage: pyRound(Object.keys(found).length / total, 2) };
 }
 
+/** Clauses with a verified quote, worst first, then in catalog order; see clauses.aggregate_clauses. */
+export function aggregateClauses(items, docType, shared) {
+  const catalog = shared.clauses[docType];
+  const found = {};
+  for (const item of items) {
+    for (const [key, qs] of Object.entries(item.verified_clauses || {})) {
+      if (Object.hasOwn(catalog, key) && qs.length && !Object.hasOwn(found, key)) found[key] = qs[0];
+    }
+  }
+  const order = Object.keys(catalog);
+  const rank = (k) => -shared.polarities.indexOf(catalog[k][0]);
+  return Object.keys(found)
+    .sort((a, b) => rank(a) - rank(b) || order.indexOf(a) - order.indexOf(b))
+    .map((key) => ({ key, label: catalog[key][1], polarity: catalog[key][0], evidence: found[key] }));
+}
+
 export function buildUserPrompt(text, docType, shared) {
   const template = shared.prompts[docType];
   if (!template) throw new Error(`unknown doc_type ${docType}`);
@@ -253,8 +269,9 @@ export function checkReply(reply, documentText, docType, shared) {
   const { verified, rejected } = verifyEvidence(res, documentText, shared);
   res.verified_evidence = verified;
   res.rejected_evidence = rejected;
+  res.verified_clauses = verifyEvidence(res, documentText, shared, "clauses").verified;
   if (docType === "privacy") res.verified_disclosures = verifyEvidence(res, documentText, shared, "disclosures").verified;
-  res.rubric_echoes = dropRubricEchoes(res, buildUserPrompt("", docType, shared), docType, shared);
+  res.rubric_echoes = dropRubricEchoes(res, shared.echo_rubrics[docType], docType, shared);
   return res;
 }
 
@@ -262,6 +279,7 @@ export function checkReply(reply, documentText, docType, shared) {
 export function buildReport(replies, documentText, docType, shared) {
   const checked = replies.map((r) => checkReply(r, documentText, docType, shared));
   const report = aggregateChunkResults(checked, shared.weights[docType], shared);
+  report.clauses = aggregateClauses(checked, docType, shared);
   if (docType === "privacy") Object.assign(report, aggregateDisclosures(checked, shared));
   return report;
 }

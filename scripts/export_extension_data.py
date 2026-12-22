@@ -18,7 +18,8 @@ from typing import Any
 
 from privacy_policy_analyzer import analysis, discovery, fetching, grading, prompts
 from privacy_policy_analyzer.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
-from privacy_policy_analyzer.disclosures import GDPR_DISCLOSURES, aggregate_disclosures
+from privacy_policy_analyzer.clauses import CLAUSES, POLARITIES
+from privacy_policy_analyzer.disclosures import GDPR_DISCLOSURES
 from privacy_policy_analyzer.evidence import _MIN_FRAGMENT, is_verbatim, normalize
 from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
 
@@ -37,6 +38,7 @@ def build_shared() -> dict[str, Any]:
         "_generated_by": "scripts/export_extension_data.py; do not edit by hand",
         "system_prompt": prompts.SYSTEM_SCORER,
         "prompts": {dt: dedent(template) for dt, template in prompts._PROMPTS.items()},
+        "echo_rubrics": {dt: prompts.echo_rubric(dt) for dt in prompts._PROMPTS},
         "prompt_max_len": _defaults(prompts.build_user_prompt, "max_len")["max_len"],
         "weights": WEIGHTS_BY_DOC_TYPE,
         "red_flags": {
@@ -44,6 +46,8 @@ def build_shared() -> dict[str, Any]:
             for dt, flags in prompts.RED_FLAGS.items()
         },
         "gdpr_disclosures": {key: list(v) for key, v in GDPR_DISCLOSURES.items()},
+        "clauses": {dt: {key: list(v) for key, v in c.items()} for dt, c in CLAUSES.items()},
+        "polarities": list(POLARITIES),
         "grade_thresholds": {
             "good": grading._GOOD_MIN,
             "neutral": grading._NEUTRAL_MIN,
@@ -126,6 +130,14 @@ REPLIES = {
             "disclosures": {
                 "complaint_to_authority": "lodge a complaint with your local supervisory authority"
             },
+            "clauses": {
+                # Listed good first: reports must still put the bad clause first.
+                "breach_notification": "contact us at privacy@example.com",
+                "shares_for_targeted_ads": "we may share data with advertising partners for targeted ads",
+                "does_not_sell_data": "We never sell your data.",
+                "collects_precise_location": ["", 3],
+                "unknown_clause": "We keep account data",
+            },
             "red_flags": ["Data is shared with ad partners."],
             "notes": [],
         },
@@ -143,7 +155,14 @@ REPLIES = {
                 "changes_and_notice": "not addressed",
             },
             "evidence": {"dispute_resolution": "We keep account data for 24 months"},
-            "red_flags": ["Mandatory arbitration combined with a class-action waiver."],
+            # auto_renewal (neutral) precedes no_refunds (bad) in the catalog; reports flip them.
+            "clauses": {
+                "binding_arbitration": "We keep account data for 24 months",
+                "auto_renewal": "We collect your email address",
+                "no_refunds": "Example Ltd is the controller",
+            },
+            # The second repeats a clause description: a finding, so it is kept.
+            "red_flags": ["Mandatory arbitration combined with a class-action waiver.", "Payments are non-refundable."],
             "notes": [],
         },
     ],
@@ -210,15 +229,12 @@ CANDIDATES = {
 def build_golden() -> dict[str, Any]:
     reports = {}
     for doc_type, replies in REPLIES.items():
-        rubric = prompts.build_user_prompt("", doc_type=doc_type)
+        rubric = prompts.echo_rubric(doc_type)
         checked = [
             analysis._check_reply(json.loads(json.dumps(r)), DOCUMENT, doc_type, rubric)
             for r in replies
         ]
-        agg = aggregate_chunk_results(checked, WEIGHTS_BY_DOC_TYPE[doc_type])
-        if doc_type == "privacy":
-            agg.update(aggregate_disclosures(checked))
-        reports[doc_type] = {"checked": checked, "aggregate": agg}
+        reports[doc_type] = {"checked": checked, "aggregate": analysis.aggregate_report(checked, doc_type)}
     return {
         "_generated_by": "scripts/export_extension_data.py; do not edit by hand",
         "document": DOCUMENT,

@@ -20,6 +20,7 @@ from tenacity import retry, stop_after_attempt, wait_random_exponential
 from privacy_policy_analyzer.cache import AnalysisCache, content_hash
 from privacy_policy_analyzer.changes import diff_texts
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
+from privacy_policy_analyzer.clauses import aggregate_clauses
 from privacy_policy_analyzer.disclosures import aggregate_disclosures
 from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
@@ -27,13 +28,14 @@ from privacy_policy_analyzer.ota import find_ota_document
 from privacy_policy_analyzer.thirdparty import check_third_parties
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
 from privacy_policy_analyzer.grading import classify
-from privacy_policy_analyzer.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt
+from privacy_policy_analyzer.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric
 from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
 logger = logging.getLogger(__name__)
 
 # A full reply (10 scores, rationales and quotes, plus 14 GDPR disclosure quotes for
-# privacy) can pass 2000 tokens; 4096 is the output cap of the smallest common models.
+# privacy, and named clauses) can pass 2500 tokens; 4096 is the output cap of the smallest
+# common models.
 _MAX_REPLY_TOKENS = 4096
 
 # Where the document text comes from (see analyze()).
@@ -324,7 +326,7 @@ def analyze(
     if cache and cached_results is None and len(raw) == len(chunks):
         cache.set_results(cache_key, raw)
 
-    rubric = build_user_prompt("", doc_type=doc_type)
+    rubric = echo_rubric(doc_type)
     # Check quotes against the whole document, not the chunk: a cache hit can come from
     # text that differs only in whitespace, which splits into different chunks.
     results = [_check_reply(dict(res), content, doc_type, rubric) for res in raw]
@@ -336,9 +338,8 @@ def analyze(
     if not results:
         raise AnalysisError("no_valid_scores", url, resolved_url)
 
-    agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
+    agg = aggregate_report(results, doc_type)
     if doc_type == "privacy":
-        agg.update(aggregate_disclosures(results))
         if (third_parties := check_third_parties(url, content)) is not None:
             agg["third_parties"] = third_parties
     if ota_doc:
@@ -451,11 +452,21 @@ def _drop_rubric_echoes(result: dict[str, Any], rubric: str, doc_type: str = "pr
     return dropped
 
 
+def aggregate_report(results: list[dict[str, Any]], doc_type: str) -> dict[str, Any]:
+    """Scores, named clauses, and (for privacy) the GDPR checklist from checked replies."""
+    agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
+    agg["clauses"] = aggregate_clauses(results, doc_type)
+    if doc_type == "privacy":
+        agg.update(aggregate_disclosures(results))
+    return agg
+
+
 def _check_reply(res: dict[str, Any], document: str, doc_type: str, rubric: str) -> dict[str, Any]:
     """Verify quotes against the document text and drop rubric echoes."""
     checked = verify_evidence(res, document)
     res["verified_evidence"] = checked["verified"]
     res["rejected_evidence"] = checked["rejected"]
+    res["verified_clauses"] = verify_evidence(res, document, "clauses")["verified"]
     if doc_type == "privacy":
         res["verified_disclosures"] = verify_evidence(res, document, "disclosures")["verified"]
     res["rubric_echoes"] = _drop_rubric_echoes(res, rubric, doc_type)

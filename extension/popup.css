@@ -9,6 +9,16 @@ h1 { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
 .grade-d { background: #b4441c; } .grade-e { background: #ac2951; } .grade-na { background: #656b75; }
 .risk { margin: 8px 0 0; }
 .risk strong { font-weight: 600; }
+/* The theme has one accent and one warning colour, so polarity also shows as a sign, not colour alone. */
+.clauses { list-style: none; margin: 8px 0 0; padding: 0; }
+.clause { margin: 6px 0 0; }
+.clause strong { font-weight: 600; }
+.clause strong::before { font-family: var(--mono); margin-right: 6px; }
+.clause.good strong::before { content: "+"; color: var(--blue); }
+.clause.neutral strong::before { content: "\00b7"; color: var(--quiet); }
+.clause.bad strong::before { content: "\2212"; color: var(--bad); }
+.clause.blocker strong::before { content: "!"; color: var(--bad); }
+.clause.blocker strong { color: var(--bad); }
 .quote { margin: 3px 0 0 2px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--sub); }
 .quote-link { text-decoration: none; }
 .quote-link:hover .quote { color: var(--ink); border-left-color: var(--blue); }
