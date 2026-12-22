@@ -23,6 +23,7 @@ from privacy_policy_analyzer.changes import diff_texts
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
 from privacy_policy_analyzer.clauses import aggregate_clauses
 from privacy_policy_analyzer.disclosures import aggregate_disclosures
+from privacy_policy_analyzer.gpc import check_gpc
 from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
 from privacy_policy_analyzer.ota import find_ota_document
@@ -343,6 +344,7 @@ def analyze(
     if doc_type == "privacy":
         if (third_parties := check_third_parties(url, content)) is not None:
             agg["third_parties"] = third_parties
+        agg["gpc"] = check_gpc(url, content)
     if ota_doc:
         agg["source"] = ota_doc["source"]
     changes = None

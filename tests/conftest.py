@@ -25,6 +25,14 @@ def _no_homepage_fetch(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_gpc_fetch(monkeypatch):
+    """The GPC check fetches /.well-known/gpc.json; tests opt in by patching gpc._http_get."""
+    from privacy_policy_analyzer import gpc
+
+    monkeypatch.setattr(gpc, "_http_get", lambda url, timeout=5: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_ota_fetch(monkeypatch):
     """Open Terms Archive lookups go to GitHub; tests opt in by patching ota._http_get."""
     from privacy_policy_analyzer import ota
