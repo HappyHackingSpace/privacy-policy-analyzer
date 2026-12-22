@@ -8,7 +8,7 @@ not reported, so absence means "not seen in the analyzed text", never "not there
 
 from typing import Any, Final
 
-__all__ = ["CLAUSES", "POLARITIES", "aggregate_clauses", "clause_prompt_lines"]
+__all__ = ["CLAUSES", "CLAUSE_LAW", "POLARITIES", "aggregate_clauses", "clause_prompt_lines"]
 
 # Same polarity words as ToS;DR, best to worst; reports list clauses worst first.
 POLARITIES: Final[tuple[str, ...]] = ("good", "neutral", "bad", "blocker")
@@ -42,6 +42,32 @@ CLAUSES: Final[dict[str, dict[str, tuple[str, str, str]]]] = {
 }
 
 
+_UNFAIR_TERMS = "EU Unfair Terms Directive 93/13/EEC, Annex point 1({}) (may be unfair)"
+
+# The law a clause touches, for readers who want to act on it. Only clear-cut references:
+# a clause with no single obvious provision (AI training, content licenses) has none.
+CLAUSE_LAW: Final[dict[str, dict[str, str]]] = {
+    "privacy": {
+        "sells_personal_data": "CCPA, Civ. Code § 1798.120 (right to opt out of sale)",
+        "shares_for_targeted_ads": "CCPA, Civ. Code § 1798.120 (right to opt out of sharing)",
+        "buys_data_from_third_parties": "GDPR Art. 14 (data not obtained from you)",
+        "collects_biometric_data": "GDPR Art. 9 (special categories of data)",
+        "collects_precise_location": "CCPA, Civ. Code § 1798.121 (right to limit sensitive data)",
+        "keeps_data_indefinitely": "GDPR Art. 5(1)(e) (storage limitation)",
+        "does_not_sell_data": "CCPA, Civ. Code § 1798.120 (right to opt out of sale)",
+        "account_and_data_deletion": "GDPR Art. 17, CCPA, Civ. Code § 1798.105 (right to delete)",
+        "breach_notification": "GDPR Art. 34 (telling people about a breach)",
+    },
+    "terms": {
+        "binding_arbitration": _UNFAIR_TERMS.format("q"),
+        "class_action_waiver": _UNFAIR_TERMS.format("q"),
+        "changes_without_notice": _UNFAIR_TERMS.format("j"),
+        "terminate_without_reason": _UNFAIR_TERMS.format("g"),
+        "auto_renewal": _UNFAIR_TERMS.format("h"),
+    },
+}
+
+
 def clause_prompt_lines(doc_type: str) -> str:
     """One prompt line per clause: ``- key: description``."""
     return "\n".join(f"- {key}: {desc}" for key, (_, _, desc) in CLAUSES[doc_type].items())
@@ -55,7 +81,8 @@ def aggregate_clauses(chunk_results: list[dict[str, Any]], doc_type: str) -> lis
         doc_type: "privacy" or "terms".
 
     Returns:
-        ``[{"key", "label", "polarity", "evidence"}]``; evidence is the first verified quote.
+        ``[{"key", "label", "polarity", "evidence", "law"}]``; evidence is the first verified
+        quote and law the provision the clause touches (None when there is no clear one).
     """
     catalog = CLAUSES[doc_type]
     found: dict[str, str] = {}
@@ -66,6 +93,12 @@ def aggregate_clauses(chunk_results: list[dict[str, Any]], doc_type: str) -> lis
     order = list(catalog)
     keys = sorted(found, key=lambda k: (-POLARITIES.index(catalog[k][0]), order.index(k)))
     return [
-        {"key": k, "label": catalog[k][1], "polarity": catalog[k][0], "evidence": found[k]}
+        {
+            "key": k,
+            "label": catalog[k][1],
+            "polarity": catalog[k][0],
+            "evidence": found[k],
+            "law": CLAUSE_LAW[doc_type].get(k),
+        }
         for k in keys
     ]

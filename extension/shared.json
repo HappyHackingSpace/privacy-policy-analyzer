@@ -343,6 +343,26 @@
    ]
   }
  },
+ "clause_law": {
+  "privacy": {
+   "sells_personal_data": "CCPA, Civ. Code § 1798.120 (right to opt out of sale)",
+   "shares_for_targeted_ads": "CCPA, Civ. Code § 1798.120 (right to opt out of sharing)",
+   "buys_data_from_third_parties": "GDPR Art. 14 (data not obtained from you)",
+   "collects_biometric_data": "GDPR Art. 9 (special categories of data)",
+   "collects_precise_location": "CCPA, Civ. Code § 1798.121 (right to limit sensitive data)",
+   "keeps_data_indefinitely": "GDPR Art. 5(1)(e) (storage limitation)",
+   "does_not_sell_data": "CCPA, Civ. Code § 1798.120 (right to opt out of sale)",
+   "account_and_data_deletion": "GDPR Art. 17, CCPA, Civ. Code § 1798.105 (right to delete)",
+   "breach_notification": "GDPR Art. 34 (telling people about a breach)"
+  },
+  "terms": {
+   "binding_arbitration": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(q) (may be unfair)",
+   "class_action_waiver": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(q) (may be unfair)",
+   "changes_without_notice": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(j) (may be unfair)",
+   "terminate_without_reason": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(g) (may be unfair)",
+   "auto_renewal": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(h) (may be unfair)"
+  }
+ },
  "polarities": [
   "good",
   "neutral",

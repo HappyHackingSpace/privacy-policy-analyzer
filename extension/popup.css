@@ -13,6 +13,7 @@ h1 { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
 .clauses { list-style: none; margin: 8px 0 0; padding: 0; }
 .clause { margin: 6px 0 0; }
 .clause strong { font-weight: 600; }
+.clause .law { font-size: 11px; margin: 3px 0 0 12px; }
 .clause strong::before { font-family: var(--mono); margin-right: 6px; }
 .clause.good strong::before { content: "+"; color: var(--blue); }
 .clause.neutral strong::before { content: "\00b7"; color: var(--quiet); }
