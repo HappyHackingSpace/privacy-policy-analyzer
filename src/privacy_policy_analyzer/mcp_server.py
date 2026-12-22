@@ -1,0 +1,100 @@
+"""MCP server: lets AI assistants check a site's privacy policy or terms as a tool.
+
+Installed as ``ppa-mcp`` (``pip install "privacy-policy-analyzer[mcp]"``, Python 3.11+) and
+spoken to over stdio. The URL comes from a model that may have read hostile text, so
+by default only public addresses are fetched, as in the HTTP API.
+"""
+
+import os
+from typing import Any, Literal
+
+import click
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from privacy_policy_analyzer import __version__
+from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.cache import AnalysisCache
+from privacy_policy_analyzer.fetching import set_public_only
+from privacy_policy_analyzer.models import AnalyzerError
+from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
+from privacy_policy_analyzer.tosdr import lookup_tosdr
+
+__all__ = ["create_server", "main"]
+
+INSTRUCTIONS = """\
+Grades a website's privacy policy or terms of service and lists named clauses (for
+example "Trains AI on your content" or "Forces arbitration"). Every quote in a report
+was checked against the document text; scores and grades are a language model's
+judgment, not legal advice. Cite quotes when telling the user what a document says.
+A missing clause means it was not seen, not that the document rules it out."""
+
+_ERRORS = {
+    "fetch_failed": "Could not find or fetch the document on that site.",
+    "no_chunks": "The document had no analyzable text.",
+    "not_in_ota": "Open Terms Archive does not track this document.",
+    "no_valid_scores": "The model returned no usable scores.",
+}
+
+
+def create_server(cache: AnalysisCache | None = None, *, public_only: bool = True) -> MCPServer:
+    """Build the server; ``public_only=False`` also allows private and local addresses."""
+    cache = cache or AnalysisCache()
+    set_public_only(public_only)
+    server = MCPServer("policy-analyzer", version=__version__, instructions=INSTRUCTIONS)
+    # Not marked read-only: clients may run read-only tools without asking, and an analysis
+    # spends model tokens (and updates the local cache). It changes nothing on the site.
+    spends_tokens = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
+    lookup_only = ToolAnnotations(read_only_hint=True, open_world_hint=True)
+
+    @server.tool(annotations=spends_tokens)
+    def analyze_document(
+        url: str,
+        doc_type: Literal["privacy", "terms"] = "privacy",
+        report: Literal["summary", "detailed"] = "detailed",
+        source: Literal["site", "ota", "auto"] = "site",
+    ) -> dict[str, Any]:
+        """Grade a site's privacy policy or terms of service.
+
+        Args:
+            url: Site homepage (the document is found automatically) or a direct document URL.
+            doc_type: "privacy" for the privacy policy, "terms" for the terms of service.
+            report: "detailed" adds category scores, rationales, quotes, and clauses with quotes.
+            source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
+        """
+        if "://" not in url:
+            url = f"https://{url}"
+        if public_only:
+            try:
+                ensure_public_url(url)
+            except UnsafeURLError as exc:
+                raise ToolError(f"URL not allowed: {exc}") from exc
+        try:
+            result = analyze(url, doc_type=doc_type, fetch_method="http", cache=cache, source=source)
+        except AnalyzerError as exc:
+            raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc
+        return result.to_dict(report=report)
+
+    @server.tool(annotations=lookup_only)
+    def tosdr_grade(url: str) -> dict[str, Any]:
+        """The site's community grade from ToS;DR (tosdr.org), for comparison. Sends only the domain."""
+        return lookup_tosdr(url) or {"grade": None, "note": "ToS;DR has no entry for this site."}
+
+    return server
+
+
+@click.command()
+@click.option(
+    "--allow-private",
+    is_flag=True,
+    default=lambda: os.getenv("PPA_ALLOW_PRIVATE") == "1",
+    help="Also fetch private and local addresses (only for trusted, local use).",
+)
+def main(allow_private: bool) -> None:
+    """Run the MCP server over stdio."""
+    create_server(public_only=not allow_private).run("stdio")
+
+
+if __name__ == "__main__":
+    main()

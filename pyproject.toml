@@ -29,11 +29,16 @@ ppa = "privacy_policy_analyzer.cli:main"
 ppa-server = "privacy_policy_analyzer.server:main"
 ppa-bench = "privacy_policy_analyzer.bench:main"
 ppa-watch = "privacy_policy_analyzer.watch:main"
+ppa-mcp = "privacy_policy_analyzer.mcp_server:main"
 
 [project.optional-dependencies]
 server = [
     "fastapi>=0.162.5",
     "uvicorn[standard]>=0.54.0",
+]
+# The MCP SDK 2.x needs Python 3.11+.
+mcp = [
+    "mcp>=2.4.0; python_version >= '3.11'",
 ]
 
 [build-system]
