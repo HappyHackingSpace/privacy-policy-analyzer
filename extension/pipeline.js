@@ -365,3 +365,73 @@ export function rankCandidates(links, profile) {
     .sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1])
     .map(({ url, text }) => ({ url, text }));
 }
+
+// --- Questions (port of questions.py) ---
+
+// Python's [^\W\d_]: letters plus numerals that are not decimal digits (such as "½").
+const ASK_WORD = /[\p{L}\p{Nl}\p{No}]{3,}/gu;
+const ASK_SUFFIX = /(?:ing|ed|es|s|e)$/;
+const ASK_ELLIPSIS = /\.\.\.|\u2026/;
+
+export function askTerms(text, shared) {
+  const stop = new Set(shared.ask.stop_words);
+  return (String(text).match(ASK_WORD) || [])
+    .filter((w) => !stop.has(w.toLowerCase()))
+    .map((w) => {
+      const lower = w.toLowerCase();
+      return codePoints(lower) > 4 ? lower.replace(ASK_SUFFIX, "") : lower;
+    });
+}
+
+/** Indexes of the `top` chunks most relevant to `question`, in document order (TF-IDF; ties keep order). */
+export function rankPassages(chunks, question, top, shared) {
+  const all = chunks.map((_, i) => i);
+  if (chunks.length <= top) return all;
+  const counts = chunks.map((c) => {
+    const m = new Map();
+    for (const t of askTerms(c, shared)) m.set(t, (m.get(t) || 0) + 1);
+    return m;
+  });
+  const weights = [...new Set(askTerms(question, shared))].map((t) => [
+    t,
+    Math.log(chunks.length / (1 + counts.filter((c) => c.has(t)).length)) + 1,
+  ]);
+  // Math.log can differ from Python's in the last bit; rounding to 1e-6 makes ties agree.
+  const score = (i) => Math.floor(weights.reduce((sum, [t, w]) => sum + Math.log1p(counts[i].get(t) || 0) * w, 0) * 1e6 + 0.5);
+  const scores = all.map(score);
+  return all.sort((a, b) => scores[b] - scores[a]).slice(0, top).sort((a, b) => a - b);
+}
+
+export function selectPassages(text, question, shared) {
+  const { passage_size, passage_overlap, passages } = shared.ask;
+  const chunks = splitIntoChunks(text, passage_size, passage_overlap);
+  return rankPassages(chunks, question, passages, shared).map((i) => chunks[i]);
+}
+
+export function buildAskPrompt(question, passages, shared) {
+  const excerpts = passages
+    .map((p) => `<excerpt>\n${p.replace(EXCERPT_TAG, (m) => m.replace("<", "&lt;"))}\n</excerpt>`)
+    .join("\n");
+  const values = { question, excerpts };
+  return shared.ask.prompt.replace(/\{(question|excerpts)\}/g, (_, key) => values[key]);
+}
+
+/** Keep only what `text` backs: {found, verdict, answer, quotes, rejected_quotes}. */
+export function checkAnswer(reply, text, shared) {
+  const r = reply && typeof reply === "object" && !Array.isArray(reply) ? reply : {};
+  let quotes = typeof r.quotes === "string" ? [r.quotes] : Array.isArray(r.quotes) ? r.quotes : [];
+  quotes = quotes.filter((q) => typeof q === "string").map((q) => q.replace(TRIM, "")).filter(Boolean);
+  // A gap can drop a "not" and still match, which would flip a yes/no answer: whole sentences only.
+  const verified = [
+    ...new Set(quotes.filter((q) => !ASK_ELLIPSIS.test(q) && isVerbatim(q, text, shared.min_quote_chars))),
+  ];
+  const found = r.addressed === true && verified.length > 0;
+  const answer = typeof r.answer === "string" ? r.answer.replace(TRIM, "") : "";
+  return {
+    found,
+    verdict: found && shared.ask.verdicts.includes(r.verdict) ? r.verdict : null,
+    answer: found && answer ? answer : null,
+    quotes: found ? verified : [],
+    rejected_quotes: quotes.length - quotes.filter((q) => verified.includes(q)).length,
+  };
+}

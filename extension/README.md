@@ -4,7 +4,9 @@ A Manifest V3 extension that grades the privacy policy and terms of service of t
 shows named clauses (such as "Trains AI on your content") and the weakest categories with their verified
 quotes, GDPR and CCPA disclosure coverage, and (with a server) changes since the last analysis and the site's
 ToS;DR grade. Clicking a quote opens the document
-scrolled to that passage and highlighted (a URL text fragment).
+scrolled to that passage and highlighted (a URL text fragment). You can also ask one question, such as
+"Do they sell my data?": the answer comes with the sentences behind it, checked against the document, or
+says the document does not answer it.
 
 It works in one of two modes, chosen in the options:
 
@@ -13,8 +15,8 @@ It works in one of two modes, chosen in the options:
   OpenAI-compatible model endpoint (OpenAI, a local Ollama, Gemini's OpenAI-compatible endpoint, ...).
   No server needed. It uses the same prompts, weights, quote verification, and grading as the CLI.
 
-The extension never reads the page you are on. Analyses run only when you click **Analyze this site**,
-because each one costs LLM tokens.
+The extension never reads the page you are on. Analyses and questions run only when you click
+**Analyze this site** or **Ask**, because each one costs LLM tokens.
 
 ## Try it
 

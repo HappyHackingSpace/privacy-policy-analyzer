@@ -4,15 +4,17 @@ import {
   DOC_LABELS,
   DOC_TYPES,
   analyzeUrl,
+  askUrl,
   changeSummary,
   errorMessage,
   gradeClass,
   quoteLink,
   siteFromUrl,
+  verdictLabel,
   worstCategories,
 } from "./lib.js";
 import { loadPage } from "./browser.js";
-import { DEFAULT_DIRECT, analyzeDirect, directOrigins } from "./direct.js";
+import { DEFAULT_DIRECT, analyzeDirect, askDirect, directOrigins } from "./direct.js";
 
 const ext = globalThis.browser ?? globalThis.chrome;
 
@@ -40,6 +42,17 @@ async function fetchReport(base, site, docType, tosdr) {
   }
   const body = await resp.json().catch(() => null);
   return resp.ok ? { report: body } : { error: errorMessage(resp.status, body, base) };
+}
+
+async function fetchAnswer(base, site, docType, question) {
+  let resp;
+  try {
+    resp = await fetch(askUrl(base, site, docType, question), { headers: CLIENT_HEADERS });
+  } catch {
+    return { error: errorMessage(0, null, base) };
+  }
+  const body = await resp.json().catch(() => null);
+  return resp.ok ? { answer: body } : { error: errorMessage(resp.status, body, base) };
 }
 
 function renderQuote(docUrl, quote) {
@@ -108,6 +121,56 @@ function renderCard(docType, { report, error }) {
   return card;
 }
 
+function renderAnswer({ answer, error }) {
+  const card = el("section", { className: "card answer" });
+  if (error) {
+    card.append(el("p", { className: "error", textContent: error }));
+    return card;
+  }
+  if (!answer.found) {
+    card.append(
+      el("p", {
+        textContent: "The document does not answer this, or no quote backing an answer could be found in it. Try the wording a policy would use.",
+      }),
+    );
+    return card;
+  }
+  const verdict = verdictLabel(answer);
+  card.append(
+    el("p", {}, verdict ? el("strong", { className: "verdict", textContent: `${verdict}. ` }) : null, answer.answer ?? ""),
+    ...answer.quotes.map((q) => renderQuote(answer.resolved_url, q)),
+  );
+  if (siteFromUrl(answer.resolved_url)) {
+    card.append(el("a", { href: answer.resolved_url, target: "_blank", rel: "noopener", textContent: "Read the document" }));
+  }
+  return card;
+}
+
+async function askQuestion(site, settings, docType, question) {
+  const out = document.getElementById("answer");
+  const button = document.getElementById("ask-button");
+  button.disabled = true;
+  const status = el("p", { className: "muted", textContent: "Reading the document…" });
+  out.replaceChildren(status);
+  try {
+    const result =
+      settings.mode === "direct"
+        ? await askDirect(site, docType, question, settings, {
+            shared,
+            loadPage,
+            onProgress: (text) => {
+              status.textContent = text;
+            },
+          })
+        : await fetchAnswer(await apiBase(), site, docType, question);
+    out.replaceChildren(renderAnswer(result));
+  } catch (err) {
+    out.replaceChildren(renderAnswer({ error: `Asking failed: ${err.message}` }));
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderTosdr(info) {
   const line = document.getElementById("tosdr");
   if (typeof info?.error === "string") {
@@ -164,19 +227,19 @@ async function analyze(site, settings) {
   }
 }
 
-function start(site, settings) {
-  if (settings.mode !== "direct") return analyze(site, settings);
+function start(site, settings, run, showError) {
+  if (settings.mode !== "direct") return run();
   // permissions.request must run straight from the click, before any await.
   let origins;
   try {
     origins = directOrigins(site, settings.llmBase, shared);
   } catch {
-    document.getElementById("docs").replaceChildren(el("p", { className: "error", textContent: "Set a valid model endpoint in the settings." }));
+    showError("Set a valid model endpoint in the settings.");
     return;
   }
   ext.permissions.request({ origins }).then((granted) => {
-    if (granted) return analyze(site, settings);
-    document.getElementById("docs").replaceChildren(el("p", { className: "error", textContent: "Direct mode needs access to this site and to the model endpoint." }));
+    if (granted) return run();
+    showError("Direct mode needs access to this site and to the model endpoint.");
   });
 }
 
@@ -189,9 +252,11 @@ async function main() {
   const site = siteFromUrl(tab?.url);
   const siteLine = document.getElementById("site");
   const button = document.getElementById("analyze");
+  const form = document.getElementById("ask");
   if (!site) {
     siteLine.textContent = "Open a website to analyze its policies.";
     button.disabled = true;
+    form.hidden = true;
     return;
   }
   siteLine.textContent = site;
@@ -199,7 +264,17 @@ async function main() {
   const settings = { ...DEFAULT_DIRECT, ...direct };
   shared = await loadShared();
   // Explicit click only: each uncached analysis costs LLM tokens.
-  button.addEventListener("click", () => start(site, settings));
+  const docs = document.getElementById("docs");
+  const answer = document.getElementById("answer");
+  const fail = (target) => (message) => target.replaceChildren(el("p", { className: "error", textContent: message }));
+  button.addEventListener("click", () => start(site, settings, () => analyze(site, settings), fail(docs)));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const question = document.getElementById("question").value.trim();
+    if (!question) return;
+    const docType = document.getElementById("ask-doc").value;
+    start(site, settings, () => askQuestion(site, settings, docType, question), fail(answer));
+  });
 }
 
 main();

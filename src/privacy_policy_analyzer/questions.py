@@ -21,10 +21,18 @@ from privacy_policy_analyzer.evidence import _normalized_source, is_verbatim, no
 from privacy_policy_analyzer.models import AnalysisError, AnalyzerError
 from privacy_policy_analyzer.prompts import _EXCERPT_TAG
 
-__all__ = ["ask", "select_passages", "VERDICTS"]
+__all__ = [
+    "ask",
+    "build_ask_prompt",
+    "check_answer",
+    "rank_passages",
+    "select_passages",
+    "VERDICTS",
+]
 
 VERDICTS = ("yes", "no", "partly")
 
+_PLACEHOLDER = re.compile(r"\{(question|excerpts)\}")
 _ELLIPSIS = re.compile(r"\.\.\.|\u2026")
 # Matched against normalized (casefolded, apostrophe-folded) text.
 NEGATION_PATTERN = r"\b(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|without|cannot)\b|n't"
@@ -40,15 +48,21 @@ _STOP = frozenset(
 # Crude suffix stripping, enough to match "selling" with "sell" and "deleted" with "delete".
 _SUFFIX = re.compile(r"(?:ing|ed|es|s|e)$")
 
+PASSAGE_SIZE = 2000
+PASSAGE_OVERLAP = 200
+PASSAGES = 6
+
 ASK_SYSTEM = (
     "You answer questions about a legal document using only the excerpts you are given. "
     "You never use outside knowledge about the company. Reply with one JSON object."
 )
 
-_ASK_PROMPT = """Question: {question}
+# Placeholders are filled with str.replace, not format(), so the JSON braces stay single
+# and the extension can use the same template.
+ASK_PROMPT = """Question: {question}
 
 Answer from the excerpts below only. Reply with one JSON object:
-{{"addressed": true or false, "verdict": "yes" | "no" | "partly" | null, "answer": string, "quotes": [string]}}
+{"addressed": true or false, "verdict": "yes" | "no" | "partly" | null, "answer": string, "quotes": [string]}
 
 - addressed: whether the excerpts answer the question at all.
 - verdict: for a yes/no question, the answer the excerpts support; null for other questions.
@@ -72,31 +86,45 @@ def _terms(text: str) -> list[str]:
     return [_stem(w) for w in _WORD.findall(text) if w.lower() not in _STOP]
 
 
-def select_passages(
-    text: str, question: str, *, size: int = 2000, overlap: int = 200, top: int = 6
-) -> list[str]:
-    """The ``top`` passages of ``text`` most relevant to ``question``, in document order.
+def rank_passages(chunks: list[str], question: str, top: int = PASSAGES) -> list[int]:
+    """Indexes of the ``top`` chunks most relevant to ``question``, in document order.
 
     Relevance is TF-IDF over the question's words, so it needs no model or index.
+    Ties keep document order.
     """
+    if len(chunks) <= top:
+        return list(range(len(chunks)))
+    counts = [Counter(_terms(c)) for c in chunks]
+    # Ordered, so the float sums run in the same order as in the extension's port.
+    wanted = list(dict.fromkeys(_terms(question)))
+    weights = [
+        (t, math.log(len(chunks) / (1 + sum(t in c for c in counts))) + 1)
+        for t in wanted
+    ]
+
+    def score(i: int) -> int:
+        # Browsers' log() can differ from Python's in the last bit, which would break exact
+        # ties differently; scores rounded to 1e-6 tie the same on both sides.
+        return math.floor(
+            sum(math.log1p(counts[i][t]) * w for t, w in weights) * 1e6 + 0.5
+        )
+
+    return sorted(sorted(range(len(chunks)), key=score, reverse=True)[:top])
+
+
+def select_passages(
+    text: str,
+    question: str,
+    *,
+    size: int = PASSAGE_SIZE,
+    overlap: int = PASSAGE_OVERLAP,
+    top: int = PASSAGES,
+) -> list[str]:
+    """The ``top`` passages of ``text`` most relevant to ``question``, in document order."""
     chunks = analysis.split_text_into_chunks(
         text, chunk_size=size, chunk_overlap=overlap
     )
-    if len(chunks) <= top:
-        return chunks
-    counts = [Counter(_terms(c)) for c in chunks]
-    wanted = set(_terms(question))
-
-    def idf(term: str) -> float:
-        return math.log(len(chunks) / (1 + sum(term in c for c in counts))) + 1
-
-    weights = {t: idf(t) for t in wanted}
-
-    def score(i: int) -> float:
-        return sum(math.log1p(counts[i][t]) * w for t, w in weights.items())
-
-    best = sorted(sorted(range(len(chunks)), key=score, reverse=True)[:top])
-    return [chunks[i] for i in best]
+    return [chunks[i] for i in rank_passages(chunks, question, top)]
 
 
 def _fenced(passage: str) -> str:
@@ -130,6 +158,49 @@ def _drops_negation(quote: str, text: str) -> bool:
     return True
 
 
+def build_ask_prompt(question: str, passages: list[str]) -> str:
+    """The user prompt: the question, the reply schema, and the fenced passages."""
+    excerpts = "\n".join(_fenced(p) for p in passages)
+    # One pass, so a question that contains "{excerpts}" is not filled in.
+    values = {"question": question, "excerpts": excerpts}
+    return _PLACEHOLDER.sub(lambda m: values[m.group(1)], ASK_PROMPT)
+
+
+def check_answer(reply: Any, text: str) -> dict[str, Any]:
+    """Keep only what ``text`` backs: ``{"found", "verdict", "answer", "quotes", "rejected_quotes"}``.
+
+    ``found`` is True only when the model says the passages answer the question and at
+    least one of its quotes occurs in ``text`` unbroken and keeps its sentence's negation.
+    """
+    reply = reply if isinstance(reply, dict) else {}
+    quotes = reply.get("quotes")
+    if isinstance(quotes, str):
+        quotes = [quotes]
+    elif not isinstance(quotes, list):
+        quotes = []
+    quotes = [q.strip() for q in quotes if isinstance(q, str) and q.strip()]
+    # A gap, or cutting the sentence short, can drop a "not" and flip a yes/no answer.
+    verified = list(
+        dict.fromkeys(
+            q
+            for q in quotes
+            if not _ELLIPSIS.search(q) and is_verbatim(q, text) and not _drops_negation(q, text)
+        )
+    )
+    found = reply.get("addressed") is True and bool(verified)
+    verdict = reply.get("verdict")
+    answer = reply.get("answer")
+    return {
+        "found": found,
+        "verdict": verdict if found and verdict in VERDICTS else None,
+        "answer": answer.strip()
+        if found and isinstance(answer, str) and answer.strip()
+        else None,
+        "quotes": verified if found else [],
+        "rejected_quotes": len(quotes) - sum(q in verified for q in quotes),
+    }
+
+
 def ask(
     url: str,
     question: str,
@@ -140,7 +211,7 @@ def ask(
     discover: bool = True,
     cache: AnalysisCache | None = None,
     source: str = "site",
-    passages: int = 6,
+    passages: int = PASSAGES,
 ) -> dict[str, Any]:
     """Answer ``question`` from the site's privacy policy (or terms), with verified quotes.
 
@@ -173,37 +244,11 @@ def ask(
         source=source,
         emit=lambda event, payload: None,
     )
-    excerpts = "\n".join(
-        _fenced(p) for p in select_passages(text, question, top=passages)
-    )
+    prompt = build_ask_prompt(question, select_passages(text, question, top=passages))
     try:
-        reply = analysis.complete_json(
-            ASK_SYSTEM, _ASK_PROMPT.format(question=question, excerpts=excerpts), model
-        )
+        reply = analysis.complete_json(ASK_SYSTEM, prompt, model)
     except analysis.ReplyTruncatedError:
         raise AnalysisError("reply_limit", url, resolved_url) from None
-    reply = reply if isinstance(reply, dict) else {}
-
-    quotes = reply.get("quotes")
-    quotes = (
-        [quotes]
-        if isinstance(quotes, str)
-        else quotes
-        if isinstance(quotes, list)
-        else []
-    )
-    quotes = [q.strip() for q in quotes if isinstance(q, str) and q.strip()]
-    # A gap, or cutting the sentence short, can drop a "not" and flip a yes/no answer.
-    verified = list(
-        dict.fromkeys(
-            q
-            for q in quotes
-            if not _ELLIPSIS.search(q) and is_verbatim(q, text) and not _drops_negation(q, text)
-        )
-    )
-    found = reply.get("addressed") is True and bool(verified)
-    verdict = reply.get("verdict")
-    answer = reply.get("answer")
     return {
         "status": "ok",
         "question": question,
@@ -211,13 +256,7 @@ def ask(
         "url": url,
         "resolved_url": resolved_url,
         "model": model,
-        "found": found,
-        "verdict": verdict if found and verdict in VERDICTS else None,
-        "answer": answer.strip()
-        if found and isinstance(answer, str) and answer.strip()
-        else None,
-        "quotes": verified if found else [],
-        "rejected_quotes": len(quotes) - sum(q in verified for q in quotes),
+        **check_answer(reply, text),
     }
 
 

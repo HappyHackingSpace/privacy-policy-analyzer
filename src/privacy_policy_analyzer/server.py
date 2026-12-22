@@ -26,6 +26,7 @@ from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.fetching import set_public_only
 from privacy_policy_analyzer.models import AnalyzerError
 from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
+from privacy_policy_analyzer.questions import ask
 from privacy_policy_analyzer.tosdr import lookup_tosdr
 
 __all__ = ["CLIENT_HEADER", "app", "create_app", "main"]
@@ -158,6 +159,35 @@ def create_app(
         if tosdr:
             out["tosdr"] = lookup_tosdr(url)
         return out
+
+    @app.get("/v1/ask")
+    def ask_endpoint(
+        request: Request,
+        url: str = Query(..., description="Site homepage or direct document URL"),
+        q: str = Query(..., min_length=1, max_length=500, description="The question, in plain words"),
+        doc_type: str = Query("privacy", pattern="^(privacy|terms)$"),
+        client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
+    ) -> dict[str, Any]:
+        if not client_header:
+            raise HTTPException(status_code=403, detail=f"missing {CLIENT_HEADER} header")
+        if not q.strip():
+            raise HTTPException(status_code=400, detail="the question is empty")
+        client = request.client.host if request.client else "unknown"
+        if not request_limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        if "://" not in url:
+            url = f"https://{url}"
+        try:
+            ensure_public_url(url)
+        except UnsafeURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # Every question is one model call, so it always counts against the analysis limit.
+        if not limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        try:
+            return ask(url, q, doc_type=doc_type, fetch_method="http", cache=cache)
+        except AnalyzerError as exc:
+            raise HTTPException(status_code=_ERROR_STATUS.get(exc.reason, 502), detail=exc.to_dict()) from exc
 
     return app
 

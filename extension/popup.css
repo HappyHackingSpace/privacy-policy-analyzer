@@ -23,5 +23,14 @@ h1 { font-size: 15px; font-weight: 500; margin: 0; letter-spacing: -.02em; }
 .error { color: var(--bad); }
 .change { color: var(--ink); background: var(--raised); border-radius: 10px; padding: 6px 10px; }
 .change::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); margin: 0 8px 1px 0; }
+#ask { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+#ask label { display: block; font-weight: 500; margin-bottom: 6px; }
+.ask-row { display: flex; gap: 6px; }
+.ask-row input { flex: 1; min-width: 0; }
+select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; padding: 0 6px; }
+#answer .card { margin: 8px 0 0; }
+.verdict { font-weight: 600; }
+.answer > p:first-child { margin-top: 0; }
+.answer > a:last-child { display: inline-block; margin-top: 8px; }
 footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
 footer a { color: var(--sub); }

@@ -35,6 +35,20 @@ export function analyzeUrl(apiBase, site, docType, { tosdr = false } = {}) {
   return url.toString();
 }
 
+export function askUrl(apiBase, site, docType, question) {
+  const url = new URL("/v1/ask", apiBase);
+  url.searchParams.set("url", site);
+  url.searchParams.set("doc_type", docType);
+  url.searchParams.set("q", question);
+  return url.toString();
+}
+
+/** Short label for an answer's verdict, or null for open questions and unanswered ones. */
+export function verdictLabel(answer) {
+  const labels = { yes: "Yes", no: "No", partly: "Partly" };
+  return answer?.found && Object.hasOwn(labels, answer.verdict) ? labels[answer.verdict] : null;
+}
+
 export function gradeClass(grade) {
   return /^[A-E]$/.test(grade || "") ? `grade-${grade.toLowerCase()}` : "grade-na";
 }

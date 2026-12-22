@@ -42,6 +42,9 @@ button {
 }
 button:hover:not(:disabled), button:active:not(:disabled) { background: var(--action-pressed); }
 button:disabled { cursor: default; opacity: .5; }
+/* Secondary actions are grey-filled, so the one blue button stays the main action. */
+button.secondary { background: var(--raised); color: var(--ink); }
+button.secondary:hover:not(:disabled), button.secondary:active:not(:disabled) { background: var(--line); }
 input[type="url"], input[type="text"], input[type="password"] {
   font: inherit; color: inherit; background: var(--surface); width: 100%; box-sizing: border-box;
   padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px;

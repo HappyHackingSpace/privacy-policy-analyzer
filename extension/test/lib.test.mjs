@@ -3,12 +3,14 @@ import { test } from "node:test";
 
 import {
   analyzeUrl,
+  askUrl,
   changeSummary,
   errorMessage,
   gradeClass,
   normalizeApiBase,
   quoteLink,
   siteFromUrl,
+  verdictLabel,
   worstCategories,
 } from "../lib.js";
 
@@ -85,4 +87,15 @@ test("quoteLink points a text fragment at the quote", () => {
   );
   assert.equal(quoteLink("javascript:alert(1)", "x"), null);
   assert.equal(quoteLink("https://example.com/p", "   "), null);
+});
+
+test("ask URL encodes the question; verdict labels only for found answers", () => {
+  const url = new URL(askUrl("http://127.0.0.1:8000", "https://example.com", "terms", "Can they close my account & why?"));
+  assert.equal(url.pathname, "/v1/ask");
+  assert.equal(url.searchParams.get("q"), "Can they close my account & why?");
+  assert.equal(url.searchParams.get("doc_type"), "terms");
+  assert.equal(verdictLabel({ found: true, verdict: "partly" }), "Partly");
+  assert.equal(verdictLabel({ found: true, verdict: null }), null);
+  assert.equal(verdictLabel({ found: false, verdict: "yes" }), null);
+  assert.equal(verdictLabel({ found: true, verdict: "constructor" }), null);
 });

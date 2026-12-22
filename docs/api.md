@@ -513,11 +513,16 @@ uv run ppa-server            # http://127.0.0.1:8000, interactive docs at /docs
   analysis, so it needs no `X-PPA-Client` header and an `<img>` tag cannot spend model tokens. Cached
   by clients for an hour.
 - `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false`:
-  returns the same JSON as the CLI. Send an `X-PPA-Client` header with any value:
+  returns the same JSON as the CLI. Send an `X-PPA-Client` header with any value.
+- `GET /v1/ask?url=…&q=…&doc_type=privacy|terms`: the [`ppa-ask`](#asking-a-question) answer, with the
+  same header, guards, and errors. The question is at most 500 characters, and every question counts
+  toward the rate limit for uncached analyses, since each one is a model call.
 
 ```bash
 curl -H 'X-PPA-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
+curl -H 'X-PPA-Client: curl' 'http://127.0.0.1:8000/v1/ask?url=example.com&q=Do%20they%20sell%20my%20data%3F'
 ```
+
 
 The header stops other web pages from using a local server: a page cannot add it to an image or form
 request, and a script that adds it needs a CORS preflight that only browser extensions pass.
@@ -538,7 +543,7 @@ extension origins only. Selenium is not used by the server.
 [`extension/`](https://github.com/HappyHackingSpace/privacy-policy-analyzer/tree/main/extension) is a
 Manifest V3 extension for Chrome, Edge, Brave, and Firefox. Its popup shows both grades for the site in
 the current tab, the weakest categories with their verified quotes (each links to its passage), and
-GDPR disclosure coverage. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
+GDPR disclosure coverage, and it answers one question at a time like `ppa-ask`. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
 grade; in direct mode it runs the analysis itself against your OpenAI-compatible endpoint, using
 prompts and rules exported from this package (`scripts/export_extension_data.py`) and tested against
 Python's outputs. It never reads the page you are on and analyzes only on click. See its README.

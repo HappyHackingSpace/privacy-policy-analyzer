@@ -150,3 +150,44 @@ def test_badge_shows_the_cached_grade_and_never_analyzes(tmp_path, monkeypatch):
     unknown = plain.get("/v1/badge.svg", params={"url": "never-seen.example"})
     assert "not graded" in unknown.text
     assert calls == []
+
+
+def _ask_client(tmp_path, monkeypatch, limit=2, error=None):
+    calls: list[dict] = []
+
+    def fake_ask(url, question, *, doc_type, fetch_method, cache):
+        calls.append({"url": url, "question": question, "doc_type": doc_type, "fetch_method": fetch_method})
+        if error:
+            raise error
+        return {"status": "ok", "found": True, "verdict": "no", "quotes": ["We do not sell data."]}
+
+    monkeypatch.setattr(server, "ask", fake_ask)
+    app = server.create_app(AnalysisCache(tmp_path), analyses_per_hour=limit)
+    return TestClient(app, headers={server.CLIENT_HEADER: "test"}), calls
+
+
+def test_ask_answers_with_the_same_guards_as_analyze(tmp_path, monkeypatch):
+    client, calls = _ask_client(tmp_path, monkeypatch)
+    r = client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?", "doc_type": "terms"})
+    assert r.status_code == 200 and r.json()["verdict"] == "no"
+    assert calls == [
+        {"url": "https://example.com", "question": "Do they sell my data?", "doc_type": "terms", "fetch_method": "http"}
+    ]
+    assert client.get("/v1/ask", params={"url": "http://127.0.0.1/", "q": "x?"}).status_code == 400
+    assert client.get("/v1/ask", params={"url": "example.com", "q": "   "}).status_code == 400
+    assert client.get("/v1/ask", params={"url": "example.com", "q": "x" * 501}).status_code == 422
+    bare = TestClient(client.app)
+    assert bare.get("/v1/ask", params={"url": "example.com", "q": "x?"}).status_code == 403
+    assert len(calls) == 1
+
+
+def test_every_question_counts_against_the_rate_limit(tmp_path, monkeypatch):
+    client, calls = _ask_client(tmp_path, monkeypatch, limit=2)
+    codes = [client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429] and len(calls) == 2
+
+
+def test_ask_errors_keep_their_status(tmp_path, monkeypatch):
+    client, _ = _ask_client(tmp_path, monkeypatch, error=FetchError("fetch_failed", "https://example.com"))
+    r = client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?"})
+    assert r.status_code == 502 and r.json()["detail"]["reason"] == "fetch_failed"

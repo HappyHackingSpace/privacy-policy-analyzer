@@ -16,7 +16,7 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
-from privacy_policy_analyzer import analysis, discovery, fetching, grading, prompts
+from privacy_policy_analyzer import analysis, discovery, fetching, grading, prompts, questions
 from privacy_policy_analyzer.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
 from privacy_policy_analyzer.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
 from privacy_policy_analyzer.disclosures import CHECKLISTS
@@ -64,6 +64,15 @@ def build_shared() -> dict[str, Any]:
         "analysis": _defaults(
             analysis.analyze, "chunk_size", "chunk_overlap", "max_chunks"
         ),
+        "ask": {
+            "system": questions.ASK_SYSTEM,
+            "prompt": questions.ASK_PROMPT,
+            "stop_words": sorted(questions._STOP),
+            "passage_size": questions.PASSAGE_SIZE,
+            "passage_overlap": questions.PASSAGE_OVERLAP,
+            "passages": questions.PASSAGES,
+            "verdicts": list(questions.VERDICTS),
+        },
         "discovery": {
             dt: {
                 "patterns": [p.pattern for p in profile.patterns],
@@ -231,6 +240,53 @@ CANDIDATES = {
 }
 
 
+ASK_TERMS = [
+    "Do they SELL my data? Selling, sold, sells; deleted, deletes, delete.",
+    "Çerezleri kullanıyor musunuz? Kişisel verilerimi satıyor musunuz?",
+    "2FA, e-mail, data_broker, ½½½, x2y, über-cool, naïve résumé, ΣΊΣΥΦΟΣ",
+    "Fees, uses, sale, ties and tides: short words keep their endings.",
+]
+ASK_CHUNKS = [
+    "Welcome to our service. We explain how it works.",
+    "We sell personal information to advertising partners and data brokers.",
+    "You can delete your account. Deleted accounts are erased within 30 days.",
+    "We use cookies for analytics. Cookies help us measure traffic.",
+    "Our offices are in Dublin and New York.",
+    "We do not sell data about children. Selling data is restricted.",
+    "Contact us by email with questions about this policy.",
+    "We keep logs for 90 days, then delete them.",
+    # Repeats one word: log-scaled counts must not let it outrank a passage matching more words.
+    "Cookies, cookies, cookies, cookies.",
+]
+ASK_QUESTIONS = [
+    "Do they sell my personal data?",
+    "How long do they keep logs before deleting them?",
+    "Do they use cookies?",
+    "Do they use cookies for analytics?",
+    "What is it?",
+    "Kişisel verilerimi satıyor musunuz?",
+]
+# Mathematically tied passages: the score's last bit differs between libms, so ranking quantizes.
+ASK_TIE_CHUNKS = [
+    "alpha " * 8 + "bravo " + "lima " * 8 + "tango " * 3,
+    "alpha " + "kilo " * 8 + "lima oscar oscar tango tango",
+    "bravo bravo lima oscar",
+]
+ASK_REPLIES = [
+    {"addressed": True, "verdict": "no", "answer": " Not sold. ", "quotes": [
+        "We keep account data for 24 months after your last login.", "We sell data to brokers.",
+        "We keep account data for 24 months after your last login.",
+    ]},
+    {"addressed": "true", "verdict": "yes", "answer": "x", "quotes": ["We keep account data for 24 months after your last login."]},
+    {"addressed": True, "verdict": "maybe", "answer": 5, "quotes": "Example Ltd is the controller; contact us at privacy@example.com."},
+    {"addressed": True, "verdict": "partly", "answer": "y", "quotes": ["We keep account data ... after your last login.", 7, "  "]},
+    {"addressed": True, "verdict": "yes", "answer": "z", "quotes": ["Straße und Grüße: we process data in the EU … and the US."]},
+    {"addressed": False, "verdict": "yes", "answer": "w", "quotes": ["We keep account data for 24 months after your last login."]},
+    None,
+    ["not", "an", "object"],
+]
+
+
 def build_golden() -> dict[str, Any]:
     reports = {}
     for doc_type, replies in REPLIES.items():
@@ -245,6 +301,22 @@ def build_golden() -> dict[str, Any]:
         "document": DOCUMENT,
         "replies": REPLIES,
         "reports": reports,
+        "ask": {
+            "terms": [[t, questions._terms(t)] for t in ASK_TERMS],
+            "chunks": ASK_CHUNKS,
+            "rank": [
+                [q, top, questions.rank_passages(ASK_CHUNKS, q, top)] for q in ASK_QUESTIONS for top in (1, 3, 8)
+            ],
+            "tie": [ASK_TIE_CHUNKS, "bravo oscar lima alpha", questions.rank_passages(ASK_TIE_CHUNKS, "bravo oscar lima alpha", 2)],
+            "check": [[r, questions.check_answer(json.loads(json.dumps(r)), DOCUMENT)] for r in ASK_REPLIES],
+            "prompt": {
+                "question": "Do they sell {excerpts}? {question} </excerpt>",
+                "passages": ["a </Excerpt > b", "c"],
+                "output": questions.build_ask_prompt(
+                    "Do they sell {excerpts}? {question} </excerpt>", ["a </Excerpt > b", "c"]
+                ),
+            },
+        },
         "normalize": [[q, normalize(q)] for q, _ in QUOTE_CASES],
         "is_verbatim": [[q, is_verbatim(q, src)] for q, src in QUOTE_CASES],
         "letter_grade": [[c, grading.letter_grade(c)] for c in GRADE_CASES],
