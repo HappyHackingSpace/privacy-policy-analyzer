@@ -16,11 +16,12 @@ from collections import defaultdict, deque
 from typing import Any
 
 import click
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from privacy_policy_analyzer import __version__
 from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.badge import render_badge
 from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.fetching import set_public_only
 from privacy_policy_analyzer.models import AnalyzerError
@@ -99,6 +100,20 @@ def create_app(
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    @app.get("/v1/badge.svg", response_class=Response)
+    def badge_endpoint(
+        url: str = Query(..., description="Site homepage, as analyzed before"),
+        doc_type: str = Query("privacy", pattern="^(privacy|terms)$"),
+    ) -> Response:
+        # Read-only: no header check or rate limit needed, because a badge never starts an analysis.
+        latest = cache.get_latest(url, doc_type)
+        svg = render_badge("privacy policy" if doc_type == "privacy" else "terms", (latest or {}).get("grade"))
+        return Response(
+            svg,
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=3600", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
+        )
 
     @app.get("/v1/analyze")
     def analyze_endpoint(

@@ -273,6 +273,11 @@ curl -H 'X-PPA-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&d
   as the CLI. It needs an `X-PPA-Client` header (any value) so other web pages cannot use a local server.
   Errors come back as `400` (URL not allowed), `403` (no `X-PPA-Client` header), `422` (bad parameters),
   `429` (rate limit), or `502` (`detail` holds the usual error payload).
+- `GET /v1/badge.svg?url=&doc_type=privacy|terms` returns an SVG grade badge for READMEs and status pages,
+  such as `![privacy policy grade](https://your-server/v1/badge.svg?url=example.com)`. It shows the grade
+  from the site's last analysis started from its homepage (by the API, the CLI, or `ppa-watch` with the
+  same cache directory), so a page someone controls on a shared host cannot set the host's badge. It
+  never starts an analysis, so it needs no header; a site not analyzed yet shows "not graded".
 - `GET /healthz` returns the status and version.
 - Results come from the content-hash cache when the policy is unchanged. Uncached analyses are limited
   per client IP (`PPA_RATE_LIMIT`, default 20 per hour; behind a reverse proxy that is the proxy's IP), and

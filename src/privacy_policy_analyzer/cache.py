@@ -111,6 +111,20 @@ class AnalysisCache:
     def set_results(self, key: str, results: list[dict[str, Any]]) -> None:
         self._cache.set(key, results)
 
+    # --- latest grade per site, for badges ---
+
+    @staticmethod
+    def _host_key(url: str) -> str:
+        host = (urlparse(url if "//" in url else f"//{url}").hostname or "").removeprefix("www.")
+        return host
+
+    def get_latest(self, url: str, doc_type: str) -> dict[str, Any] | None:
+        value = self._cache.get(f"latest:{doc_type}:{self._host_key(url)}")
+        return value if isinstance(value, dict) else None
+
+    def set_latest(self, url: str, doc_type: str, entry: dict[str, Any]) -> None:
+        self._cache.set(f"latest:{doc_type}:{self._host_key(url)}", entry)
+
     # --- last-seen document version, for change tracking ---
 
     def get_snapshot(self, document_url: str, doc_type: str) -> dict[str, Any] | None:

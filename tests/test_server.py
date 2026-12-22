@@ -136,3 +136,16 @@ def test_every_request_counts_toward_a_looser_limit_before_any_work(tmp_path, mo
     codes = [client.get("/v1/analyze", params={"url": "example.com"}).status_code for _ in range(6)]
     assert codes == [502] * 5 + [429]
     assert len(calls) == 5
+
+
+def test_badge_shows_the_cached_grade_and_never_analyzes(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch)
+    cache = AnalysisCache(tmp_path)
+    cache.set_latest("https://www.example.com/", "terms", {"grade": "D"})
+    plain = TestClient(client.app)  # an <img> tag sends no client header
+    r = plain.get("/v1/badge.svg", params={"url": "example.com", "doc_type": "terms"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert "terms: grade D" in r.text and "#b4441c" in r.text
+    unknown = plain.get("/v1/badge.svg", params={"url": "never-seen.example"})
+    assert "not graded" in unknown.text
+    assert calls == []
