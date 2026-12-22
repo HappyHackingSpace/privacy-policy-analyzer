@@ -25,7 +25,7 @@ def _fake_openai(monkeypatch, finish_reason, content):
 
 def test_reply_limit_fits_a_full_privacy_reply(monkeypatch):
     sent = _fake_openai(monkeypatch, "stop", '{"scores": {}}')
-    assert analysis._analyze_chunk_openai("text", "m") == {"scores": {}}
+    assert analysis._complete_json_openai("system", "text", "m") == {"scores": {}}
     assert sent["max_tokens"] >= 4096
 
 
@@ -33,14 +33,14 @@ def test_truncated_reply_is_reported_once_and_not_retried(monkeypatch, caplog):
     _fake_openai(monkeypatch, "length", '{"scores": {"a": 1}, "rationales": {"a": "cut of')
     with caplog.at_level(logging.WARNING, logger="privacy_policy_analyzer.analysis"):
         with pytest.raises(analysis.ReplyTruncatedError):
-            analysis._analyze_chunk_openai("text", "m")
+            analysis._complete_json_openai("system", "text", "m")
     assert caplog.text.count("reply limit") == 1  # each attempt logs; a retry would hit the same limit
 
 
 def test_reply_limit_can_be_raised_for_reasoning_models(monkeypatch):
     monkeypatch.setenv("PPA_MAX_REPLY_TOKENS", "16000")
     sent = _fake_openai(monkeypatch, "stop", '{"scores": {}}')
-    analysis._analyze_chunk_openai("text", "m")
+    analysis._complete_json_openai("system", "text", "m")
     assert sent["max_tokens"] == 16000
 
 
@@ -49,7 +49,7 @@ def test_malformed_reply_limit_falls_back_to_the_default(monkeypatch, caplog, ra
     monkeypatch.setenv("PPA_MAX_REPLY_TOKENS", raw)
     sent = _fake_openai(monkeypatch, "stop", '{"scores": {}}')
     with caplog.at_level(logging.WARNING, logger="privacy_policy_analyzer.analysis"):
-        assert analysis._analyze_chunk_openai("text", "m") == {"scores": {}}
+        assert analysis._complete_json_openai("system", "text", "m") == {"scores": {}}
     assert sent["max_tokens"] == 4096
     assert "PPA_MAX_REPLY_TOKENS" in caplog.text
 

@@ -102,18 +102,8 @@ def split_text_into_chunks(
     wait=wait_random_exponential(min=2, max=30),
     reraise=True
 )
-def _analyze_chunk_gemini(
-    text_chunk: str, model: str, doc_type: str = "privacy"
-) -> dict[str, Any] | None:
-    """Analyze a text chunk using the Google Gemini API.
-
-    Args:
-        text_chunk: The text content chunk to analyze.
-        model: The Gemini model name to use.
-        doc_type: "privacy" or "terms"; selects the rubric.
-
-    Returns:
-        The scored and analyzed dictionary if successful, None otherwise.
+def _complete_json_gemini(system: str, user: str, model: str) -> dict[str, Any] | None:
+    """One JSON reply from the Google Gemini API, or None if it does not parse.
 
     Raises:
         RuntimeError: If GEMINI_API_KEY environment variable is not configured.
@@ -125,9 +115,9 @@ def _analyze_chunk_gemini(
     client = genai.Client(api_key=api_key)
     resp = client.models.generate_content(
         model=model,
-        contents=build_user_prompt(text_chunk, doc_type=doc_type),
+        contents=user,
         config=genai_types.GenerateContentConfig(
-            system_instruction=SYSTEM_SCORER,
+            system_instruction=system,
             response_mime_type="application/json",
             temperature=0.0,
             max_output_tokens=_max_reply_tokens(_GEMINI_MAX_REPLY_TOKENS),
@@ -151,18 +141,8 @@ def _analyze_chunk_gemini(
     wait=wait_random_exponential(min=2, max=30),
     reraise=True
 )
-def _analyze_chunk_openai(
-    text_chunk: str, model: str, doc_type: str = "privacy"
-) -> dict[str, Any] | None:
-    """Analyze a text chunk with the OpenAI API and return one JSON object.
-
-    Args:
-        text_chunk: The text content chunk to analyze.
-        model: The OpenAI-compatible model name to use.
-        doc_type: "privacy" or "terms"; selects the rubric.
-
-    Returns:
-        The scored and analyzed dictionary if successful, None otherwise.
+def _complete_json_openai(system: str, user: str, model: str) -> dict[str, Any] | None:
+    """One JSON reply from an OpenAI-compatible API, or None if it does not parse.
 
     Raises:
         RuntimeError: If OPENAI_API_KEY environment variable is not configured.
@@ -174,8 +154,8 @@ def _analyze_chunk_openai(
     resp = client.chat.completions.create(
         model=model,
         messages=[
-            {"role": "system", "content": SYSTEM_SCORER},
-            {"role": "user", "content": build_user_prompt(text_chunk, doc_type=doc_type)},
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
         ],
         temperature=0,
         max_tokens=_max_reply_tokens(),
@@ -191,6 +171,17 @@ def _analyze_chunk_openai(
         return json.loads(content)  # type: ignore[no-any-return]
     except Exception:
         return None
+
+
+def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
+    """One JSON object from the model: Gemini for ``gemini*`` names, else the OpenAI-compatible API.
+
+    Raises:
+        ReplyTruncatedError: If the reply hit ``PPA_MAX_REPLY_TOKENS``.
+    """
+    if model.lower().startswith("gemini"):
+        return _complete_json_gemini(system, user, model)
+    return _complete_json_openai(system, user, model)
 
 
 def analyze_chunk_json(
@@ -213,9 +204,61 @@ def analyze_chunk_json(
     Raises:
         ReplyTruncatedError: If the reply hit ``PPA_MAX_REPLY_TOKENS``.
     """
-    if model.lower().startswith("gemini"):
-        return _analyze_chunk_gemini(text_chunk, model, doc_type)
-    return _analyze_chunk_openai(text_chunk, model, doc_type)
+    return complete_json(SYSTEM_SCORER, build_user_prompt(text_chunk, doc_type=doc_type), model)
+
+
+def _load_document(
+    url: str,
+    doc_type: str,
+    *,
+    fetch_method: str,
+    discover: bool,
+    cache: AnalysisCache | None,
+    source: str,
+    emit: Callable[[str, dict[str, Any]], None],
+) -> tuple[str, str, dict[str, Any] | None, float, float]:
+    """Resolve and fetch one document: (resolved_url, text, ota_doc, discovery_seconds, fetch_seconds).
+
+    Raises:
+        FetchError: ``not_in_ota`` or ``fetch_failed``.
+    """
+    # --- Phase 1: Resolve URL ---
+    emit("resolve_start", {"url": url})
+    start_discovery = time.time()
+    ota_doc = find_ota_document(url, doc_type) if source != "site" else None
+    if source == "ota" and ota_doc is None:
+        raise FetchError("not_in_ota", url, None)
+    remembered_url = cache.get_resolved_url(url, doc_type) if cache and discover and not ota_doc else None
+    if ota_doc:
+        resolved_url = ota_doc["source"]["declared_url"]
+    elif remembered_url:
+        resolved_url = remembered_url
+    elif discover:
+        resolved_url, origin = resolve_document_url(url, doc_type)
+        if cache and origin is not None:
+            cache.set_resolved_url(url, doc_type, resolved_url)
+    else:
+        resolved_url = url
+    discovery_time = time.time() - start_discovery
+    emit("resolved", {"resolved_url": resolved_url, "seconds": discovery_time})
+
+    # --- Phase 2: Fetch content ---
+    emit("fetch_start", {"resolved_url": resolved_url})
+    start_fetch = time.time()
+    content = ota_doc["text"] if ota_doc else fetch_policy_text(resolved_url, prefer=fetch_method)
+    if not content and remembered_url and cache:
+        # The site moved its policy since we remembered it: discover again once.
+        cache.forget_resolved_url(url, doc_type)
+        resolved_url, origin = resolve_document_url(url, doc_type)
+        if origin is not None:
+            cache.set_resolved_url(url, doc_type, resolved_url)
+        content = fetch_policy_text(resolved_url, prefer=fetch_method)
+    fetch_time = time.time() - start_fetch
+    emit("fetched", {"chars": len(content) if content else 0, "seconds": fetch_time})
+
+    if not content:
+        raise FetchError("fetch_failed", url, resolved_url)
+    return resolved_url, content, ota_doc, discovery_time, fetch_time
 
 
 def analyze(
@@ -286,43 +329,9 @@ def analyze(
         model = os.getenv("OPENAI_MODEL", "gpt-4o")
 
     start_total = time.time()
-
-    # --- Phase 1: Resolve URL ---
-    _emit("resolve_start", {"url": url})
-    start_discovery = time.time()
-    ota_doc = find_ota_document(url, doc_type) if source != "site" else None
-    if source == "ota" and ota_doc is None:
-        raise FetchError("not_in_ota", url, None)
-    remembered_url = cache.get_resolved_url(url, doc_type) if cache and discover and not ota_doc else None
-    if ota_doc:
-        resolved_url = ota_doc["source"]["declared_url"]
-    elif remembered_url:
-        resolved_url = remembered_url
-    elif discover:
-        resolved_url, origin = resolve_document_url(url, doc_type)
-        if cache and origin is not None:
-            cache.set_resolved_url(url, doc_type, resolved_url)
-    else:
-        resolved_url = url
-    discovery_time = time.time() - start_discovery
-    _emit("resolved", {"resolved_url": resolved_url, "seconds": discovery_time})
-
-    # --- Phase 2: Fetch content ---
-    _emit("fetch_start", {"resolved_url": resolved_url})
-    start_fetch = time.time()
-    content = ota_doc["text"] if ota_doc else fetch_policy_text(resolved_url, prefer=fetch_method)
-    if not content and remembered_url and cache:
-        # The site moved its policy since we remembered it: discover again once.
-        cache.forget_resolved_url(url, doc_type)
-        resolved_url, origin = resolve_document_url(url, doc_type)
-        if origin is not None:
-            cache.set_resolved_url(url, doc_type, resolved_url)
-        content = fetch_policy_text(resolved_url, prefer=fetch_method)
-    fetch_time = time.time() - start_fetch
-    _emit("fetched", {"chars": len(content) if content else 0, "seconds": fetch_time})
-
-    if not content:
-        raise FetchError("fetch_failed", url, resolved_url)
+    resolved_url, content, ota_doc, discovery_time, fetch_time = _load_document(
+        url, doc_type, fetch_method=fetch_method, discover=discover, cache=cache, source=source, emit=_emit
+    )
 
     chunks = split_text_into_chunks(
         content, chunk_size=chunk_size, chunk_overlap=chunk_overlap

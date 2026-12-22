@@ -19,6 +19,7 @@ from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.fetching import set_public_only
 from privacy_policy_analyzer.models import AnalyzerError
 from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
+from privacy_policy_analyzer.questions import ask
 from privacy_policy_analyzer.tosdr import lookup_tosdr
 
 __all__ = ["create_server", "main"]
@@ -28,7 +29,8 @@ Grades a website's privacy policy or terms of service and lists named clauses (f
 example "Trains AI on your content" or "Forces arbitration"). Every quote in a report
 was checked against the document text; scores and grades are a language model's
 judgment, not legal advice. Cite quotes when telling the user what a document says.
-A missing clause means it was not seen, not that the document rules it out."""
+A missing clause means it was not seen, not that the document rules it out.
+To answer one specific question, use ask_document: it answers only with verified quotes."""
 
 _ERRORS = {
     "fetch_failed": "Could not find or fetch the document on that site.",
@@ -49,6 +51,16 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
     spends_tokens = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
     lookup_only = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
+    def _checked(url: str) -> str:
+        if "://" not in url:
+            url = f"https://{url}"
+        if public_only:
+            try:
+                ensure_public_url(url)
+            except UnsafeURLError as exc:
+                raise ToolError(f"URL not allowed: {exc}") from exc
+        return url
+
     @server.tool(annotations=spends_tokens)
     def analyze_document(
         url: str,
@@ -64,18 +76,38 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             report: "detailed" adds category scores, rationales, quotes, and clauses with quotes.
             source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
         """
-        if "://" not in url:
-            url = f"https://{url}"
-        if public_only:
-            try:
-                ensure_public_url(url)
-            except UnsafeURLError as exc:
-                raise ToolError(f"URL not allowed: {exc}") from exc
+        url = _checked(url)
         try:
             result = analyze(url, doc_type=doc_type, fetch_method="http", cache=cache, source=source)
         except AnalyzerError as exc:
             raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc
         return result.to_dict(report=report)
+
+    @server.tool(annotations=spends_tokens)
+    def ask_document(
+        url: str,
+        question: str,
+        doc_type: Literal["privacy", "terms"] = "privacy",
+        source: Literal["site", "ota", "auto"] = "site",
+    ) -> dict[str, Any]:
+        """Answer a question from a site's privacy policy or terms, such as "Do they sell my data?".
+
+        The answer comes with quotes verified against the document. ``found`` is false when no
+        quote supports an answer: report that the document does not say, rather than guessing.
+
+        Args:
+            url: Site homepage (the document is found automatically) or a direct document URL.
+            question: The question, in plain words.
+            doc_type: "privacy" for the privacy policy, "terms" for the terms of service.
+            source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
+        """
+        url = _checked(url)
+        if not question.strip():
+            raise ToolError("The question is empty.")
+        try:
+            return ask(url, question, doc_type=doc_type, fetch_method="http", cache=cache, source=source)
+        except AnalyzerError as exc:
+            raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc
 
     @server.tool(annotations=lookup_only)
     def tosdr_grade(url: str) -> dict[str, Any]:

@@ -22,6 +22,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Benchmark](#benchmark)
 - [Watching for changes](#watching-for-changes)
 - [Comparing sites](#comparing-sites)
+- [Asking a question](#asking-a-question)
 - [MCP Server](#mcp-server)
 - [HTTP API](#http-api)
 - [Browser Extension](#browser-extension)
@@ -429,6 +430,38 @@ analyzed has no entry in `found`, and the HTML page lists it under the table ins
 "not seen" would be a false claim there. Results are cached like `ppa`'s, so comparing again is free when
 the documents have not changed. The command exits with status 1 only when no site could be analyzed.
 
+## Asking a question
+
+`ppa-ask` answers one question from a site's privacy policy or terms:
+
+```bash
+uv run ppa-ask signal.org "Do they sell my data?"
+uv run ppa-ask github.com "Can they close my account without a reason?" --doc-type terms
+```
+
+```python
+from privacy_policy_analyzer import ask
+
+answer = ask("signal.org", "How long do they keep my messages?")
+```
+
+It finds the document like `ppa` does, picks the passages that share the most words with the question
+(TF-IDF, no extra model or index), and asks the model to answer from those passages with verbatim quotes.
+Each quote must be a whole sentence (a quote shortened with `...` is rejected, since a gap could
+skip a "not") and is checked against the whole document, like [evidence](#evidence-verification). The output is
+`{"status", "question", "doc_type", "url", "resolved_url", "model", "found", "verdict", "answer",
+"quotes", "rejected_quotes"}`:
+
+- `found` is `true` only when the model says the passages answer the question and at least one of its
+  quotes is verified. Otherwise `verdict` and `answer` are `null` and `quotes` is empty: an answer the
+  document does not back is not given.
+- `verdict` is `yes`, `no`, or `partly` for yes/no questions, else `null`.
+- `rejected_quotes` counts quotes that did not match the document or were shortened.
+
+A question whose answer sits in a passage that shares no words with it can be missed; rephrase it with the
+document's likely wording. The command exits with status 1 and an error object when the document could not
+be found or fetched, or the model's reply hit the token limit (`reply_limit`).
+
 ## MCP Server
 
 `ppa-mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
@@ -437,10 +470,12 @@ the `mcp` extra; Python 3.11+). Tools:
 - `analyze_document(url, doc_type="privacy", report="detailed", source="site")`: the same report as the
   CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not
   found, no usable scores) come back as tool errors with a readable message.
+- `ask_document(url, question, doc_type="privacy", source="site")`: the [`ppa-ask`](#asking-a-question)
+  answer, with verified quotes, or `found: false` when the document does not back an answer.
 - `tosdr_grade(url)`: the site's ToS;DR community grade (sends only the domain).
 
-`analyze_document` is deliberately not marked read-only, because it spends model tokens: clients that
-run read-only tools without asking will still ask before each analysis. `tosdr_grade` is read-only.
+`analyze_document` and `ask_document` are deliberately not marked read-only, because they spend model
+tokens: clients that run read-only tools without asking will still ask before each call. `tosdr_grade` is read-only.
 
 The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
 the HTTP API. `--allow-private` (or `PPA_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model

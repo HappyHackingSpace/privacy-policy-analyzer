@@ -314,6 +314,13 @@ the site and proposes ToS;DR cases its verified clauses support that have no poi
 `--doc-type terms`) side by side: grades, and which named clauses each one contains, with the verified
 quote, or "not seen". See the [API reference](docs/api.md#comparing-sites).
 
+## Asking a question
+
+`uv run ppa-ask signal.org "Do they sell my data?"` answers one question from the privacy policy (or
+`--doc-type terms`) with the sentences that support the answer, each checked against the document. When
+no quote checks out, it says the document does not answer the question instead of guessing. See the
+[API reference](docs/api.md#asking-a-question).
+
 ## Watching for changes
 
 `uv run ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa` re-checks every
