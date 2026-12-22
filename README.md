@@ -45,6 +45,11 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with
   a verified quote; `not_found` means no such passage was seen, not a legal finding. `disclosure_coverage`
   is the found share.
+- **CCPA/CPRA checklist** (privacy policies): the 15 items California requires of a privacy policy
+  (categories collected, sources, purposes, recipients, sale or sharing, sensitive data, minors under 16,
+  the rights to know, delete, correct, and opt out, non-discrimination, how to make requests, authorized
+  agents, opt-out preference signals, retention, last update), reported the same way as
+  `ccpa_disclosures` and `ccpa_disclosure_coverage`.
 - **Open Terms Archive as a source** (`--source ota|auto`): read the cleaned, versioned copy
   [Open Terms Archive](https://opentermsarchive.org) keeps for over 400 services instead of scraping the
   site; the report links the version and its history, with attribution.
@@ -356,7 +361,7 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
   `removed_count` (plus the
   `added` / `removed` sentences in `detailed` and `full`).
 - **summary**: overall score, grade, confidence, top strengths/risks, red-flags count, named clauses
-  (`label` and `polarity`), and for privacy policies `disclosure_coverage`.
+  (`label` and `polarity`), and for privacy policies `disclosure_coverage` and `ccpa_disclosure_coverage`.
 - **detailed**: adds per-category scores (0–10) with their point class, rationales, verified evidence quotes (up to 3 per
   category), deduped red flags, named `clauses` with their quotes, recommendations, `evidence_check` (`verified` / `rejected` quote counts), and
   for privacy policies `disclosures` (`{item: {"status", "reference", "evidence"}}`).

@@ -19,7 +19,7 @@ from typing import Any
 from privacy_policy_analyzer import analysis, discovery, fetching, grading, prompts
 from privacy_policy_analyzer.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
 from privacy_policy_analyzer.clauses import CLAUSES, POLARITIES
-from privacy_policy_analyzer.disclosures import GDPR_DISCLOSURES
+from privacy_policy_analyzer.disclosures import CHECKLISTS
 from privacy_policy_analyzer.evidence import _MIN_FRAGMENT, is_verbatim, normalize
 from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
 
@@ -45,7 +45,10 @@ def build_shared() -> dict[str, Any]:
             dt: [[text, list(cats)] for text, cats in flags]
             for dt, flags in prompts.RED_FLAGS.items()
         },
-        "gdpr_disclosures": {key: list(v) for key, v in GDPR_DISCLOSURES.items()},
+        "checklists": {
+            law: {"name": name, "items": {k: list(v) for k, v in items.items()}, "field": field, "coverage_field": cov}
+            for law, (name, items, field, cov) in CHECKLISTS.items()
+        },
         "clauses": {dt: {key: list(v) for key, v in c.items()} for dt, c in CLAUSES.items()},
         "polarities": list(POLARITIES),
         "grade_thresholds": {
@@ -128,7 +131,8 @@ REPLIES = {
                 "cross_border_transfers": "STRASSE UND GRÜSSE: we process data in the EU... and the US",
             },
             "disclosures": {
-                "complaint_to_authority": "lodge a complaint with your local supervisory authority"
+                "complaint_to_authority": "lodge a complaint with your local supervisory authority",
+                "ccpa_categories_collected": "We collect your email address and name",
             },
             "clauses": {
                 # Listed good first: reports must still put the bad clause first.

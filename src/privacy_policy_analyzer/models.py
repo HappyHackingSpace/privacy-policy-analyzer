@@ -158,8 +158,9 @@ class AnalysisResult:
                 summary["clauses"] = [
                     {"label": c["label"], "polarity": c["polarity"]} for c in self.aggregate["clauses"]
                 ]
-            if "disclosure_coverage" in self.aggregate:
-                summary["disclosure_coverage"] = self.aggregate["disclosure_coverage"]
+            for coverage in ("disclosure_coverage", "ccpa_disclosure_coverage"):
+                if coverage in self.aggregate:
+                    summary[coverage] = self.aggregate[coverage]
             if "third_parties" in self.aggregate:
                 summary["third_parties_not_named"] = self.aggregate["third_parties"]["not_named"]
             return summary

@@ -51,7 +51,8 @@
      "cross_border_transfers": "STRASSE UND GRÜSSE: we process data in the EU... and the US"
     },
     "disclosures": {
-     "complaint_to_authority": "lodge a complaint with your local supervisory authority"
+     "complaint_to_authority": "lodge a complaint with your local supervisory authority",
+     "ccpa_categories_collected": "We collect your email address and name"
     },
     "clauses": {
      "breach_notification": "contact us at privacy@example.com",
@@ -172,7 +173,8 @@
       "cross_border_transfers": "STRASSE UND GRÜSSE: we process data in the EU... and the US"
      },
      "disclosures": {
-      "complaint_to_authority": "lodge a complaint with your local supervisory authority"
+      "complaint_to_authority": "lodge a complaint with your local supervisory authority",
+      "ccpa_categories_collected": "We collect your email address and name"
      },
      "clauses": {
       "breach_notification": "contact us at privacy@example.com",
@@ -211,6 +213,9 @@
      "verified_disclosures": {
       "complaint_to_authority": [
        "lodge a complaint with your local supervisory authority"
+      ],
+      "ccpa_categories_collected": [
+       "We collect your email address and name"
       ]
      },
      "rubric_echoes": 0
@@ -426,7 +431,85 @@
       "evidence": null
      }
     },
-    "disclosure_coverage": 0.14
+    "disclosure_coverage": 0.14,
+    "ccpa_disclosures": {
+     "ccpa_categories_collected": {
+      "status": "found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": "We collect your email address and name"
+     },
+     "ccpa_sources": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_purposes": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_third_party_recipients": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_sale_or_sharing": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_sensitive_information": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_minors_under_16": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_right_to_know_delete_correct": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_right_to_opt_out": {
+      "status": "not_found",
+      "reference": "CCPA Civ. Code § 1798.120",
+      "evidence": null
+     },
+     "ccpa_non_discrimination": {
+      "status": "not_found",
+      "reference": "CCPA Civ. Code § 1798.125",
+      "evidence": null
+     },
+     "ccpa_request_methods": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_authorized_agent": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_opt_out_preference_signal": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     },
+     "ccpa_retention": {
+      "status": "not_found",
+      "reference": "CCPA Civ. Code § 1798.100(a)(3)",
+      "evidence": null
+     },
+     "ccpa_last_updated": {
+      "status": "not_found",
+      "reference": "CCPA 11 CCR § 7011",
+      "evidence": null
+     }
+    },
+    "ccpa_disclosure_coverage": 0.07
    }
   },
   "terms": {

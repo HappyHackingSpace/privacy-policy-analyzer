@@ -77,3 +77,23 @@ def test_summary_carries_coverage_when_checklist_exists():
     assert "disclosure_coverage" not in plain.to_dict()
     checked = AnalysisResult("u", "r", "m", 1, 1, {**agg, "disclosure_coverage": 0.5})
     assert checked.to_dict()["disclosure_coverage"] == 0.5
+
+
+def test_ccpa_checklist_is_reported_next_to_gdpr():
+    from privacy_policy_analyzer.disclosures import CCPA_DISCLOSURES
+
+    prompt = build_user_prompt("x", doc_type="privacy")
+    for key, (ref, _) in CCPA_DISCLOSURES.items():
+        assert key.startswith("ccpa_") and f"- {key} ({ref})" in prompt
+    assert not set(CCPA_DISCLOSURES) & set(GDPR_DISCLOSURES)
+    out = aggregate_disclosures(
+        [{"verified_disclosures": {"ccpa_right_to_opt_out": ["Do Not Sell or Share"], "retention_period": ["24 months"]}}]
+    )
+    assert out["ccpa_disclosures"]["ccpa_right_to_opt_out"] == {
+        "status": "found",
+        "reference": "CCPA Civ. Code § 1798.120",
+        "evidence": "Do Not Sell or Share",
+    }
+    assert out["ccpa_disclosure_coverage"] == round(1 / len(CCPA_DISCLOSURES), 2)
+    # A GDPR item does not count toward the CCPA list, and the other way round.
+    assert out["disclosure_coverage"] == round(1 / len(GDPR_DISCLOSURES), 2)

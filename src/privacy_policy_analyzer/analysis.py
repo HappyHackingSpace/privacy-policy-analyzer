@@ -35,8 +35,8 @@ from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk
 
 logger = logging.getLogger(__name__)
 
-# A full reply (10 scores, rationales and quotes, plus 14 GDPR disclosure quotes for
-# privacy, and named clauses) can pass 2500 tokens; 4096 is the output cap of the smallest
+# A full reply (10 scores, rationales and quotes, plus 29 GDPR and CCPA disclosure quotes for
+# privacy, and named clauses) can pass 3000 tokens; 4096 is the output cap of the smallest
 # common models.
 _MAX_REPLY_TOKENS = 4096
 
@@ -476,7 +476,7 @@ def _drop_rubric_echoes(result: dict[str, Any], rubric: str, doc_type: str = "pr
 
 
 def aggregate_report(results: list[dict[str, Any]], doc_type: str) -> dict[str, Any]:
-    """Scores, named clauses, and (for privacy) the GDPR checklist from checked replies."""
+    """Scores, named clauses, and (for privacy) the GDPR and CCPA checklists from checked replies."""
     agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
     agg["clauses"] = aggregate_clauses(results, doc_type)
     if doc_type == "privacy":

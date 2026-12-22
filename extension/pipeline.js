@@ -191,21 +191,26 @@ export function aggregateChunkResults(items, weights, shared) {
   };
 }
 
+/** One checklist per law (GDPR, CCPA); see disclosures.aggregate_disclosures. */
 export function aggregateDisclosures(items, shared) {
   const found = Object.create(null);
   for (const item of items) {
     for (const [key, qs] of Object.entries(item.verified_disclosures || {})) {
-      if (Object.hasOwn(shared.gdpr_disclosures, key) && qs.length && !(key in found)) found[key] = qs[0];
+      if (qs.length && !(key in found)) found[key] = qs[0];
     }
   }
-  const disclosures = Object.fromEntries(
-    Object.entries(shared.gdpr_disclosures).map(([key, [ref]]) => [
-      key,
-      { status: key in found ? "found" : "not_found", reference: `GDPR ${ref}`, evidence: found[key] ?? null },
-    ]),
-  );
-  const total = Object.keys(shared.gdpr_disclosures).length;
-  return { disclosures, disclosure_coverage: pyRound(Object.keys(found).length / total, 2) };
+  const out = {};
+  for (const { name, items: checklist, field, coverage_field } of Object.values(shared.checklists)) {
+    const keys = Object.keys(checklist);
+    out[field] = Object.fromEntries(
+      keys.map((key) => [
+        key,
+        { status: key in found ? "found" : "not_found", reference: `${name} ${checklist[key][0]}`, evidence: found[key] ?? null },
+      ]),
+    );
+    out[coverage_field] = pyRound(keys.filter((k) => k in found).length / keys.length, 2);
+  }
+  return out;
 }
 
 /** Clauses with a verified quote, worst first, then in catalog order; see clauses.aggregate_clauses. */

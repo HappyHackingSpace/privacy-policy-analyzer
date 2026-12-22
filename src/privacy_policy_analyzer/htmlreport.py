@@ -161,14 +161,18 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
             + "".join(f"<li>{escape(str(t))}</li>" for t in third)
             + "</ul>"
         )
-    disclosures = doc.get("disclosures") or {}
-    if disclosures:
-        missing = [k for k, d in disclosures.items() if d.get("status") != "found"]
-        coverage = doc.get("disclosure_coverage")
-        line = f"{round((coverage or 0) * 100)}% of GDPR Art. 13/14 disclosures found."
+    for law, field, coverage_field, prefix in (
+        ("GDPR", "disclosures", "disclosure_coverage", ""),
+        ("CCPA", "ccpa_disclosures", "ccpa_disclosure_coverage", "ccpa_"),
+    ):
+        disclosures = doc.get(field) or {}
+        if not disclosures:
+            continue
+        missing = [k.removeprefix(prefix) for k, d in disclosures.items() if d.get("status") != "found"]
+        line = f"{round((doc.get(coverage_field) or 0) * 100)}% of {law} privacy notice items found."
         if missing:
             line += " Not seen: " + ", ".join(escape(_label(k).lower()) for k in missing) + "."
-        parts.append(f"<h3>GDPR disclosures</h3><p>{line}</p>")
+        parts.append(f"<h3>{law} disclosures</h3><p>{line}</p>")
     check = doc.get("evidence_check") or {}
     meta = [f"Model {escape(str(doc.get('model', '')))}"]
     if check:

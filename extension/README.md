@@ -2,7 +2,7 @@
 
 A Manifest V3 extension that grades the privacy policy and terms of service of the site you are on and
 shows named clauses (such as "Trains AI on your content") and the weakest categories with their verified
-quotes, GDPR disclosure coverage, and (with a server) changes since the last analysis and the site's
+quotes, GDPR and CCPA disclosure coverage, and (with a server) changes since the last analysis and the site's
 ToS;DR grade. Clicking a quote opens the document
 scrolled to that passage and highlighted (a URL text fragment).
 
