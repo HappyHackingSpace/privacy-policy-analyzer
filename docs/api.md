@@ -243,6 +243,7 @@ are exact) along with the previous score and grade:
   "previous_sha256": "9a0b…",
   "previous_overall_score": 74.0,
   "previous_grade": "B",
+  "minor": false,
   "added_count": 2,
   "removed_count": 1,
   "added": ["We may use your content to train our models."],
@@ -251,7 +252,9 @@ are exact) along with the previous score and grade:
 ```
 
 The first run for a document has no `changes` key; an unchanged document reports
-`{"changed": false, "since": …}`.
+`{"changed": false, "since": …}`. `minor` is true when every changed sentence is only a date line,
+such as "Last updated: March 1, 2026" or "Effective date: …". A date inside any other sentence (a
+retention deadline, the day a new practice starts) always counts as a real change.
 
 ## Named Clauses
 
@@ -352,7 +355,7 @@ uv run ppa-watch sites.txt --doc-type terms --feed changes.xml --webhook https:/
 
 Each change entry has `site`, `doc_type`, `document_url`, `grade`, `previous_grade`, `added_count`,
 `removed_count`, up to five `added` and `removed` sentences, and `seen_at`. The first run for a document
-only records it. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
+only records it. Changes where only a "Last updated" style line differs are skipped; `--include-minor` reports them too. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
 sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything changed. If the webhook
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
 with status 1. A site that fails (fetch, model, or key errors) is listed under `errors` without stopping

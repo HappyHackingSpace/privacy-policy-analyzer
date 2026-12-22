@@ -1,5 +1,7 @@
 """Change tracking between runs (network and LLM stubbed)."""
 
+import pytest
+
 import privacy_policy_analyzer as ppa
 from privacy_policy_analyzer import AnalysisCache, analysis
 from privacy_policy_analyzer.changes import diff_texts, split_sentences
@@ -21,7 +23,7 @@ def test_split_sentences_normalizes_and_splits_list_items():
 
 
 def test_diff_ignores_rewrapping_and_reports_real_edits():
-    assert diff_texts(V1, V1.replace(". ", ".\n")) == {"added": [], "removed": [], "added_count": 0, "removed_count": 0}
+    assert diff_texts(V1, V1.replace(". ", ".\n")) == {"minor": False, "added": [], "removed": [], "added_count": 0, "removed_count": 0}
     d = diff_texts(V1, V2)
     assert d["removed"] == ["We keep data for 30 days."]
     assert d["added"] == ["We keep data for 2 years.", "We may sell data to partners."]
@@ -86,3 +88,27 @@ def test_cli_prints_change_summary(monkeypatch, tmp_path):
     changed = CliRunner().invoke(main, args)
     assert changed.exit_code == 0, changed.output
     assert "+2 / -1 sentences" in changed.stderr
+
+
+def test_only_a_changed_date_line_is_minor():
+    base = "We keep data for 30 days. Last updated: March 1, 2026. Contact us."
+    for new in ("Last updated: April 2, 2026.", "Last updated: 2026-04-02.", "Last updated: 2 April 2026."):
+        assert diff_texts(base, base.replace("Last updated: March 1, 2026.", new))["minor"], new
+    assert diff_texts("Effective date: 1 March 2026\n\nWe sell data.", "Effective date: 2 April 2026\n\nWe sell data.")["minor"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # Dates inside a sentence carry meaning: hiding these would hide real policy changes.
+        ("We keep your data until December 31, 2026. Hi.", "We keep your data until December 31, 2036. Hi."),
+        ("Starting March 1, 2027, we will train AI on your content. Hi.", "Starting January 1, 2026, we will train AI on your content. Hi."),
+        ("You can opt out until 31/12/2026. Hi.", "You can opt out until 01/01/2026. Hi."),
+        ("See section 2.1.10 for details. Hi.", "See section 4.3.12 for details. Hi."),
+        ("Alpha one. Beta two. Gamma three.", "Beta two. Gamma three. Alpha one."),
+        ("We keep data for 30 days. Hi.", "We keep data for 90 days. Hi."),
+        ("Last updated: March 1, 2026.", "Last updated: March 1, 2026. We sell data."),
+    ],
+)
+def test_other_changes_are_never_minor(old, new):
+    assert not diff_texts(old, new)["minor"]

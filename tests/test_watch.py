@@ -89,7 +89,7 @@ def test_cli_posts_changes_to_webhook(monkeypatch, tmp_path):
     monkeypatch.setattr(
         watch,
         "watch_sites",
-        lambda s, d, model, cache: (
+        lambda s, d, model, cache, include_minor: (
             ([change], []) if s == ["https://a.example"] else ([], [])
         ),
     )
@@ -159,7 +159,7 @@ def test_failed_webhook_keeps_changes_for_the_next_run(monkeypatch, tmp_path):
     sites.write_text("https://a.example\n")
     runs = iter([[{"site": "1"}], [{"site": "2"}]])
     monkeypatch.setattr(
-        watch, "watch_sites", lambda s, d, model, cache: (next(runs), [])
+        watch, "watch_sites", lambda s, d, model, cache, include_minor: (next(runs), [])
     )
     posted = []
 
@@ -213,3 +213,15 @@ def test_control_characters_do_not_break_the_feed(tmp_path):
     watch._update_feed(feed, [entry])
     node = ET.fromstring(feed.read_text()).find(f"{ATOM}entry")
     assert node.find(f"{ATOM}summary").text == "+ bad char here"
+
+
+def test_date_only_edits_are_skipped_unless_asked_for(monkeypatch, tmp_path):
+    v1 = "We collect your email. Last updated: March 1, 2026."
+    v2 = "We collect your email. Last updated: April 2, 2026."
+    _stub(monkeypatch, [v1, v2, v1])
+    cache = ppa.AnalysisCache(tmp_path / "c")
+    site = ["https://a.example"]
+    watch.watch_sites(site, ["privacy"], model="m", cache=cache)
+    assert watch.watch_sites(site, ["privacy"], model="m", cache=cache) == ([], [])
+    entries, _ = watch.watch_sites(site, ["privacy"], model="m", cache=cache, include_minor=True)
+    assert len(entries) == 1
