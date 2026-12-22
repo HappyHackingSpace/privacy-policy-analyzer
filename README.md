@@ -304,7 +304,8 @@ human-reviewed grades and prints the agreement. See the [API reference](docs/api
 ## Stale ToS;DR points
 
 `uv run ppa-tosdr-audit duckduckgo.com --csv` lists the site's ToS;DR points whose quotes no longer appear
-in the live document, with links for curators to fix them. No model is needed. See the
+in the live document, with links for curators to fix them. No model is needed. `--suggest` also analyzes
+the site and proposes ToS;DR cases its verified clauses support that have no point yet. See the
 [API reference](docs/api.md#stale-tosdr-points).
 
 ## Watching for changes
