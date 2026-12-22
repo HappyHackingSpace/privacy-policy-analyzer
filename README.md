@@ -308,6 +308,12 @@ in the live document, with links for curators to fix them. No model is needed. `
 the site and proposes ToS;DR cases its verified clauses support that have no point yet. See the
 [API reference](docs/api.md#stale-tosdr-points).
 
+## Comparing sites
+
+`uv run ppa-compare signal.org whatsapp.com --html compare.html` puts the sites' privacy policies (or
+`--doc-type terms`) side by side: grades, and which named clauses each one contains, with the verified
+quote, or "not seen". See the [API reference](docs/api.md#comparing-sites).
+
 ## Watching for changes
 
 `uv run ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa` re-checks every
