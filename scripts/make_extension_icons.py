@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 OUT = Path(__file__).resolve().parent.parent / "extension" / "icons"
 SIZES = (16, 32, 48, 128)
 N = 512
-BLUE = (24, 75, 224, 255)  # the theme's --blue
+BLUE = (62, 106, 225, 255)  # the theme's --action
 WHITE = (255, 255, 255, 255)
 
 

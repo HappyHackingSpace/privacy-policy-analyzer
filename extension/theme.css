@@ -1,37 +1,60 @@
-/* Shared look, following the Happy Hacking Space brand used by ferheng.krd: neutral ink on paper,
-   blue only for actions and focus, quiet borders instead of shadows, pill buttons. */
+/* Shared look: black, white and greys, one blue for the primary action and focus,
+   and three state colours (ok, wait, alert) that grades map onto. No shadows; hairlines
+   separate. Fills such as --action and --ok are not text colours: text uses the *-ink tokens,
+   which pass WCAG AA on every surface here. */
 :root {
   color-scheme: light dark;
-  --paper: #ffffff; --ink: #101114; --sub: #575d67; --quiet: #656b75;
-  --wash: #f6f7f9; --line: #e2e4e8; --edge: #bfc3cb;
-  --blue: #184be0; --tint: #edf2ff; --bad: #ac2951;
-  --sans: "Geist", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
-  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --paper: #ffffff; --surface: #ffffff; --raised: #f4f4f4;
+  --line: #eeeeee; --edge: #8e8e8e;
+  --ink: #171a20; --sub: #393c41; --quiet: #5c5e62;
+  --action: #3e6ae1; --action-pressed: #3457b1; --blue: #3457b1;
+  --ok: #12bb00; --wait: #fbb01b; --alert: #ed4e3b;
+  --ok-ink: #0b7a00; --wait-ink: #8a5a00; --bad: #c4301e;
+  /* Light state fills are too pale to show their own edge, so they get a 1px ink edge. */
+  --state-edge: 1px;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
   --ease: cubic-bezier(.2, 0, 0, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #101114; --ink: #f8f9fb; --sub: #bdc1cb; --quiet: #a3a9b5;
-    --wash: #1a1c21; --line: #30333a; --edge: #494d57;
-    --blue: #90aeff; --tint: #1c2b4a; --bad: #ff98b5;
+    --paper: #000000; --surface: #171a20; --raised: #222529;
+    --line: #393c41; --edge: #8e8e8e;
+    --ink: #ffffff; --sub: #a2a3a5; --quiet: #8e8e8e;
+    --blue: #7c9cf0;
+    --ok-ink: #12bb00; --wait-ink: #fbb01b; --bad: #f2705f;
+    --state-edge: 0px;
   }
 }
 @media (prefers-contrast: more) {
   :root { --sub: var(--ink); --quiet: var(--ink); --line: var(--edge); }
 }
-body { background: var(--paper); color: var(--ink); font: 400 13px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+body {
+  background: var(--paper); color: var(--ink); font: 400 13px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
 a { color: inherit; text-underline-offset: 2px; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+/* One filled blue button per screen; anything else would be a grey-filled secondary. */
 button {
-  font: inherit; font-weight: 600; min-height: 32px; padding: 4px 14px; border-radius: 100px; cursor: pointer;
-  border: 1px solid var(--blue); background: var(--blue); color: var(--paper);
+  font: inherit; font-weight: 500; min-height: 36px; padding: 6px 18px; border-radius: 100px; cursor: pointer;
+  border: 0; background: var(--action); color: #fff;
   transition: background-color 120ms var(--ease), opacity 120ms var(--ease);
 }
-button:hover:not(:disabled) { opacity: .9; }
+button:hover:not(:disabled), button:active:not(:disabled) { background: var(--action-pressed); }
 button:disabled { cursor: default; opacity: .5; }
 input[type="url"], input[type="text"], input[type="password"] {
-  font: inherit; color: inherit; background: var(--wash); width: 100%; box-sizing: border-box;
-  padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px;
+  font: inherit; color: inherit; background: var(--surface); width: 100%; box-sizing: border-box;
+  padding: 8px 12px; border: 1px solid var(--edge); border-radius: 10px;
 }
-code { font-family: var(--mono); font-size: 12px; }
+code { font: 500 12px/1 var(--sans); background: var(--raised); border-radius: 6px; padding: 2px 5px; }
+.grade {
+  display: inline-grid; place-items: center; border-radius: 100px;
+  font-weight: 600; color: #171a20; background: var(--raised);
+}
+/* Grades read as state: A and B done well, C needs a look, D and E are a problem. The letter
+   is always shown, so the colour is never the only signal. Dark ink passes AA on all three. */
+.grade-a, .grade-b { background: var(--ok); box-shadow: inset 0 0 0 var(--state-edge) var(--ok-ink); }
+.grade-c { background: var(--wait); box-shadow: inset 0 0 0 var(--state-edge) var(--wait-ink); }
+.grade-d, .grade-e { background: var(--alert); box-shadow: inset 0 0 0 var(--state-edge) var(--bad); }
+.grade-na { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

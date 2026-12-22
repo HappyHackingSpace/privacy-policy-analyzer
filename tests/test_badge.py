@@ -41,3 +41,29 @@ def test_only_homepage_analyses_set_the_badge(monkeypatch, tmp_path):
         assert cache.get_latest("github.com", "privacy") == {"grade": "A"}
         analysis.analyze("github.com", model="m", cache=cache)
         assert cache.get_latest("github.com", "privacy")["grade"] != "A"
+
+
+def _luminance(hex_color):
+    def channel(c):
+        c = int(c, 16) / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(hex_color[i : i + 2]) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a, b):
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_badge_text_passes_wcag_aa_on_every_fill():
+    import re
+
+    for grade in ("A", "B", "C", "D", "E", None):
+        svg = render_badge("privacy policy", grade)
+        fills = re.findall(r'<rect [^>]*fill="(#[0-9a-f]{6})"', svg)
+        texts = re.findall(r'<text [^>]*fill="(#[0-9a-f]{6})"', svg)
+        assert len(fills) == len(texts) == 2, svg
+        for fill, text in zip(fills, texts):
+            assert _contrast(fill, text) >= 4.5, (grade, fill, text)

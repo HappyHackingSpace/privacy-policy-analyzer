@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from privacy_policy_analyzer import AnalysisCache, AnalysisResult, FetchError, fetching, server  # noqa: E402
 from privacy_policy_analyzer.netguard import UnsafeURLError  # noqa: E402
+from privacy_policy_analyzer.badge import GRADE_COLORS  # noqa: E402
 
 AGG = {"overall_score": 70.0, "grade": "B", "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": []}
 
@@ -145,7 +146,7 @@ def test_badge_shows_the_cached_grade_and_never_analyzes(tmp_path, monkeypatch):
     plain = TestClient(client.app)  # an <img> tag sends no client header
     r = plain.get("/v1/badge.svg", params={"url": "example.com", "doc_type": "terms"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
-    assert "terms: grade D" in r.text and "#b4441c" in r.text
+    assert "terms: grade D" in r.text and GRADE_COLORS["D"] in r.text
     unknown = plain.get("/v1/badge.svg", params={"url": "never-seen.example"})
     assert "not graded" in unknown.text
     assert calls == []
