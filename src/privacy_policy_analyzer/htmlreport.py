@@ -1,0 +1,202 @@
+"""Self-contained HTML report: one file, no scripts, no external requests.
+
+Meant to be attached to a ticket or sent to someone without the tool. Every value
+comes from a fetched web page or a model, so everything is escaped, and links are
+only emitted for http(s) URLs.
+"""
+
+from datetime import datetime, timezone
+from html import escape
+from typing import Any
+from urllib.parse import quote, urlsplit, urlunsplit
+
+__all__ = ["quote_link", "render_html"]
+
+DOC_LABELS = {"privacy": "Privacy policy", "terms": "Terms of service"}
+POLARITY_SIGNS = {"good": "+", "neutral": "·", "bad": "−", "blocker": "!"}
+
+# Text fragments match whole words; start and end anchors survive small differences
+# in the middle of a long quote better than the full sentence (same as the extension).
+_FRAGMENT_WORDS = 5
+
+_CSS = """
+:root { color-scheme: light dark;
+  --paper:#fff; --ink:#101114; --sub:#575d67; --quiet:#656b75; --wash:#f6f7f9; --line:#e2e4e8;
+  --blue:#184be0; --tint:#edf2ff; --bad:#ac2951;
+  --sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace; }
+@media (prefers-color-scheme: dark) { :root {
+  --paper:#101114; --ink:#f8f9fb; --sub:#bdc1cb; --quiet:#a3a9b5; --wash:#1a1c21; --line:#30333a;
+  --blue:#90aeff; --tint:#1c2b4a; --bad:#ff98b5; } }
+body { background:var(--paper); color:var(--ink); font:400 15px/1.55 var(--sans); margin:0; }
+main { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+h1 { font-size:22px; margin:0 0 4px; letter-spacing:-.01em; }
+h2 { font-size:18px; margin:0; display:flex; align-items:center; gap:12px; }
+h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--quiet); margin:24px 0 8px; }
+a { color:inherit; text-underline-offset:2px; }
+.muted { color:var(--quiet); font-size:13px; }
+section.doc { border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:20px; }
+.grade { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:12px;
+  font:700 20px/1 var(--mono); color:#fff; }
+.grade-a{background:#11734b}.grade-b{background:#4d7c0f}.grade-c{background:#9a6700}
+.grade-d{background:#b4441c}.grade-e{background:#ac2951}.grade-na{background:#656b75}
+ul.plain { list-style:none; padding:0; margin:0; }
+.clause { margin:10px 0; }
+.sign { font-family:var(--mono); display:inline-block; width:1.2em; }
+.good .sign { color:var(--blue); } .bad .sign, .blocker .sign, .blocker strong { color:var(--bad); }
+blockquote { margin:4px 0 0 1.2em; padding-left:10px; border-left:2px solid var(--line); color:var(--sub); }
+blockquote a { text-decoration:none; } blockquote a:hover { color:var(--ink); }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+td, th { text-align:left; padding:8px 6px; border-top:1px solid var(--line); vertical-align:top; }
+th { font-weight:600; color:var(--quiet); font-size:12px; }
+.score { font-family:var(--mono); white-space:nowrap; }
+.bar { height:4px; background:var(--wash); border-radius:2px; margin-top:4px; }
+.bar i { display:block; height:4px; border-radius:2px; background:var(--ink); }
+.error { color:var(--bad); }
+.change { color:var(--blue); background:var(--tint); border-radius:8px; padding:6px 10px; }
+footer { margin-top:32px; }
+"""
+
+
+def _is_http(url: Any) -> bool:
+    return isinstance(url, str) and urlsplit(url).scheme in ("http", "https")
+
+
+def _fragment_part(words: list[str]) -> str:
+    # "-", "," and "&" are text-fragment syntax, so they must stay percent-encoded.
+    return quote(" ".join(words), safe="").replace("-", "%2D")
+
+
+def quote_link(doc_url: str | None, text: str) -> str | None:
+    """Link that opens ``doc_url`` scrolled to ``text`` and highlighted, or None."""
+    words = (text or "").split()
+    if not _is_http(doc_url) or not words:
+        return None
+    if len(words) <= _FRAGMENT_WORDS * 2:
+        fragment = _fragment_part(words)
+    else:
+        first, last = words[:_FRAGMENT_WORDS], words[-_FRAGMENT_WORDS:]
+        fragment = f"{_fragment_part(first)},{_fragment_part(last)}"
+    return urlunsplit(urlsplit(doc_url)._replace(fragment="")) + f"#:~:text={fragment}"
+
+
+def _link(url: Any, label: str) -> str:
+    if not _is_http(url):
+        return escape(label)
+    return f'<a href="{escape(url)}" rel="noopener noreferrer">{escape(label)}</a>'
+
+
+def _quote(doc_url: str | None, text: str) -> str:
+    href = quote_link(doc_url, text)
+    body = escape(f"“{text}”")
+    if href:
+        body = f'<a href="{escape(href)}" rel="noopener noreferrer" title="Show this passage">{body}</a>'
+    return f"<blockquote>{body}</blockquote>"
+
+
+def _label(key: str) -> str:
+    return key.replace("_", " ").capitalize()
+
+
+def _grade_class(grade: Any) -> str:
+    return f"grade-{grade.lower()}" if grade in ("A", "B", "C", "D", "E") else "grade-na"
+
+
+def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
+    title = DOC_LABELS.get(doc_type, doc_type)
+    if doc.get("status") == "error":
+        return (
+            f'<section class="doc"><h2>{escape(title)}</h2>'
+            f'<p class="error">Not analyzed: {escape(str(doc.get("reason")))}</p></section>'
+        )
+    url = doc.get("resolved_url")
+    grade = doc.get("grade") or "N/A"
+    parts = [
+        f'<section class="doc"><h2><span class="grade {_grade_class(grade)}">'
+        f"{escape(grade if len(grade) == 1 else '?')}</span>{escape(title)}: "
+        f"{round(doc.get('overall_score') or 0)}/100</h2>",
+        f'<p class="muted">{_link(url, str(url or ""))}</p>',
+    ]
+    changes = doc.get("changes") or {}
+    if changes.get("changed"):
+        parts.append(
+            f'<p class="change">Changed since {escape(str(changes.get("since", ""))[:10])}: '
+            f"+{int(changes.get('added_count') or 0)} / -{int(changes.get('removed_count') or 0)} sentences "
+            f"(was {escape(str(changes.get('previous_grade') or '?'))}).</p>"
+        )
+    clauses = doc.get("clauses") or []
+    if clauses:
+        items = "".join(
+            f'<li class="clause {escape(c["polarity"])}"><span class="sign" aria-hidden="true">'
+            f'{POLARITY_SIGNS.get(c["polarity"], "")}</span><strong>{escape(c["label"])}</strong>'
+            f'<span class="muted"> ({escape(c["polarity"])})</span>{_quote(url, c["evidence"])}</li>'
+            for c in clauses
+        )
+        parts.append(f'<h3>What it says</h3><ul class="plain">{items}</ul>')
+    categories = doc.get("category_scores") or {}
+    if categories:
+        rows = []
+        ordered = sorted(categories.items(), key=lambda kv: (kv[1].get("score") is None, kv[1].get("score") or 0))
+        for key, cat in ordered:
+            score = cat.get("score")
+            shown = '<span class="muted">not addressed</span>' if score is None else f"{score:g}/10"
+            bar = "" if score is None else f'<div class="bar"><i style="width:{max(0, min(100, score * 10)):g}%"></i></div>'
+            evidence = "".join(_quote(url, q) for q in (cat.get("evidence") or [])[:1])
+            rows.append(
+                f'<tr><td><strong>{escape(_label(key))}</strong><div class="muted">'
+                f'{escape(str(cat.get("rationale") or ""))}</div>{evidence}</td>'
+                f'<td class="score">{shown}{bar}</td></tr>'
+            )
+        parts.append(
+            '<h3>Categories, weakest first</h3><table><thead><tr><th>Category</th><th>Score</th></tr></thead>'
+            f"<tbody>{''.join(rows)}</tbody></table>"
+        )
+    flags = doc.get("red_flags") or []
+    if flags:
+        parts.append("<h3>Red flags</h3><ul>" + "".join(f"<li>{escape(str(f))}</li>" for f in flags) + "</ul>")
+    third = (doc.get("third_parties") or {}).get("not_named") or []
+    if third:
+        parts.append(
+            "<h3>Loaded by the homepage but not named in the policy</h3><ul>"
+            + "".join(f"<li>{escape(str(t))}</li>" for t in third)
+            + "</ul>"
+        )
+    disclosures = doc.get("disclosures") or {}
+    if disclosures:
+        missing = [k for k, d in disclosures.items() if d.get("status") != "found"]
+        coverage = doc.get("disclosure_coverage")
+        line = f"{round((coverage or 0) * 100)}% of GDPR Art. 13/14 disclosures found."
+        if missing:
+            line += " Not seen: " + ", ".join(escape(_label(k).lower()) for k in missing) + "."
+        parts.append(f"<h3>GDPR disclosures</h3><p>{line}</p>")
+    check = doc.get("evidence_check") or {}
+    meta = [f"Model {escape(str(doc.get('model', '')))}"]
+    if check:
+        meta.append(f"{int(check.get('verified') or 0)} quotes verified, {int(check.get('rejected') or 0)} rejected")
+    if doc.get("content_sha256"):
+        meta.append(f"text sha256 {escape(str(doc['content_sha256'])[:12])}")
+    source = doc.get("source") or {}
+    if source.get("attribution"):
+        meta.append(escape(str(source["attribution"])))
+    parts.append(f'<p class="muted">{" · ".join(meta)}</p></section>')
+    return "".join(parts)
+
+
+def render_html(url: str, documents: dict[str, dict[str, Any]], tosdr: dict[str, Any] | None = None) -> str:
+    """Render ``detailed`` reports (doc_type -> report or error dict) as one HTML page."""
+    host = urlsplit(url if "//" in url else f"//{url}").hostname or url
+    when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    body = "".join(_doc_section(dt, doc) for dt, doc in documents.items())
+    extra = ""
+    if tosdr and tosdr.get("grade"):
+        extra = f"<p>ToS;DR community grade: {escape(str(tosdr['grade']))} ({_link(tosdr.get('url'), 'source, CC BY-SA')})</p>"
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<meta name=\"referrer\" content=\"no-referrer\">"
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
+        f"<title>{escape(host)}: policy report</title><style>{_CSS}</style></head><body><main>"
+        f"<h1>{escape(host)}</h1><p class=\"muted\">Analyzed {when}. Scores come from a language model; "
+        "every quote below was checked against the document text. This is not legal advice.</p>"
+        f"{extra}{body}<footer class=\"muted\">Generated by privacy-policy-analyzer.</footer></main></body></html>"
+    )

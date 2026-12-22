@@ -87,6 +87,10 @@ python -m privacy_policy_analyzer [OPTIONS] [URL]
   Add the site's ToS;DR community grade (sends only the domain to `api.tosdr.org`).
 - `--json`
   Print only the JSON report (no progress or performance output).
+- `--html FILE`
+  Also write a self-contained HTML report at the `detailed` level: named clauses, categories weakest
+  first, red flags, GDPR coverage, and each quote linked to its passage in the document. The page has no
+  scripts and loads nothing from the network, so it can be attached or mailed as is.
 
 ## Output Schemas
 
