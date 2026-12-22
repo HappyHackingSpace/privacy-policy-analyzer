@@ -201,3 +201,18 @@ def test_summary_includes_grade():
     r.aggregate["grade"] = "B"
     assert r.grade == "B"
     assert r.to_dict(report="summary")["grade"] == "B"
+
+
+def test_analyze_accepts_a_bare_domain(monkeypatch):
+    # The CLI, ppa-watch, ppa-compare and the docs pass "example.com"; without a scheme
+    # discovery resolved to nothing and every such run failed with fetch_failed.
+    from privacy_policy_analyzer import analysis
+
+    seen = []
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (seen.append(url) or url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": None)
+    try:
+        analysis.analyze("example.com")
+    except FetchError as exc:
+        assert exc.url == "https://example.com"
+    assert seen == ["https://example.com"]
