@@ -292,6 +292,12 @@ curl -H 'X-PPA-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&d
 `uv run ppa-bench benchmarks/tosdr_sites.txt` compares the analyzer's grades with ToS;DR's
 human-reviewed grades and prints the agreement. See the [API reference](docs/api.md#benchmark).
 
+## Stale ToS;DR points
+
+`uv run ppa-tosdr-audit duckduckgo.com --csv` lists the site's ToS;DR points whose quotes no longer appear
+in the live document, with links for curators to fix them. No model is needed. See the
+[API reference](docs/api.md#stale-tosdr-points).
+
 ## Watching for changes
 
 `uv run ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa` re-checks every
@@ -333,7 +339,7 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
 - `--chunk-size` *(default: 10000)* and `--chunk-overlap` *(default: 350)*.
 - `--json`: Print only the JSON report (for scripting/piping).
 - `--html FILE`: Also write a self-contained HTML report (detailed level) to `FILE`.
-- `--tosdr`: Add `"tosdr": {"service", "grade", "comprehensively_reviewed", "url", "attribution"}` (or `null`).
+- `--tosdr`: Add `"tosdr": {"service", "service_id", "grade", "comprehensively_reviewed", "url", "attribution"}` (or `null`).
 - `--no-cache`: Ignore and do not update the cache. `--cache-dir DIR` picks another cache location.
 - `--max-chunks` *(default: 30)*: Hard cap; tail chunks are merged to keep requests bounded.
 - `--report` *(default: `summary`)*: `summary` | `detailed` | `full`.

@@ -36,7 +36,7 @@ def lookup_tosdr(url: str, timeout: int = 5) -> dict[str, Any] | None:
     a parent of it.
 
     Returns:
-        ``{"service", "grade", "comprehensively_reviewed", "url", "attribution"}``;
+        ``{"service", "service_id", "grade", "comprehensively_reviewed", "url", "attribution"}``;
         ``grade`` is "A".."E", or None when ToS;DR has not graded the service.
         ``{"error", "attribution"}`` when ToS;DR could not be asked (network
         error, rate limit, or invalid response), so callers can tell "not on
@@ -84,6 +84,7 @@ def _search(query: str, host: str, timeout: int) -> dict[str, Any] | None:
             rating = svc.get("rating")
             return {
                 "service": svc.get("name"),
+                "service_id": svc.get("id"),
                 "grade": rating if rating in {"A", "B", "C", "D", "E"} else None,
                 "comprehensively_reviewed": bool(svc.get("is_comprehensively_reviewed")),
                 "url": _SERVICE_URL.format(id=svc.get("id")),

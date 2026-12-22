@@ -42,6 +42,7 @@ def test_matches_service_owning_the_domain(monkeypatch):
     _api(monkeypatch, {"github.com": {"services": [ICANN, GITHUB]}})
     assert tosdr.lookup_tosdr("https://www.github.com/about") == {
         "service": "GitHub",
+        "service_id": 297,
         "grade": "D",
         "comprehensively_reviewed": False,
         "url": "https://tosdr.org/en/service/297",

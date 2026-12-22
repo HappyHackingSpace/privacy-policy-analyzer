@@ -313,6 +313,7 @@ index (a few hundred KB per collection) is downloaded from GitHub on first use a
 ```json
 "tosdr": {
   "service": "TikTok",
+  "service_id": 1448,
   "grade": "E",
   "comprehensively_reviewed": true,
   "url": "https://tosdr.org/en/service/…",
@@ -323,6 +324,22 @@ index (a few hundred KB per collection) is downloaded from GitHub on first use a
 `grade` is `null` when ToS;DR has not graded the service; `tosdr` is `null` when the site is unknown,
 and `{"error": "ToS;DR is unavailable (HTTP 429)", "attribution": …}` when ToS;DR could not be asked
 (network error, rate limit, or invalid response).
+
+### Stale ToS;DR points
+
+`ppa-tosdr-audit SITE` checks each approved ToS;DR point of the site's service against the live document,
+with the same quote verifier the analyzer uses, and lists the points whose quote is no longer there:
+
+```bash
+uv run ppa-tosdr-audit duckduckgo.com          # JSON: checked, current, stale, unchecked
+uv run ppa-tosdr-audit duckduckgo.com --csv    # stale points only, for curators
+```
+
+Each stale point has `point_id`, `title`, `classification`, `document_url`, `quote`, and `edit_url` (the
+point on edit.tosdr.org). Points without a document or quote, or with a quote under 12 characters (too
+short to verify), are listed under `unchecked` with a `reason`. A quote that is not found can also mean the page's text was not fully extracted or was
+reformatted (a date written differently, for example), so each one needs a human look. No model is
+used; requests are paced to ToS;DR's limit of five per five seconds.
 
 ## Benchmark
 
