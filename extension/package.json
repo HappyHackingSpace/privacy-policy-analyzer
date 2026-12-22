@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "package": "mkdir -p ../dist && rm -f ../dist/policy-analyzer-extension.zip && zip -qr -X ../dist/policy-analyzer-extension.zip manifest.json *.html *.js *.css shared.json icons PRIVACY.md"
   }
 }

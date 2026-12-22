@@ -3,8 +3,15 @@
   "name": "Policy Analyzer",
   "version": "0.2.0",
   "description": "Grades the privacy policy and terms of service of the site you are on, with verified quotes.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "action": {
     "default_title": "Policy Analyzer",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png" },
     "default_popup": "popup.html"
   },
   "options_ui": {
@@ -17,7 +24,11 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "policy-analyzer@happyhackingspace.org",
-      "strict_min_version": "128.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["browsingActivity", "websiteContent"] }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   }
 }

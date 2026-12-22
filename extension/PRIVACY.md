@@ -1,0 +1,41 @@
+# Policy Analyzer extension: privacy
+
+The extension sends nothing to its authors. It has no analytics, no telemetry, and no server of ours.
+
+## What it reads
+
+Only when you click **Analyze this site**, it reads the address of the current tab to know which site
+to analyze. It never reads the content of the page you are on.
+
+## What it sends, and where
+
+Everything goes to the address you set in the options, and nowhere else.
+
+- **Server mode**: the site's address goes to the `ppa-server` you set (by default one on your own
+  computer, `http://127.0.0.1:8000`). That server then fetches and analyzes the site's documents.
+- **Direct mode**: the extension fetches the site's public privacy policy and terms pages itself,
+  without cookies, and sends their text, with the analysis instructions, to the model endpoint you set
+  (for example OpenAI, or Ollama on your own computer), together with your API key for it.
+
+That endpoint's own privacy terms apply to what you send it. With a local model, nothing leaves your
+computer except the requests for the site's public pages.
+
+## What it stores
+
+- The server address, in the browser's synced extension storage.
+- Direct-mode settings, including the API key, in the browser's local extension storage only. They are
+  not synced to other devices.
+
+Removing the extension deletes them from that browser. The extension does not store results; a `ppa-server`
+you run caches its own analyses.
+
+## Permissions
+
+- `activeTab`: the current tab's address, when you click the toolbar button.
+- `storage`: the settings above.
+- Site access (asked for at first use): the server or model endpoint, and in direct mode the site being
+  analyzed and its subdomains, where policies often live.
+
+The Firefox listing declares browsing activity (the site's address) and website content (the policy
+text in direct mode) as data the extension transmits, since both leave the extension for the endpoint you
+choose.

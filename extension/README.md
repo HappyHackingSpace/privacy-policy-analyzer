@@ -20,7 +20,7 @@ because each one costs LLM tokens.
 
 1. Load the extension unpacked:
    - Chrome / Edge / Brave: `chrome://extensions` → Developer mode → **Load unpacked** → this folder.
-   - Firefox (128+): `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`.
+   - Firefox (140+): `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`.
 2. Pick a mode in the extension's options:
    - Server: start `uv sync --extra server && uv run ppa-server` (listens on `http://127.0.0.1:8000`),
      or enter another server's URL.
@@ -54,9 +54,24 @@ site's domain (and its subdomains, where policies often live).
 - `direct.js`: the direct-mode flow, with page loading and the model call injected for tests.
 - `browser.js`: page loading and text extraction (needs `DOMParser`).
 - `lib.js`: helpers for the popup and options; `popup.js` and `options.js` only touch the DOM.
+- `PRIVACY.md`: what the extension reads, sends, and stores; keep it in step with any change to that.
 
 Everything from APIs, models, and pages is rendered with `textContent` only, and links must be http(s).
 
 ```bash
 cd extension && npm test
 ```
+
+## Publish
+
+```bash
+cd extension && npm run package   # writes ../dist/policy-analyzer-extension.zip (no tests or dev files)
+npx web-ext lint --source-dir . --ignore-files 'test/**' package.json README.md
+```
+
+Upload the zip to the Chrome Web Store and to addons.mozilla.org. Both ask for a privacy policy: link
+[PRIVACY.md](PRIVACY.md). The Firefox manifest declares the data the extension transmits
+(`data_collection_permissions`: the site's address and, in direct mode, the policy text), which Firefox
+shows at install. Icons are drawn by `scripts/make_extension_icons.py`
+(`uv run --with pillow python scripts/make_extension_icons.py`). Store screenshots and listing text
+are not in the repository.
