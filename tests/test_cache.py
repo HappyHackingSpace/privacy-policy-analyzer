@@ -11,7 +11,7 @@ def _stub(monkeypatch, calls, text=POLICY):
         calls["resolve"] += 1
         return url + "/privacy", url
 
-    def fake_chunk(chunk, model, doc_type):
+    def fake_chunk(chunk, model, doc_type, laws=None):
         calls["llm"] += 1
         return {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
 
@@ -57,7 +57,7 @@ def test_partial_results_are_not_cached(monkeypatch, tmp_path):
     _stub(monkeypatch, calls, text="Sentence about data retention. " * 2000)
     seen: list[int] = []
 
-    def flaky_first_call(chunk, model, doc_type):
+    def flaky_first_call(chunk, model, doc_type, laws=None):
         seen.append(1)
         if len(seen) == 1:
             return None
@@ -118,7 +118,7 @@ def test_cache_stores_raw_replies_and_rechecks_on_every_read(monkeypatch, tmp_pa
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type: {
+        lambda chunk, model, doc_type, laws=None: {
             "scores": {"retention_and_deletion": 8},
             "rationales": {},
             "evidence": {"retention_and_deletion": "We delete inactive accounts after two years."},
@@ -144,7 +144,7 @@ def test_cached_quotes_verify_when_whitespace_moves_chunk_boundaries(monkeypatch
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": next(pages))
 
-    def model(chunk, model, doc_type):
+    def model(chunk, model, doc_type, laws=None):
         last = chunk.rstrip().rsplit("Rule ", 1)[1]  # a quote from the very end of the chunk
         return {"scores": {"retention_and_deletion": 8}, "rationales": {}, "evidence": {"retention_and_deletion": "Rule " + last}}
 

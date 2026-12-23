@@ -14,6 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from clause import __version__
+from clause.disclosures import DEFAULT_LAWS
 from clause.analysis import analyze
 from clause.cache import AnalysisCache
 from clause.fetching import set_public_only
@@ -67,6 +68,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
         doc_type: Literal["privacy", "terms"] = "privacy",
         report: Literal["summary", "detailed"] = "detailed",
         source: Literal["site", "ota", "auto"] = "site",
+        laws: list[Literal["gdpr", "ccpa", "lgpd"]] | None = None,
     ) -> dict[str, Any]:
         """Grade a site's privacy policy or terms of service.
 
@@ -75,10 +77,18 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             doc_type: "privacy" for the privacy policy, "terms" for the terms of service.
             report: "detailed" adds category scores, rationales, quotes, and clauses with quotes.
             source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
+            laws: Privacy notice checklists to report: "gdpr", "ccpa" (the default pair) and "lgpd" (Brazil).
         """
         url = _checked(url)
         try:
-            result = analyze(url, doc_type=doc_type, fetch_method="http", cache=cache, source=source)
+            result = analyze(
+                url,
+                doc_type=doc_type,
+                fetch_method="http",
+                cache=cache,
+                source=source,
+                laws=DEFAULT_LAWS if laws is None else laws,
+            )
         except AnalyzerError as exc:
             raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc
         return result.to_dict(report=report)

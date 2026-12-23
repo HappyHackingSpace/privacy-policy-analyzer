@@ -34,7 +34,7 @@ flowchart TD
     H -- "yes" --> J
     H -- "no" --> I["Score the chunks in parallel with the LLM<br/>(Gemini or any OpenAI-compatible API)"]
     I --> J["Check each reply: quotes must appear verbatim,<br/>notes that echo the rubric are dropped"]
-    J --> K["Aggregate: weighted score, A to E grade,<br/>named clauses, GDPR and CCPA checklists"]
+    J --> K["Aggregate: weighted score, A to E grade,<br/>named clauses, GDPR, CCPA and LGPD checklists"]
     K --> L["Privacy policies: third parties the policy does not name,<br/>Global Privacy Control"]
     L --> M["Changes since the last version seen"]
     M --> N["Report: JSON, terminal summary, or HTML"]
@@ -67,7 +67,7 @@ clause/
 │   ├── grading.py                 # A to E grade
 │   ├── evidence.py                # Checking quotes against the document
 │   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
-│   ├── disclosures.py             # GDPR and CCPA checklists
+│   ├── disclosures.py             # GDPR, CCPA and LGPD checklists
 │   ├── thirdparty.py              # Trackers the policy does not name
 │   ├── gpc.py                     # Global Privacy Control
 │   ├── changes.py                 # Differences between two versions

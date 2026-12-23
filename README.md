@@ -37,7 +37,7 @@ flowchart TD
     H -- "yes" --> J
     H -- "no" --> I["Score the chunks in parallel with the LLM<br/>(Gemini or any OpenAI-compatible API)"]
     I --> J["Check each reply: quotes must appear verbatim,<br/>notes that echo the rubric are dropped"]
-    J --> K["Aggregate: weighted score, A to E grade,<br/>named clauses, GDPR and CCPA checklists"]
+    J --> K["Aggregate: weighted score, A to E grade,<br/>named clauses, GDPR, CCPA and LGPD checklists"]
     K --> L["Privacy policies: third parties the policy does not name,<br/>Global Privacy Control"]
     L --> M["Changes since the last version seen"]
     M --> N["Report: JSON, terminal summary, or HTML"]
@@ -71,6 +71,11 @@ flowchart TD
   the rights to know, delete, correct, and opt out, non-discrimination, how to make requests, authorized
   agents, opt-out preference signals, retention, last update), reported the same way as
   `ccpa_disclosures` and `ccpa_disclosure_coverage`.
+- **LGPD checklist** (privacy policies, opt-in): the 8 items Brazil's LGPD requires (Art. 9 I-VII and
+  the data protection officer's contact, Art. 41 §1), as `lgpd_disclosures` and
+  `lgpd_disclosure_coverage`. `--law` picks the checklists and replaces the default `gdpr` and `ccpa`, so
+  add LGPD with `--law gdpr --law ccpa --law lgpd`; `--law none` reports none. Each item adds to every
+  chunk's prompt, which is why the default stays small.
 - **Open Terms Archive as a source** (`--source ota|auto`): read the cleaned, versioned copy
   [Open Terms Archive](https://opentermsarchive.org) keeps for over 400 services instead of scraping the
   site; the report links the version and its history, with attribution.
@@ -127,7 +132,7 @@ clause/
 │   ├── grading.py                 # A to E grade
 │   ├── evidence.py                # Checking quotes against the document
 │   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
-│   ├── disclosures.py             # GDPR and CCPA checklists
+│   ├── disclosures.py             # GDPR, CCPA and LGPD checklists
 │   ├── thirdparty.py              # Trackers the policy does not name
 │   ├── gpc.py                     # Global Privacy Control
 │   ├── changes.py                 # Differences between two versions
@@ -430,6 +435,8 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
 - `--source` *(default: `site`)*: `site` | `ota` (read the [Open Terms Archive](https://opentermsarchive.org)
   version) | `auto` (Open Terms Archive first, the site as fallback).
 - `--no-discover`: Analyze the given URL without discovery.
+- `--law` *(default: `gdpr` and `ccpa`)*: Privacy notice checklist to report, `gdpr` | `ccpa` | `lgpd`
+  | `none`; repeat for several. Giving it replaces the default.
 - `--chunk-size` *(default: 10000)* and `--chunk-overlap` *(default: 350)*.
 - `--json`: Print only the JSON report (for scripting/piping).
 - `--html FILE`: Also write a self-contained HTML report (detailed level) to `FILE`.

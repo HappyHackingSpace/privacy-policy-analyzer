@@ -24,11 +24,16 @@ def _stubs(monkeypatch):
     fetching.set_public_only(False)
 
 
+laws_seen: list[tuple] = []
+
+
 def _client(tmp_path, monkeypatch, cached=False, limit=2, error=None):
     calls: list[dict] = []
+    laws_seen.clear()
 
-    def fake_analyze(url, *, doc_type, fetch_method, cache, on_progress):
+    def fake_analyze(url, *, doc_type, fetch_method, cache, on_progress, laws):
         calls.append({"url": url, "doc_type": doc_type, "fetch_method": fetch_method})
+        laws_seen.append(tuple(laws))
         if error:
             raise error
         on_progress("analyze_start", {"num_chunks": 1, "cached": cached})
@@ -205,3 +210,15 @@ def test_an_unconfigured_model_is_a_structured_502(tmp_path, monkeypatch):
     client, _ = _ask_client(tmp_path, monkeypatch, error=RuntimeError("OPENAI_API_KEY is not set. Configure your .env file."))
     r = client.post("/v1/ask", json={"url": "example.com", "q": "Do they sell my data?"})
     assert r.status_code == 502 and r.json()["detail"] == {"reason": "model_not_configured"}
+
+
+def test_analyze_takes_the_laws_to_check(tmp_path, monkeypatch):
+    from clause.disclosures import DEFAULT_LAWS
+
+    client, _ = _client(tmp_path, monkeypatch, limit=10)
+    assert client.get("/v1/analyze", params=[("url", "example.com"), ("law", "lgpd"), ("law", "gdpr")]).status_code == 200
+    assert client.get("/v1/analyze", params={"url": "example.com", "law": "none"}).status_code == 200
+    assert client.get("/v1/analyze", params={"url": "example.com"}).status_code == 200
+    assert laws_seen == [("lgpd", "gdpr"), (), DEFAULT_LAWS]
+    assert client.get("/v1/analyze", params={"url": "example.com", "law": "hipaa"}).status_code == 422
+    assert client.get("/v1/analyze", params=[("url", "example.com"), ("law", "none"), ("law", "lgpd")]).status_code == 422

@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The HTTP API's client header is now `X-Clause-Client`, so update the extension and server together.
 
 ### Added
+- Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
+  which privacy notice checklists to report.
 - Auto-discovery of likely privacy policy URLs (common paths, robots/sitemaps, in-page links)
 - Web content extraction via requests + BeautifulSoup; optional Trafilatura; Selenium fallback for dynamic pages
 - OpenAI-powered analysis (Chat Completions) with a fixed JSON scoring schema
