@@ -259,11 +259,11 @@ python -m clause https://www.example.com/
 Everything the CLI does is available as an importable API:
 
 ```python
-from clause import analyze, FetchError
+from clause import analyze, AnalyzerError
 
 try:
     result = analyze("https://www.example.com/")  # model defaults to env OPENAI_MODEL or gpt-4o
-except FetchError as exc:
+except AnalyzerError as exc:  # FetchError or AnalysisError
     print(exc.to_dict())
 else:
     print(result.overall_score)          # 0-100 weighted score
