@@ -1,6 +1,6 @@
-"""GDPR Art. 13/14 disclosure checklist for privacy policies.
+"""Disclosure checklists for privacy policies: GDPR Art. 13/14 and the CCPA/CPRA.
 
-A policy can score well on clarity and still omit something the GDPR requires a
+A policy can score well on clarity and still omit something the law requires a
 privacy notice to say. Each checklist item counts as found only when the model
 quotes a passage that verifiably occurs in the policy; "not_found" means no such
 passage was seen in the analyzed text, not a legal finding that it is missing.
@@ -8,7 +8,7 @@ passage was seen in the analyzed text, not a legal finding that it is missing.
 
 from typing import Any, Final
 
-__all__ = ["GDPR_DISCLOSURES", "disclosure_prompt_lines", "aggregate_disclosures"]
+__all__ = ["CCPA_DISCLOSURES", "CHECKLISTS", "GDPR_DISCLOSURES", "aggregate_disclosures", "disclosure_prompt_lines"]
 
 # key -> (GDPR reference, what the notice must tell the user)
 GDPR_DISCLOSURES: Final[dict[str, tuple[str, str]]] = {
@@ -29,36 +29,69 @@ GDPR_DISCLOSURES: Final[dict[str, tuple[str, str]]] = {
 }
 
 
+# California's privacy policy contents (Cal. Code Regs. tit. 11, § 7011, and the Civil Code
+# sections it implements). Keys carry a prefix because both lists share one reply field.
+_CCPA_REGS = "11 CCR § 7011"
+CCPA_DISCLOSURES: Final[dict[str, tuple[str, str]]] = {
+    "ccpa_categories_collected": (_CCPA_REGS, "categories of personal information collected in the past 12 months"),
+    "ccpa_sources": (_CCPA_REGS, "categories of sources the personal information comes from"),
+    "ccpa_purposes": (_CCPA_REGS, "business or commercial purposes for collecting, selling, or sharing personal information"),
+    "ccpa_third_party_recipients": (_CCPA_REGS, "categories of third parties personal information is disclosed to"),
+    "ccpa_sale_or_sharing": (_CCPA_REGS, "whether personal information is sold or shared for cross-context behavioral advertising, and which categories"),
+    "ccpa_sensitive_information": (_CCPA_REGS, "whether sensitive personal information is used or disclosed, and the right to limit its use"),
+    "ccpa_minors_under_16": (_CCPA_REGS, "whether personal information of consumers under 16 is sold or shared"),
+    "ccpa_right_to_know_delete_correct": (_CCPA_REGS, "the rights to know, delete, and correct personal information"),
+    "ccpa_right_to_opt_out": ("Civ. Code § 1798.120", "the right to opt out of the sale or sharing of personal information"),
+    "ccpa_non_discrimination": ("Civ. Code § 1798.125", "the right not to be discriminated against for exercising privacy rights"),
+    "ccpa_request_methods": (_CCPA_REGS, "how to submit requests (for example a web form or toll-free number) and how they are verified"),
+    "ccpa_authorized_agent": (_CCPA_REGS, "how an authorized agent can make a request on a consumer's behalf"),
+    "ccpa_opt_out_preference_signal": (_CCPA_REGS, "how opt-out preference signals such as Global Privacy Control are processed"),
+    "ccpa_retention": ("Civ. Code § 1798.100(a)(3)", "how long each category of personal information is kept, or the criteria used"),
+    "ccpa_last_updated": (_CCPA_REGS, "the date the privacy policy was last updated"),
+}
+
+# law -> (name in references, items, report field, coverage field)
+CHECKLISTS: Final[dict[str, tuple[str, dict[str, tuple[str, str]], str, str]]] = {
+    "gdpr": ("GDPR", GDPR_DISCLOSURES, "disclosures", "disclosure_coverage"),
+    "ccpa": ("CCPA", CCPA_DISCLOSURES, "ccpa_disclosures", "ccpa_disclosure_coverage"),
+}
+
+
 def disclosure_prompt_lines() -> str:
-    """One prompt line per checklist item: ``- key (Art. ...): description``."""
-    return "\n".join(f"- {key} ({ref}): {desc}" for key, (ref, desc) in GDPR_DISCLOSURES.items())
+    """One prompt line per checklist item: ``- key (reference): description``."""
+    return "\n".join(
+        f"- {key} ({ref}): {desc}"
+        for _, items, _, _ in CHECKLISTS.values()
+        for key, (ref, desc) in items.items()
+    )
 
 
 def aggregate_disclosures(chunk_results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Merge per-chunk verified disclosure quotes into one checklist.
+    """Merge per-chunk verified disclosure quotes into one checklist per law.
 
     Args:
         chunk_results: Chunk results carrying "verified_disclosures"
             (item key -> verified quotes), as produced by ``analyze``.
 
     Returns:
-        ``{"disclosures": {key: {"status", "reference", "evidence"}}, "disclosure_coverage": float}``
-        where status is "found" or "not_found" and coverage is the found share.
+        For GDPR ``{"disclosures": {key: {"status", "reference", "evidence"}}, "disclosure_coverage": float}``,
+        and the same under ``ccpa_disclosures`` / ``ccpa_disclosure_coverage``. Status is "found" or
+        "not_found"; coverage is the found share.
     """
     found: dict[str, str] = {}
     for item in chunk_results:
         for key, quotes in (item.get("verified_disclosures") or {}).items():
-            if key in GDPR_DISCLOSURES and quotes and key not in found:
+            if quotes and key not in found:
                 found[key] = quotes[0]
-    checklist = {
-        key: {
-            "status": "found" if key in found else "not_found",
-            "reference": f"GDPR {ref}",
-            "evidence": found.get(key),
+    out: dict[str, Any] = {}
+    for law, items, field, coverage_field in CHECKLISTS.values():
+        out[field] = {
+            key: {
+                "status": "found" if key in found else "not_found",
+                "reference": f"{law} {ref}",
+                "evidence": found.get(key),
+            }
+            for key, (ref, _) in items.items()
         }
-        for key, (ref, _) in GDPR_DISCLOSURES.items()
-    }
-    return {
-        "disclosures": checklist,
-        "disclosure_coverage": round(len(found) / len(GDPR_DISCLOSURES), 2),
-    }
+        out[coverage_field] = round(sum(key in found for key in items) / len(items), 2)
+    return out

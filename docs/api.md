@@ -16,7 +16,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Caching](#caching)
 - [Change Tracking](#change-tracking)
 - [Named Clauses](#named-clauses)
-- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist)
+- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist) and [CCPA/CPRA](#ccpacpra-checklist)
 - [Open Terms Archive](#open-terms-archive)
 - [ToS;DR Cross-check](#tosdr-cross-check)
 - [Benchmark](#benchmark)
@@ -122,7 +122,7 @@ The CLI prints **JSON** to stdout.
 }
 ```
 
-`disclosure_coverage` appears for privacy policies only. `changes` appears once the document has been
+`disclosure_coverage` and `ccpa_disclosure_coverage` appear for privacy policies only. `changes` appears once the document has been
 seen before (see [Change Tracking](#change-tracking)); in `summary` it omits the sentence lists.
 
 `content_sha256` hashes the normalized document text, so it changes exactly when the policy text does.
@@ -140,6 +140,7 @@ Adds:
 - `evidence_check`: `{ "verified": int, "rejected": int, "rubric_echoes": int }`
 - `disclosures` (privacy only): `{ [item]: { "status": "found" | "not_found", "reference": "GDPR Art. …", "evidence": string[] | null } }`
 - `disclosure_coverage` (privacy only): share of checklist items found, 0 to 1
+- `ccpa_disclosures`, `ccpa_disclosure_coverage` (privacy only): the same for the [CCPA/CPRA checklist](#ccpacpra-checklist)
 - `third_parties` (privacy only, absent when the homepage cannot be fetched): `{ "checked_url": string, "services": [{ "name": string, "hosts": string[], "named_in_policy": bool }], "not_named": string[], "unrecognized_hosts": string[], "note": string }`. The summary report carries `third_parties_not_named`.
 - `gpc` (privacy only): `{ "declared": bool, "checked_url": string, "mentioned_in_policy": bool }`. `declared` is
   true only when `/.well-known/gpc.json` holds `{"gpc": true}`; the file is optional, so `false` does not
@@ -287,6 +288,16 @@ interests, recipients, international transfers, retention period, data subject r
 consent, complaint to a supervisory authority, whether data is required, automated decision-making,
 categories of data, and source of data). An item counts as `found` only when its quote is verified
 against the text. This is a checklist of what the policy says, not legal advice.
+
+### CCPA/CPRA Checklist
+
+The same check for the contents California requires of a privacy policy (Cal. Code Regs. tit. 11,
+§ 7011, and Civil Code §§ 1798.100, .120, .125), reported as `ccpa_disclosures` with keys prefixed
+`ccpa_`: categories collected, sources, purposes, third-party recipients, sale or sharing, sensitive
+information and the right to limit it, minors under 16, the rights to know, delete, and correct, the right
+to opt out, non-discrimination, request methods and verification, authorized agents, opt-out preference
+signals, retention, and the last-updated date. Whether the CCPA applies to a business depends on its size
+and activities, which the analyzer cannot know.
 
 ## Open Terms Archive
 

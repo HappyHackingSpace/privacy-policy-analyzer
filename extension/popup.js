@@ -68,6 +68,9 @@ function renderCard(docType, { report, error }) {
   if (typeof report.disclosure_coverage === "number") {
     facts.push(`${Math.round(report.disclosure_coverage * 100)}% of GDPR disclosures found`);
   }
+  if (typeof report.ccpa_disclosure_coverage === "number") {
+    facts.push(`${Math.round(report.ccpa_disclosure_coverage * 100)}% of CCPA disclosures`);
+  }
   card.append(el("p", { className: "muted", textContent: facts.join(" · ") }));
   const clauses = report.clauses || [];
   if (clauses.length) {

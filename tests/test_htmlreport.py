@@ -30,6 +30,8 @@ def _report(**over):
         "red_flags": [HOSTILE],
         "disclosures": {"dpo_contact": {"status": "not_found"}, "recipients": {"status": "found"}},
         "disclosure_coverage": 0.5,
+        "ccpa_disclosures": {"ccpa_right_to_opt_out": {"status": "not_found"}},
+        "ccpa_disclosure_coverage": 0.0,
         "evidence_check": {"verified": 3, "rejected": 1},
     }
     return {**doc, **over}
@@ -43,6 +45,7 @@ def test_page_escapes_everything_and_loads_nothing_external():
     assert not re.search(r'(?:src|href)="(?!https?://example\.com)', page)
     assert "Content-Security-Policy" in page
     assert "Sells your personal data" in page and "Not seen: dpo contact." in page
+    assert "0% of CCPA privacy notice items found. Not seen: right to opt out." in page
 
 
 def test_quotes_link_to_their_passage():
