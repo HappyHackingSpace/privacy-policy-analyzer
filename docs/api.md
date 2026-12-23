@@ -411,7 +411,9 @@ only records it. Changes where only a "Last updated" style line differs are skip
 sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything changed. If the webhook
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
 with status 1. A site that fails (fetch, model, or key errors) is listed under `errors` without stopping
-the others. The last-seen versions live in the cache, so keep `--cache-dir` the same between runs.
+the others. `--jobs` (default 4) sets how many documents are checked at once; lower it if the model
+provider rate-limits you. The last-seen versions live in the cache, so keep `--cache-dir` the same between
+runs.
 
 ## Comparing sites
 
@@ -428,7 +430,8 @@ The output is `{"doc_type", "sites", "clauses"}`. Each `sites` entry has `site`,
 that site's text. Only clauses seen at one site or more are listed, worst first. A site that could not be
 analyzed has no entry in `found`, and the HTML page lists it under the table instead of as a column, since
 "not seen" would be a false claim there. Results are cached like `clause`'s, so comparing again is free when
-the documents have not changed. The command exits with status 1 only when no site could be analyzed.
+the documents have not changed. Sites are analyzed `--jobs` (default 4) at a time, and the output keeps the
+order they were given in. The command exits with status 1 only when no site could be analyzed.
 
 ## Asking a question
 

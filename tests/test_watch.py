@@ -89,7 +89,7 @@ def test_cli_posts_changes_to_webhook(monkeypatch, tmp_path):
     monkeypatch.setattr(
         watch,
         "watch_sites",
-        lambda s, d, model, cache, include_minor: (
+        lambda s, d, model, cache, include_minor, jobs: (
             ([change], []) if s == ["https://a.example"] else ([], [])
         ),
     )
@@ -130,11 +130,9 @@ def test_an_unexpected_error_on_one_site_keeps_the_others(monkeypatch, tmp_path)
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": next(texts[url])
     )
-    calls = {"n": 0}
-
     def llm(chunk, model, doc_type):
-        calls["n"] += 1
-        if calls["n"] == 4:  # site b on the second run
+        # Sites run in parallel, so fail by content (site b's second run), not call order.
+        if "B changed" in chunk:
             raise RuntimeError("OPENAI_API_KEY is not set")
         return {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
 
@@ -159,7 +157,7 @@ def test_failed_webhook_keeps_changes_for_the_next_run(monkeypatch, tmp_path):
     sites.write_text("https://a.example\n")
     runs = iter([[{"site": "1"}], [{"site": "2"}]])
     monkeypatch.setattr(
-        watch, "watch_sites", lambda s, d, model, cache, include_minor: (next(runs), [])
+        watch, "watch_sites", lambda s, d, model, cache, include_minor, jobs: (next(runs), [])
     )
     posted = []
 

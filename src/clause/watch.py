@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 import click
@@ -21,6 +22,7 @@ from clause.analysis import analyze
 from clause.cache import AnalysisCache
 from clause.discovery import DOC_TYPES
 from clause.models import AnalyzerError
+from clause.parallel import map_bounded
 
 __all__ = ["change_entry", "render_atom", "watch_sites"]
 
@@ -101,6 +103,11 @@ def _update_feed(path: Path, new: list[dict[str, Any]]) -> None:
     path.write_text(render_atom(entries))
 
 
+def _site_key(site: str) -> str:
+    parts = urlsplit(site if "://" in site else f"https://{site}")
+    return f"{parts.scheme.lower()}://{parts.netloc.lower()}{parts.path.rstrip('/')}?{parts.query}"
+
+
 def watch_sites(
     sites: list[str],
     doc_types: list[str],
@@ -108,32 +115,32 @@ def watch_sites(
     model: str | None = None,
     cache: AnalysisCache,
     include_minor: bool = False,
+    jobs: int = 4,
 ) -> tuple[list[dict], list[dict]]:
-    """Analyze every site and document type; return (change entries, errors)."""
-    entries: list[dict] = []
-    errors: list[dict] = []
+    """Analyze every site and document type, ``jobs`` at once; return (change entries, errors)."""
+
+    def check(item: tuple[str, str]) -> tuple[dict | None, dict | None]:
+        site, doc_type = item
+        try:
+            result = analyze(site, doc_type=doc_type, model=model, cache=cache)
+        except AnalyzerError as exc:
+            return None, {"site": site, "doc_type": doc_type, **exc.to_dict()}
+        except Exception as exc:  # noqa: BLE001
+            # One site's model or network failure must not abort the run: the sites
+            # before it already stored their new versions, so their changes would be lost.
+            reason = f"{type(exc).__name__}: {exc}"
+            return None, {"site": site, "doc_type": doc_type, "status": "error", "reason": reason}
+        return change_entry(site, result.to_dict(report="detailed"), include_minor=include_minor), None
+
+    # One site listed twice ("example.com", "https://example.com/") would be analyzed
+    # twice at once and could report the same change twice.
+    first: dict[str, str] = {}
     for site in sites:
-        for doc_type in doc_types:
-            try:
-                result = analyze(site, doc_type=doc_type, model=model, cache=cache)
-            except AnalyzerError as exc:
-                errors.append({"site": site, "doc_type": doc_type, **exc.to_dict()})
-                continue
-            except Exception as exc:  # noqa: BLE001
-                # One site's model or network failure must not abort the run: the sites
-                # before it already stored their new versions, so their changes would be lost.
-                reason = f"{type(exc).__name__}: {exc}"
-                errors.append(
-                    {
-                        "site": site,
-                        "doc_type": doc_type,
-                        "status": "error",
-                        "reason": reason,
-                    }
-                )
-                continue
-            if entry := change_entry(site, result.to_dict(report="detailed"), include_minor=include_minor):
-                entries.append(entry)
+        first.setdefault(_site_key(site), site)
+    unique = list(first.values())
+    outcomes = map_bounded(check, [(site, dt) for site in unique for dt in doc_types], jobs)
+    entries = [entry for entry, _ in outcomes if entry]
+    errors = [error for _, error in outcomes if error]
     return entries, errors
 
 
@@ -170,6 +177,7 @@ def watch_sites(
     default=None,
     help="Cache directory (holds the last-seen versions).",
 )
+@click.option("--jobs", type=click.IntRange(1, 16), default=4, show_default=True, help="Documents checked at once.")
 def main(
     sites_file: str,
     doc_type: str,
@@ -178,6 +186,7 @@ def main(
     webhook: str | None,
     include_minor: bool,
     cache_dir: str | None,
+    jobs: int,
 ) -> None:
     """Re-check the sites in SITES_FILE (one per line, # comments) and report changed policies."""
     sites = [
@@ -187,7 +196,7 @@ def main(
     ]
     doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
     cache = AnalysisCache(cache_dir)
-    entries, errors = watch_sites(sites, doc_types, model=model, cache=cache, include_minor=include_minor)
+    entries, errors = watch_sites(sites, doc_types, model=model, cache=cache, include_minor=include_minor, jobs=jobs)
     if feed:
         _update_feed(Path(feed), entries)
     webhook_error = (
