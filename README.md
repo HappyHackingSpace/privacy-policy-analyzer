@@ -23,7 +23,25 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 
 ## Architecture & How It Works
 
-![Clause System Workflow](docs/workflow.svg)
+```mermaid
+flowchart TD
+    A["Site or document URL"] --> B{"--source"}
+    B -- "ota, or auto with a copy" --> C["Open Terms Archive copy"]
+    B -- "site, or auto without a copy" --> D{"Already a policy URL,<br/>or --no-discover?"}
+    D -- "yes" --> F
+    D -- "no" --> E["Discovery: ranked links on the page and homepage,<br/>then sitemaps, then common paths<br/>(top candidates checked in parallel)"]
+    E --> F["Fetch the text over HTTP<br/>(Selenium for pages that need scripts)"]
+    C --> G["Split into chunks"]
+    F --> G
+    G --> H{"Same text as a cached run?"}
+    H -- "yes" --> J
+    H -- "no" --> I["Score the chunks in parallel with the LLM<br/>(Gemini or any OpenAI-compatible API)"]
+    I --> J["Check each reply: quotes must appear verbatim,<br/>notes that echo the rubric are dropped"]
+    J --> K["Aggregate: weighted score, A to E grade,<br/>named clauses, GDPR and CCPA checklists"]
+    K --> L["Privacy policies: third parties the policy does not name,<br/>Global Privacy Control"]
+    L --> M["Changes since the last version seen"]
+    M --> N["Report: JSON, terminal summary, or HTML"]
+```
 
 ## Features
 
