@@ -208,6 +208,9 @@ Copy `.env.example` → `.env` and set your credentials:
 OPENAI_API_KEY=sk-************************
 OPENAI_MODEL=gpt-4o
 
+# Optional: any OpenAI-compatible endpoint, e.g. a local Ollama server
+# OPENAI_BASE_URL=http://localhost:11434/v1
+
 # Required if using Gemini models (e.g. gemini-2.5-flash)
 GEMINI_API_KEY=AIzaSy*********************
 ```
