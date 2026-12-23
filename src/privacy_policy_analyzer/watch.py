@@ -38,10 +38,14 @@ def _xml_safe(text: str) -> str:
 _LISTED = 5
 
 
-def change_entry(site: str, result_dict: dict[str, Any]) -> dict[str, Any] | None:
-    """Feed entry for a detailed report, or None unless its text changed since the last run."""
+def change_entry(site: str, result_dict: dict[str, Any], *, include_minor: bool = False) -> dict[str, Any] | None:
+    """Feed entry for a detailed report, or None unless its text changed since the last run.
+
+    Changes where only dates differ (a new "Last updated" line) are skipped unless
+    ``include_minor``.
+    """
     changes = result_dict.get("changes") or {}
-    if not changes.get("changed"):
+    if not changes.get("changed") or (changes.get("minor") and not include_minor):
         return None
     return {
         "site": site,
@@ -103,6 +107,7 @@ def watch_sites(
     *,
     model: str | None = None,
     cache: AnalysisCache,
+    include_minor: bool = False,
 ) -> tuple[list[dict], list[dict]]:
     """Analyze every site and document type; return (change entries, errors)."""
     entries: list[dict] = []
@@ -127,7 +132,7 @@ def watch_sites(
                     }
                 )
                 continue
-            if entry := change_entry(site, result.to_dict(report="detailed")):
+            if entry := change_entry(site, result.to_dict(report="detailed"), include_minor=include_minor):
                 entries.append(entry)
     return entries, errors
 
@@ -155,6 +160,11 @@ def watch_sites(
     help="URL to POST each run's changes to as JSON (only when something changed).",
 )
 @click.option(
+    "--include-minor",
+    is_flag=True,
+    help='Also report changes where only dates differ (such as a new "Last updated" line).',
+)
+@click.option(
     "--cache-dir",
     type=click.Path(file_okay=False),
     default=None,
@@ -166,6 +176,7 @@ def main(
     model: str | None,
     feed: str | None,
     webhook: str | None,
+    include_minor: bool,
     cache_dir: str | None,
 ) -> None:
     """Re-check the sites in SITES_FILE (one per line, # comments) and report changed policies."""
@@ -176,7 +187,7 @@ def main(
     ]
     doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
     cache = AnalysisCache(cache_dir)
-    entries, errors = watch_sites(sites, doc_types, model=model, cache=cache)
+    entries, errors = watch_sites(sites, doc_types, model=model, cache=cache, include_minor=include_minor)
     if feed:
         _update_feed(Path(feed), entries)
     webhook_error = (

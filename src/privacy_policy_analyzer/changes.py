@@ -16,6 +16,29 @@ _WS = re.compile(r"\s+")
 # Enough to read what changed without dumping a rewritten policy into the report.
 _MAX_LISTED = 50
 
+_MONTH = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+)
+# Calendar dates only: "2026-03-01", "03/01/2026", "1.3.2026", "March 1, 2026", "1 March 2026",
+# "March 2026". Bare numbers ("30 days") are not dates, so a changed period still counts.
+_DATE = re.compile(
+    rf"\b(?:\d{{4}}-\d{{1,2}}-\d{{1,2}}|\d{{1,2}}[./]\d{{1,2}}[./]\d{{2,4}}"
+    rf"|{_MONTH}\s+\d{{1,2}}(?:[a-z]{{2}})?,?\s+\d{{4}}|\d{{1,2}}(?:[a-z]{{2}})?\s+{_MONTH},?\s+\d{{4}}"
+    rf"|{_MONTH}\s+\d{{4}})\b",
+    re.IGNORECASE,
+)
+# Words a "Last updated" style line may hold besides its date. A sentence with any other word
+# ("We keep your data until December 31, 2026.") says something, so its date change matters.
+_DATE_LINE_WORDS = frozenset(
+    "last updated update modified revised effective date as of on version this policy privacy notice terms".split()
+)
+
+
+def _is_date_line(sentence: str) -> bool:
+    words = re.findall(r"[a-z]+", _DATE.sub(" ", sentence).lower())
+    return len(words) <= 6 and all(w in _DATE_LINE_WORDS for w in words)
+
 
 def split_sentences(text: str) -> list[str]:
     """Split policy text into whitespace-normalized sentences and list items."""
@@ -27,8 +50,9 @@ def diff_texts(old: str, new: str) -> dict[str, Any]:
     """Return the sentences added to and removed from ``old`` to get ``new``.
 
     Returns:
-        ``{"added": [...], "removed": [...], "added_count": int, "removed_count": int}``;
-        the lists are capped at 50 entries each, the counts are not.
+        ``{"minor": bool, "added": [...], "removed": [...], "added_count": int, "removed_count": int}``;
+        the lists are capped at 50 entries each, the counts are not. ``minor`` means every
+        changed sentence is only a date line such as "Last updated: March 1, 2026".
     """
     a, b = split_sentences(old), split_sentences(new)
     added: list[str] = []
@@ -39,6 +63,8 @@ def diff_texts(old: str, new: str) -> dict[str, Any]:
         if tag in ("insert", "replace"):
             added.extend(b[j1:j2])
     return {
+        # Only a "Last updated" style line changed: not worth an alert.
+        "minor": bool(added or removed) and all(_is_date_line(s) for s in added + removed),
         "added": added[:_MAX_LISTED],
         "removed": removed[:_MAX_LISTED],
         "added_count": len(added),

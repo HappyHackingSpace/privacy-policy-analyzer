@@ -296,7 +296,8 @@ human-reviewed grades and prints the agreement. See the [API reference](docs/api
 
 `uv run ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa` re-checks every
 site and reports only documents whose text changed since the previous run, as an Atom feed and/or a
-JSON webhook. Run it from cron; unchanged documents are served from the cache. See the
+JSON webhook. Run it from cron; unchanged documents are served from the cache, and edits that only change a
+"Last updated" style line are skipped. See the
 [API reference](docs/api.md#watching-for-changes).
 
 ## Use from AI assistants (MCP)
@@ -341,7 +342,8 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
 
 - Every report carries `doc_type`, `content_sha256` (hash of the normalized text, usable as a version id),
   and `cached`. From the second cached run on, it also carries `changes`: `changed`, `since`, and for a
-  changed document `previous_overall_score`, `previous_grade`, `added_count`, `removed_count` (plus the
+  changed document `previous_overall_score`, `previous_grade`, `minor` (only a "Last updated" line changed), `added_count`,
+  `removed_count` (plus the
   `added` / `removed` sentences in `detailed` and `full`).
 - **summary**: overall score, grade, confidence, top strengths/risks, red-flags count, named clauses
   (`label` and `polarity`), and for privacy policies `disclosure_coverage`.
