@@ -1,29 +1,27 @@
-body { width: 360px; margin: 0; padding: 14px; }
-h1 { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
-.muted { color: var(--quiet); margin: 2px 0 10px; word-break: break-all; }
-.card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-.card h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
-/* Grades keep a green-to-red scale (they are a judgment), tuned to stay readable on white text. */
-.grade { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; font: 700 14px/1 var(--mono); color: #fff; }
-.grade-a { background: #11734b; } .grade-b { background: #4d7c0f; } .grade-c { background: #9a6700; }
-.grade-d { background: #b4441c; } .grade-e { background: #ac2951; } .grade-na { background: #656b75; }
+body { width: 360px; margin: 0; padding: 16px; }
+h1 { font-size: 15px; font-weight: 500; margin: 0; letter-spacing: -.02em; }
+.muted { color: var(--quiet); margin: 2px 0 12px; word-break: break-all; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+.card h2 { font-size: 13px; font-weight: 500; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
+.grade { width: 28px; height: 28px; font-size: 14px; }
 .risk { margin: 8px 0 0; }
-.risk strong { font-weight: 600; }
-/* The theme has one accent and one warning colour, so polarity also shows as a sign, not colour alone. */
-.clauses { list-style: none; margin: 8px 0 0; padding: 0; }
-.clause { margin: 6px 0 0; }
-.clause strong { font-weight: 600; }
-.clause .law { font-size: 11px; margin: 3px 0 0 12px; }
-.clause strong::before { font-family: var(--mono); margin-right: 6px; }
-.clause.good strong::before { content: "+"; color: var(--blue); }
+.risk strong { font-weight: 500; }
+/* Polarity shows as a sign as well as a colour, so it survives colour blindness and greyscale. */
+.clauses { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.clause { margin: 0; padding: 8px 0 0; }
+.clause strong { font-weight: 500; }
+.clause .law { font-size: 11px; margin: 3px 0 0 14px; }
+.clause strong::before { display: inline-block; width: 14px; font-weight: 600; }
+.clause.good strong::before { content: "+"; color: var(--ok-ink); }
 .clause.neutral strong::before { content: "\00b7"; color: var(--quiet); }
 .clause.bad strong::before { content: "\2212"; color: var(--bad); }
 .clause.blocker strong::before { content: "!"; color: var(--bad); }
 .clause.blocker strong { color: var(--bad); }
-.quote { margin: 3px 0 0 2px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--sub); }
+.quote { margin: 3px 0 0 14px; padding-left: 8px; border-left: 1px solid var(--edge); color: var(--sub); }
 .quote-link { text-decoration: none; }
 .quote-link:hover .quote { color: var(--ink); border-left-color: var(--blue); }
 .error { color: var(--bad); }
-.change { color: var(--blue); background: var(--tint); border-radius: 8px; padding: 4px 8px; }
-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.change { color: var(--ink); background: var(--raised); border-radius: 10px; padding: 6px 10px; }
+.change::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); margin: 0 8px 1px 0; }
+footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
 footer a { color: var(--sub); }
