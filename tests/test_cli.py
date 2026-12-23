@@ -135,3 +135,20 @@ def test_doc_type_terms_is_passed_through(monkeypatch):
     monkeypatch.setattr(cli_mod, "analyze", fake_analyze)
     assert CliRunner().invoke(main, ["https://example.com", "--doc-type", "terms", "--json"]).exit_code == 0
     assert seen == ["terms"]
+
+
+def test_cache_on_by_default_and_off_with_no_cache(monkeypatch, tmp_path):
+    import privacy_policy_analyzer.cli as cli_mod
+
+    seen: list[object] = []
+
+    def fake_analyze(url, cache=None, **kwargs):
+        seen.append(cache)
+        return _fake_result()
+
+    monkeypatch.setattr(cli_mod, "analyze", fake_analyze)
+    runner = CliRunner()
+    assert runner.invoke(main, ["https://example.com", "--json", "--cache-dir", str(tmp_path)]).exit_code == 0
+    assert runner.invoke(main, ["https://example.com", "--json", "--no-cache"]).exit_code == 0
+    assert seen[0] is not None and seen[0].directory == tmp_path
+    assert seen[1] is None

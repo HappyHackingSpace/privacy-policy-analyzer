@@ -55,6 +55,9 @@ class AnalysisResult:
         timings: Wall-clock seconds per phase (discovery, fetch, analysis, total).
         status: Always ``"ok"`` for a returned result; failures raise instead.
         doc_type: ``"privacy"`` (privacy policy) or ``"terms"`` (terms of service).
+        content_sha256: Hash of the normalized document text; changes when the
+            policy changes, so it doubles as a version identifier.
+        cached: True when the LLM results came from the cache.
     """
 
     url: str
@@ -67,6 +70,8 @@ class AnalysisResult:
     timings: dict[str, float] = field(default_factory=dict)
     status: str = "ok"
     doc_type: str = "privacy"
+    content_sha256: str = ""
+    cached: bool = False
 
     @property
     def overall_score(self) -> float:
@@ -118,6 +123,8 @@ class AnalysisResult:
             "doc_type": self.doc_type,
             "url": self.url,
             "resolved_url": self.resolved_url,
+            "content_sha256": self.content_sha256,
+            "cached": self.cached,
             "model": self.model,
             "chunks": self.num_chunks,
             "valid_chunks": self.valid_chunks,

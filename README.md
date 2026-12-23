@@ -32,6 +32,11 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **Verified evidence**: every category asks the model for a verbatim supporting quote, and each quote is
   matched against the exact text the model saw (case, whitespace, curly quotes, dashes, and `...` gaps are
   normalized). Invented or paraphrased quotes are dropped and counted in `evidence_check`.
+- **Content-hash cache**: per-chunk LLM results are cached by a hash of the normalized policy text plus
+  model, rubric, prompt version, and chunking, so re-running an unchanged policy costs nothing and any
+  policy or prompt change re-scores automatically. Discovered document URLs are remembered for 30 days
+  (and rediscovered if they stop working). Stored as JSON under `~/.cache/privacy-policy-analyzer`
+  (override with `PPA_CACHE_DIR` or `--cache-dir`; disable with `--no-cache`).
 - **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type.
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.
@@ -226,11 +231,14 @@ uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunk
 - `--no-discover`: Analyze the given URL without discovery.
 - `--chunk-size` *(default: 10000)* and `--chunk-overlap` *(default: 350)*.
 - `--json`: Print only the JSON report (for scripting/piping).
+- `--no-cache`: Ignore and do not update the cache. `--cache-dir DIR` picks another cache location.
 - `--max-chunks` *(default: 30)*: Hard cap; tail chunks are merged to keep requests bounded.
 - `--report` *(default: `summary`)*: `summary` | `detailed` | `full`.
 
 ## Output
 
+- Every report carries `doc_type`, `content_sha256` (hash of the normalized text, usable as a version id),
+  and `cached`.
 - **summary**: overall score, confidence, top strengths/risks, red-flags count.
 - **detailed**: adds per-category scores (0–10), rationales, verified evidence quotes (up to 3 per
   category), deduped red flags, recommendations, and `evidence_check` (`verified` / `rejected` quote counts).

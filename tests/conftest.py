@@ -1,8 +1,16 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 # Allow running the tests without installing the package (e.g. plain `pytest`
 # from a checkout): put `src/` on sys.path so `privacy_policy_analyzer` imports.
 SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_cache_dir(tmp_path, monkeypatch):
+    """Keep the CLI's default on-disk cache out of the real home directory."""
+    monkeypatch.setenv("PPA_CACHE_DIR", str(tmp_path / "ppa-cache"))
