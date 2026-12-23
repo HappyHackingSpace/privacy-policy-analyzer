@@ -72,6 +72,7 @@ def build_shared() -> dict[str, Any]:
             "passage_overlap": questions.PASSAGE_OVERLAP,
             "passages": questions.PASSAGES,
             "verdicts": list(questions.VERDICTS),
+            "negation": questions.NEGATION_PATTERN,
         },
         "discovery": {
             dt: {
@@ -91,7 +92,8 @@ We keep account data for 24 months after your last login.
 - we may share data with advertising partners for targeted ads.
 Example Ltd is the controller; contact us at privacy@example.com.
 You can lodge a complaint with your local supervisory authority.
-Straße und Grüße: we process data in the EU … and the US."""
+Straße und Grüße: we process data in the EU … and the US.
+We do not sell your personal information, and we don't rent it to data brokers."""
 
 REPLIES = {
     "privacy": [
@@ -282,6 +284,12 @@ ASK_REPLIES = [
     {"addressed": True, "verdict": "partly", "answer": "y", "quotes": ["We keep account data ... after your last login.", 7, "  "]},
     {"addressed": True, "verdict": "yes", "answer": "z", "quotes": ["Straße und Grüße: we process data in the EU … and the US."]},
     {"addressed": False, "verdict": "yes", "answer": "w", "quotes": ["We keep account data for 24 months after your last login."]},
+    {"addressed": True, "verdict": "yes", "answer": "a", "quotes": ["sell your personal information"]},
+    {"addressed": True, "verdict": "yes", "answer": "b", "quotes": ["rent it to data brokers."]},
+    {"addressed": True, "verdict": "no", "answer": "c", "quotes": ["We do not sell your personal information"]},
+    {"addressed": True, "verdict": "no", "answer": "d", "quotes": ["we don’t rent it to data brokers"]},
+    {"addressed": True, "verdict": "yes", "answer": "e", "quotes": ["contact us at privacy@example.com"]},
+    {"addressed": True, "verdict": "yes", "answer": "f", "quotes": ["Privacy Policy We collect your email address"]},
     None,
     ["not", "an", "object"],
 ]

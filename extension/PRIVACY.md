@@ -13,7 +13,9 @@ Everything goes to the address you set in the options, and nowhere else.
 
 - **Server mode**: the site's address, and a question you ask, go to the `ppa-server` you set (by
   default one on your own computer, `http://127.0.0.1:8000`). That server then fetches and analyzes the
-  site's documents.
+  site's documents, and sends their text and your question to the model provider it is configured with
+  (for example OpenAI, or a local Ollama), under that provider's privacy terms. A question travels in the
+  request body, so it does not appear in the server's request log.
 - **Direct mode**: the extension fetches the site's public privacy policy and terms pages itself,
   without cookies, and sends their text, with the analysis instructions and a question you ask, to the
   model endpoint you set (for example OpenAI, or Ollama on your own computer), together with your API key

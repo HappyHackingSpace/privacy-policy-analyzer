@@ -168,26 +168,40 @@ def _ask_client(tmp_path, monkeypatch, limit=2, error=None):
 
 def test_ask_answers_with_the_same_guards_as_analyze(tmp_path, monkeypatch):
     client, calls = _ask_client(tmp_path, monkeypatch)
-    r = client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?", "doc_type": "terms"})
+    r = client.post("/v1/ask", json={"url": "example.com", "q": "Do they sell my data?", "doc_type": "terms"})
     assert r.status_code == 200 and r.json()["verdict"] == "no"
     assert calls == [
         {"url": "https://example.com", "question": "Do they sell my data?", "doc_type": "terms", "fetch_method": "http"}
     ]
-    assert client.get("/v1/ask", params={"url": "http://127.0.0.1/", "q": "x?"}).status_code == 400
-    assert client.get("/v1/ask", params={"url": "example.com", "q": "   "}).status_code == 400
-    assert client.get("/v1/ask", params={"url": "example.com", "q": "x" * 501}).status_code == 422
+    assert client.post("/v1/ask", json={"url": "http://127.0.0.1/", "q": "x?"}).status_code == 400
+    assert client.post("/v1/ask", json={"url": "example.com", "q": "   "}).status_code == 400
+    assert client.post("/v1/ask", json={"url": "example.com", "q": "x" * 501}).status_code == 422
     bare = TestClient(client.app)
-    assert bare.get("/v1/ask", params={"url": "example.com", "q": "x?"}).status_code == 403
+    assert bare.post("/v1/ask", json={"url": "example.com", "q": "x?"}).status_code == 403
     assert len(calls) == 1
 
 
 def test_every_question_counts_against_the_rate_limit(tmp_path, monkeypatch):
     client, calls = _ask_client(tmp_path, monkeypatch, limit=2)
-    codes = [client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?"}).status_code for _ in range(3)]
+    codes = [client.post("/v1/ask", json={"url": "example.com", "q": "Do they sell my data?"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429] and len(calls) == 2
 
 
 def test_ask_errors_keep_their_status(tmp_path, monkeypatch):
     client, _ = _ask_client(tmp_path, monkeypatch, error=FetchError("fetch_failed", "https://example.com"))
-    r = client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?"})
+    r = client.post("/v1/ask", json={"url": "example.com", "q": "Do they sell my data?"})
     assert r.status_code == 502 and r.json()["detail"]["reason"] == "fetch_failed"
+
+
+def test_questions_travel_in_the_body_so_access_logs_never_see_them(tmp_path, monkeypatch):
+    client, calls = _ask_client(tmp_path, monkeypatch)
+    assert client.get("/v1/ask", params={"url": "example.com", "q": "Do they sell my data?"}).status_code == 405
+    assert client.post("/v1/ask", json={"url": "example.com", "q": "Do they sell my data?"}).status_code == 200
+    assert client.post("/v1/ask", json={"url": "example.com", "q": "x?", "doc_type": "other"}).status_code == 422
+    assert len(calls) == 1
+
+
+def test_an_unconfigured_model_is_a_structured_502(tmp_path, monkeypatch):
+    client, _ = _ask_client(tmp_path, monkeypatch, error=RuntimeError("OPENAI_API_KEY is not set. Configure your .env file."))
+    r = client.post("/v1/ask", json={"url": "example.com", "q": "Do they sell my data?"})
+    assert r.status_code == 502 and r.json()["detail"] == {"reason": "model_not_configured"}

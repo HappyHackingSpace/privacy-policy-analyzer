@@ -471,7 +471,8 @@
    "yes",
    "no",
    "partly"
-  ]
+  ],
+  "negation": "\\b(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|without|cannot)\\b|n't"
  },
  "discovery": {
   "privacy": {

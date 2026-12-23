@@ -4,7 +4,7 @@ import {
   DOC_LABELS,
   DOC_TYPES,
   analyzeUrl,
-  askUrl,
+  askRequest,
   changeSummary,
   errorMessage,
   gradeClass,
@@ -47,7 +47,8 @@ async function fetchReport(base, site, docType, tosdr) {
 async function fetchAnswer(base, site, docType, question) {
   let resp;
   try {
-    resp = await fetch(askUrl(base, site, docType, question), { headers: CLIENT_HEADERS });
+    const { url, init } = askRequest(base, site, docType, question);
+    resp = await fetch(url, { ...init, headers: { ...init.headers, ...CLIENT_HEADERS } });
   } catch {
     return { error: errorMessage(0, null, base) };
   }
@@ -121,8 +122,14 @@ function renderCard(docType, { report, error }) {
   return card;
 }
 
-function renderAnswer({ answer, error }) {
+const DOC_NAMES = { privacy: "privacy policy", terms: "terms of service" };
+
+// The question box stays editable while an answer loads, so the card names what it answers.
+function renderAnswer({ answer, error }, asked) {
   const card = el("section", { className: "card answer" });
+  if (asked) {
+    card.append(el("p", { className: "muted asked", textContent: `${asked.question} (${DOC_NAMES[asked.docType] ?? asked.docType})` }));
+  }
   if (error) {
     card.append(el("p", { className: "error", textContent: error }));
     return card;
@@ -163,9 +170,9 @@ async function askQuestion(site, settings, docType, question) {
             },
           })
         : await fetchAnswer(await apiBase(), site, docType, question);
-    out.replaceChildren(renderAnswer(result));
+    out.replaceChildren(renderAnswer(result, { question, docType }));
   } catch (err) {
-    out.replaceChildren(renderAnswer({ error: `Asking failed: ${err.message}` }));
+    out.replaceChildren(renderAnswer({ error: `Asking failed: ${err.message}` }, { question, docType }));
   } finally {
     button.disabled = false;
   }

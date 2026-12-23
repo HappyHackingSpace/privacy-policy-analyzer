@@ -1,6 +1,6 @@
 {
  "_generated_by": "scripts/export_extension_data.py; do not edit by hand",
- "document": "Privacy Policy\nWe collect your email address and name when you sign up.\nWe keep account data for 24 months after your last login.\n- we may share data with advertising partners for targeted ads.\nExample Ltd is the controller; contact us at privacy@example.com.\nYou can lodge a complaint with your local supervisory authority.\nStraße und Grüße: we process data in the EU … and the US.",
+ "document": "Privacy Policy\nWe collect your email address and name when you sign up.\nWe keep account data for 24 months after your last login.\n- we may share data with advertising partners for targeted ads.\nExample Ltd is the controller; contact us at privacy@example.com.\nYou can lodge a complaint with your local supervisory authority.\nStraße und Grüße: we process data in the EU … and the US.\nWe do not sell your personal information, and we don't rent it to data brokers.",
  "replies": {
   "privacy": [
    {
@@ -1067,6 +1067,116 @@
      "verdict": null,
      "answer": null,
      "quotes": [],
+     "rejected_quotes": 0
+    }
+   ],
+   [
+    {
+     "addressed": true,
+     "verdict": "yes",
+     "answer": "a",
+     "quotes": [
+      "sell your personal information"
+     ]
+    },
+    {
+     "found": false,
+     "verdict": null,
+     "answer": null,
+     "quotes": [],
+     "rejected_quotes": 1
+    }
+   ],
+   [
+    {
+     "addressed": true,
+     "verdict": "yes",
+     "answer": "b",
+     "quotes": [
+      "rent it to data brokers."
+     ]
+    },
+    {
+     "found": false,
+     "verdict": null,
+     "answer": null,
+     "quotes": [],
+     "rejected_quotes": 1
+    }
+   ],
+   [
+    {
+     "addressed": true,
+     "verdict": "no",
+     "answer": "c",
+     "quotes": [
+      "We do not sell your personal information"
+     ]
+    },
+    {
+     "found": true,
+     "verdict": "no",
+     "answer": "c",
+     "quotes": [
+      "We do not sell your personal information"
+     ],
+     "rejected_quotes": 0
+    }
+   ],
+   [
+    {
+     "addressed": true,
+     "verdict": "no",
+     "answer": "d",
+     "quotes": [
+      "we don’t rent it to data brokers"
+     ]
+    },
+    {
+     "found": true,
+     "verdict": "no",
+     "answer": "d",
+     "quotes": [
+      "we don’t rent it to data brokers"
+     ],
+     "rejected_quotes": 0
+    }
+   ],
+   [
+    {
+     "addressed": true,
+     "verdict": "yes",
+     "answer": "e",
+     "quotes": [
+      "contact us at privacy@example.com"
+     ]
+    },
+    {
+     "found": true,
+     "verdict": "yes",
+     "answer": "e",
+     "quotes": [
+      "contact us at privacy@example.com"
+     ],
+     "rejected_quotes": 0
+    }
+   ],
+   [
+    {
+     "addressed": true,
+     "verdict": "yes",
+     "answer": "f",
+     "quotes": [
+      "Privacy Policy We collect your email address"
+     ]
+    },
+    {
+     "found": true,
+     "verdict": "yes",
+     "answer": "f",
+     "quotes": [
+      "Privacy Policy We collect your email address"
+     ],
      "rejected_quotes": 0
     }
    ],

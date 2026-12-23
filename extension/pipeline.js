@@ -417,13 +417,34 @@ export function buildAskPrompt(question, passages, shared) {
 }
 
 /** Keep only what `text` backs: {found, verdict, answer, quotes, rejected_quotes}. */
+/** Same as questions._drops_negation: every occurrence's sentence has a negation the quote leaves out. */
+function dropsNegation(quote, text, shared) {
+  const negation = new RegExp(shared.ask.negation);
+  const q = normalize(quote).replace(/^["' ]+|["' ]+$/g, "").replace(/[ .!?;:,]+$/, "");
+  if (!q || negation.test(q)) return false;
+  const src = normalizedSource(text);
+  for (let start = src.indexOf(q); start >= 0; start = src.indexOf(q, start + 1)) {
+    const end = start + q.length;
+    // lastIndexOf clamps a negative position to 0, so guard the start of the text.
+    const left = start === 0 ? 0 : Math.max(...[".", "!", "?", ";"].map((c) => src.lastIndexOf(c, start - 1))) + 1;
+    const after = src.slice(end).search(/[.!?;]/);
+    const stop = after < 0 ? src.length : end + after;
+    if (!negation.test(`${src.slice(left, start)} ${src.slice(end, stop)}`)) return false;
+  }
+  return true;
+}
+
 export function checkAnswer(reply, text, shared) {
   const r = reply && typeof reply === "object" && !Array.isArray(reply) ? reply : {};
   let quotes = typeof r.quotes === "string" ? [r.quotes] : Array.isArray(r.quotes) ? r.quotes : [];
   quotes = quotes.filter((q) => typeof q === "string").map((q) => q.replace(TRIM, "")).filter(Boolean);
-  // A gap can drop a "not" and still match, which would flip a yes/no answer: whole sentences only.
+  // A gap, or cutting the sentence short, can drop a "not" and flip a yes/no answer.
   const verified = [
-    ...new Set(quotes.filter((q) => !ASK_ELLIPSIS.test(q) && isVerbatim(q, text, shared.min_quote_chars))),
+    ...new Set(
+      quotes.filter(
+        (q) => !ASK_ELLIPSIS.test(q) && isVerbatim(q, text, shared.min_quote_chars) && !dropsNegation(q, text, shared),
+      ),
+    ),
   ];
   const found = r.addressed === true && verified.length > 0;
   const answer = typeof r.answer === "string" ? r.answer.replace(TRIM, "") : "";

@@ -35,12 +35,16 @@ export function analyzeUrl(apiBase, site, docType, { tosdr = false } = {}) {
   return url.toString();
 }
 
-export function askUrl(apiBase, site, docType, question) {
-  const url = new URL("/v1/ask", apiBase);
-  url.searchParams.set("url", site);
-  url.searchParams.set("doc_type", docType);
-  url.searchParams.set("q", question);
-  return url.toString();
+/** The question goes in the body: servers log request URLs, and a question can be personal. */
+export function askRequest(apiBase, site, docType, question) {
+  return {
+    url: new URL("/v1/ask", apiBase).toString(),
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: site, doc_type: docType, q: question }),
+    },
+  };
 }
 
 /** Short label for an answer's verdict, or null for open questions and unanswered ones. */

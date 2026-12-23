@@ -514,13 +514,16 @@ uv run ppa-server            # http://127.0.0.1:8000, interactive docs at /docs
   by clients for an hour.
 - `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false`:
   returns the same JSON as the CLI. Send an `X-PPA-Client` header with any value.
-- `GET /v1/ask?url=…&q=…&doc_type=privacy|terms`: the [`ppa-ask`](#asking-a-question) answer, with the
-  same header, guards, and errors. The question is at most 500 characters, and every question counts
-  toward the rate limit for uncached analyses, since each one is a model call.
+- `POST /v1/ask` with a JSON body `{"url": …, "q": …, "doc_type": "privacy" | "terms"}`: the
+  [`ppa-ask`](#asking-a-question) answer, with the same header, guards, and errors. The question goes in
+  the body rather than the URL because access logs record URLs. It is at most 500 characters, and every
+  question counts toward the rate limit for uncached analyses, since each one is a model call. A server
+  with no model API key configured answers 502 with `{"reason": "model_not_configured"}`.
 
 ```bash
 curl -H 'X-PPA-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
-curl -H 'X-PPA-Client: curl' 'http://127.0.0.1:8000/v1/ask?url=example.com&q=Do%20they%20sell%20my%20data%3F'
+curl -H 'X-PPA-Client: curl' -H 'Content-Type: application/json' \
+  -d '{"url": "example.com", "q": "Do they sell my data?"}' http://127.0.0.1:8000/v1/ask
 ```
 
 

@@ -31,6 +31,7 @@ select { font: inherit; color: inherit; background: var(--surface); border: 1px 
 #answer .card { margin: 8px 0 0; }
 .verdict { font-weight: 600; }
 .answer > p:first-child { margin-top: 0; }
+.answer .asked { font-style: italic; }
 .answer > a:last-child { display: inline-block; margin-top: 8px; }
 footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
 footer a { color: var(--sub); }
