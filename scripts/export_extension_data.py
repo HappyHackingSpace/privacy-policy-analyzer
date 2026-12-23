@@ -16,12 +16,12 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
-from privacy_policy_analyzer import analysis, discovery, fetching, grading, prompts, questions
-from privacy_policy_analyzer.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
-from privacy_policy_analyzer.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
-from privacy_policy_analyzer.disclosures import CHECKLISTS
-from privacy_policy_analyzer.evidence import _MIN_FRAGMENT, is_verbatim, normalize
-from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
+from clause import analysis, discovery, fetching, grading, prompts, questions
+from clause.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
+from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
+from clause.disclosures import CHECKLISTS
+from clause.evidence import _MIN_FRAGMENT, is_verbatim, normalize
+from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED_PATH = ROOT / "extension" / "shared.json"

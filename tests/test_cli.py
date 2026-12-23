@@ -1,11 +1,12 @@
-"""Smoke tests for the ppa click CLI (no network or LLM access needed)."""
+"""Smoke tests for the clause click CLI (no network or LLM access needed)."""
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
-from privacy_policy_analyzer import AnalysisResult, FetchError
-from privacy_policy_analyzer.cli import main
+from clause import AnalysisResult, FetchError
+from clause.cli import main
 
 
 def test_help_exits_zero():
@@ -49,7 +50,7 @@ def _fake_result() -> AnalysisResult:
 
 
 def test_json_flag_prints_only_json(monkeypatch):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     monkeypatch.setattr(cli_mod, "analyze", lambda url, **kwargs: _fake_result())
     result = CliRunner().invoke(main, ["https://example.com", "--json"])
@@ -61,7 +62,7 @@ def test_json_flag_prints_only_json(monkeypatch):
 
 
 def test_positional_and_legacy_url_option_agree(monkeypatch):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     seen: list[str] = []
 
@@ -77,7 +78,7 @@ def test_positional_and_legacy_url_option_agree(monkeypatch):
 
 
 def test_fetch_error_prints_error_json_and_exits_1(monkeypatch):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     def fake_analyze(url, **kwargs):
         raise FetchError("fetch_failed", url, url + "/privacy")
@@ -95,7 +96,7 @@ def test_fetch_error_prints_error_json_and_exits_1(monkeypatch):
 
 
 def test_doc_type_both_reports_each_document(monkeypatch):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     def fake_analyze(url, doc_type, **kwargs):
         if doc_type == "terms":
@@ -112,7 +113,7 @@ def test_doc_type_both_reports_each_document(monkeypatch):
 
 
 def test_doc_type_both_exits_1_when_all_fail(monkeypatch):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     def fake_analyze(url, doc_type, **kwargs):
         raise FetchError("fetch_failed", url, None)
@@ -124,7 +125,7 @@ def test_doc_type_both_exits_1_when_all_fail(monkeypatch):
 
 
 def test_doc_type_terms_is_passed_through(monkeypatch):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     seen: list[str] = []
 
@@ -138,7 +139,7 @@ def test_doc_type_terms_is_passed_through(monkeypatch):
 
 
 def test_cache_on_by_default_and_off_with_no_cache(monkeypatch, tmp_path):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     seen: list[object] = []
 
@@ -152,3 +153,70 @@ def test_cache_on_by_default_and_off_with_no_cache(monkeypatch, tmp_path):
     assert runner.invoke(main, ["https://example.com", "--json", "--no-cache"]).exit_code == 0
     assert seen[0] is not None and seen[0].directory == tmp_path
     assert seen[1] is None
+
+
+def test_clause_group_analyzes_a_bare_url(monkeypatch):
+    import clause.cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "analyze", lambda url, **kwargs: _fake_result())
+    result = CliRunner().invoke(cli_mod.run, ["https://example.com", "--json"])
+    assert result.exit_code == 0
+    assert json.loads(result.output)["overall_score"] == 70.0
+    leading_option = CliRunner().invoke(cli_mod.run, ["--json", "https://example.com"])
+    assert json.loads(leading_option.output)["overall_score"] == 70.0
+
+
+def test_clause_group_runs_subcommands():
+    from clause.cli import run
+
+    result = CliRunner().invoke(run, ["ask", "--help"])
+    assert result.exit_code == 0
+    assert result.output.startswith("Usage: run ask [OPTIONS] SITE QUESTION")
+    assert CliRunner().invoke(run, ["--version"]).exit_code == 0
+
+
+def test_clause_help_lists_commands_without_loading_extras():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; from click.testing import CliRunner; from clause.cli import run;"
+        "out = CliRunner().invoke(run, ['--help']).output;"
+        "print('serve' in out and 'tosdr-audit' in out, 'fastapi' in sys.modules, 'mcp' in sys.modules)"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["True", "False", "False"]
+
+
+def test_a_mistyped_subcommand_gets_a_suggestion_not_an_analysis(monkeypatch):
+    import clause.cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "analyze", lambda url, **kw: pytest.fail(f"analyzed {url!r}"))
+    result = CliRunner().invoke(cli_mod.run, ["comapre", "a.com", "b.com"])
+    assert result.exit_code == 2
+    assert "Did you mean 'compare'?" in result.output
+
+
+def test_clause_help_shows_the_command_list():
+    from clause.cli import run
+
+    result = CliRunner().invoke(run, ["help"])
+    assert result.exit_code == 0
+    assert "tosdr-audit" in result.output
+
+
+def test_shell_completion_lists_subcommands():
+    from click.shell_completion import ShellComplete
+
+    from clause.cli import run
+
+    names = [c.value for c in ShellComplete(run, {}, "clause", "_CLAUSE_COMPLETE").get_completions([], "as")]
+    assert names == ["ask"]
+
+
+def test_python_m_clause_cli_runs_the_group():
+    import subprocess
+    import sys
+
+    out = subprocess.run([sys.executable, "-m", "clause.cli", "--help"], capture_output=True, text=True, check=True).stdout
+    assert "tosdr-audit" in out

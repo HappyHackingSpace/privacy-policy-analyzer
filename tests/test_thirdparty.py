@@ -1,7 +1,7 @@
 import requests
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import analysis, thirdparty
+import clause
+from clause import analysis, thirdparty
 
 HOMEPAGE = """<html><head>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>
@@ -69,7 +69,7 @@ def test_analyze_adds_third_parties_to_privacy_reports(monkeypatch):
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": POLICY
     )
-    reply = {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}}
+    reply = {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
         analysis, "analyze_chunk_json", lambda chunk, model, doc_type: dict(reply)
     )

@@ -1,6 +1,6 @@
 from typing import Any
 
-from privacy_policy_analyzer.grading import classify, letter_grade
+from clause.grading import classify, letter_grade
 
 __all__ = ["SCORING_WEIGHTS", "TERMS_SCORING_WEIGHTS", "WEIGHTS_BY_DOC_TYPE", "aggregate_chunk_results", "is_score"]
 

@@ -5,9 +5,9 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from privacy_policy_analyzer import AnalysisResult, FetchError
-from privacy_policy_analyzer.cli import main
-from privacy_policy_analyzer.htmlreport import quote_link, render_html
+from clause import AnalysisResult, FetchError
+from clause.cli import main
+from clause.htmlreport import quote_link, render_html
 
 HOSTILE = '<script>alert(1)</script>"'
 
@@ -72,7 +72,7 @@ def test_weakest_category_comes_first_and_unaddressed_last():
 
 
 def test_cli_writes_html_for_both_documents_including_errors(monkeypatch, tmp_path: Path):
-    import privacy_policy_analyzer.cli as cli_mod
+    import clause.cli as cli_mod
 
     def fake(url, doc_type, **kw):
         if doc_type == "terms":

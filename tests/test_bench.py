@@ -5,8 +5,8 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from privacy_policy_analyzer import AnalysisResult, bench
-from privacy_policy_analyzer.models import AnalysisError
+from clause import AnalysisResult, bench
+from clause.models import AnalysisError
 
 
 def test_grade_agreement_metrics():

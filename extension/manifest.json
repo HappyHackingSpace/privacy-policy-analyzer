@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Policy Analyzer",
+  "name": "Clause",
   "version": "0.2.0",
   "description": "Grades the privacy policy and terms of service of the site you are on, with verified quotes.",
   "icons": {
@@ -10,7 +10,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Policy Analyzer",
+    "default_title": "Clause",
     "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png" },
     "default_popup": "popup.html"
   },

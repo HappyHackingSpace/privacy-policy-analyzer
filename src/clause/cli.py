@@ -1,23 +1,27 @@
-"""Click CLI for the policy analyzer (thin wrapper over the library).
+"""Click CLI for Clause (thin wrapper over the library).
 
-Installed as the ``ppa`` console script::
+Installed as the ``clause`` console script::
 
-    ppa https://example.com --report detailed
-    ppa https://example.com --doc-type both
+    clause https://example.com --report detailed
+    clause https://example.com --doc-type both
+    clause ask https://example.com "Do they sell my data?"
 """
 
+import difflib
+import importlib
+import re
 import json
 import os
 from typing import Any
 
 import click
 
-from privacy_policy_analyzer.analysis import SOURCES, analyze
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.discovery import DOC_TYPES
-from privacy_policy_analyzer.htmlreport import render_html
-from privacy_policy_analyzer.models import AnalyzerError
-from privacy_policy_analyzer.tosdr import lookup_tosdr
+from clause.analysis import SOURCES, analyze
+from clause.cache import AnalysisCache
+from clause.discovery import DOC_TYPES
+from clause.htmlreport import render_html
+from clause.models import AnalyzerError
+from clause.tosdr import lookup_tosdr
 
 
 @click.command()
@@ -33,7 +37,7 @@ from privacy_policy_analyzer.tosdr import lookup_tosdr
 @click.option("--source", type=click.Choice(SOURCES), default="site", help="Document text from the site, from Open Terms Archive (ota), or OTA with the site as fallback (auto).")
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
-@click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $PPA_CACHE_DIR or ~/.cache/privacy-policy-analyzer).")
+@click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $CLAUSE_CACHE_DIR or ~/.cache/clause).")
 @click.option("--tosdr", "with_tosdr", is_flag=True, help="Also show the site's ToS;DR community grade (sends only the domain to api.tosdr.org).")
 @click.option("--json", "json_output", is_flag=True, help="Print only the JSON report (no progress or performance output).")
 @click.option("--html", "html_path", type=click.Path(dir_okay=False, writable=True), default=None, help="Also write a self-contained HTML report (detailed level) to this file.")
@@ -55,7 +59,7 @@ def main(
     json_output: bool,
     html_path: str | None,
 ) -> None:
-    """Policy Analyzer – privacy policy and terms of service scoring.
+    """Grade a site's privacy policy or terms of service.
 
     URL is the site homepage or a direct privacy policy / terms URL.
     """
@@ -114,7 +118,7 @@ def main(
         "no_valid_scores": "Error: No valid scores returned by model.",
         "reply_limit": (
             "Error: Every model reply hit the token limit (reasoning models spend it on hidden thinking). "
-            "Raise PPA_MAX_REPLY_TOKENS, for example to 16000."
+            "Raise CLAUSE_MAX_REPLY_TOKENS, for example to 16000."
         ),
     }
 
@@ -192,5 +196,65 @@ def main(
         click.secho("=" * 40 + "\n", fg="yellow", err=True)
 
 
+# Each subcommand's module is imported only when it runs: the server and MCP
+# modules need optional extras, and `clause <url>` should not pay for them.
+SUBCOMMANDS = {
+    "ask": ("questions", "Answer a question from a policy, quoting the text."),
+    "compare": ("compare", "Line up several sites' grades and named clauses."),
+    "watch": ("watch", "Re-check sites and report changed documents."),
+    "serve": ("server", "Run the HTTP API (needs the server extra)."),
+    "mcp": ("mcp_server", "Run the MCP server for AI assistants (needs the mcp extra)."),
+    "bench": ("bench", "Measure agreement with ToS;DR grades."),
+    "tosdr-audit": ("tosdr_audit", "Check a site's ToS;DR points against its current text."),
+}
+
+
+_BARE_WORD = re.compile(r"[a-z][a-z-]*")
+
+
+class _ClauseGroup(click.Group):
+    """`clause <url>` analyzes; `clause <subcommand> ...` runs that subcommand."""
+
+    def list_commands(self, ctx: click.Context) -> list[str]:
+        return ["analyze", *SUBCOMMANDS]
+
+    def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
+        if cmd_name == "analyze":
+            return main
+        if cmd_name in SUBCOMMANDS:
+            command: click.Command = importlib.import_module(f"clause.{SUBCOMMANDS[cmd_name][0]}").main
+            return command
+        return None
+
+    def format_commands(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        rows = [("analyze", "Grade a document (the default: clause <url>)."), *((n, h) for n, (_, h) in SUBCOMMANDS.items())]
+        with formatter.section("Commands"):
+            formatter.write_dl(rows)
+
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        # Shell completion parses the words typed so far; it must see the subcommands.
+        if ctx.resilient_parsing:
+            return super().parse_args(ctx, args)
+        first = args[0] if args else None
+        if first == "help":
+            args = ["--help"]
+        elif first is not None and _BARE_WORD.fullmatch(first) and first not in self.list_commands(ctx):
+            # "comapre" is a typo, not a site: sites have a dot ("localhost" has no near command).
+            if near := difflib.get_close_matches(first, list(SUBCOMMANDS), n=1):
+                ctx.fail(f"No such command '{first}'. Did you mean '{near[0]}'?")
+        if not args or args[0] not in [*self.list_commands(ctx), *ctx.help_option_names, "--version"]:
+            args = ["analyze", *args]
+        return super().parse_args(ctx, args)
+
+
+@click.group(cls=_ClauseGroup, context_settings={"help_option_names": ["-h", "--help"]})
+@click.version_option(package_name="clause", prog_name="clause")
+def run() -> None:
+    """Clause: grade privacy policies and terms of service, quoting the text behind each finding.
+
+    Run `clause <url>` to grade a site, or `clause <command> --help` for a command's options.
+    """
+
+
 if __name__ == "__main__":
-    main()
+    run()

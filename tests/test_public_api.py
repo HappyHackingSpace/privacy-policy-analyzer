@@ -1,7 +1,7 @@
 """Smoke tests for the public library API (no network or LLM access needed)."""
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import (
+import clause
+from clause import (
     AnalysisResult,
     AnalyzerError,
     FetchError,
@@ -32,11 +32,11 @@ def _result() -> AnalysisResult:
 
 
 def test_public_exports_exist():
-    for name in ppa.__all__:
-        assert getattr(ppa, name, None) is not None, name
-    assert callable(ppa.analyze)
-    assert callable(ppa.resolve_privacy_url)
-    assert callable(ppa.fetch_policy_text)
+    for name in clause.__all__:
+        assert getattr(clause, name, None) is not None, name
+    assert callable(clause.analyze)
+    assert callable(clause.resolve_privacy_url)
+    assert callable(clause.fetch_policy_text)
 
 
 def test_analysis_result_properties():
@@ -84,7 +84,7 @@ def test_analyzer_error_payload():
 
 def test_analyze_pipeline_with_stubbed_io(monkeypatch):
     """End-to-end analyze() without any network or LLM calls."""
-    from privacy_policy_analyzer import analysis
+    from clause import analysis
 
     monkeypatch.setattr(
         analysis, "resolve_document_url", lambda url, doc_type: (url + "/privacy", url)
@@ -92,8 +92,8 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": "policy text " * 100
     )
-    scores = {k: 7 for k in ppa.SCORING_WEIGHTS}
-    rationales = {k: "ok" for k in ppa.SCORING_WEIGHTS}
+    scores = {k: 7 for k in clause.SCORING_WEIGHTS}
+    rationales = {k: "ok" for k in clause.SCORING_WEIGHTS}
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
@@ -116,7 +116,7 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
 
 
 def test_analyze_fetch_failure_raises(monkeypatch):
-    from privacy_policy_analyzer import analysis
+    from clause import analysis
 
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": None)
@@ -131,7 +131,7 @@ def test_analyze_fetch_failure_raises(monkeypatch):
 
 
 def test_analyze_terms_uses_terms_rubric(monkeypatch):
-    from privacy_policy_analyzer import analysis
+    from clause import analysis
 
     seen: dict[str, str] = {}
 
@@ -142,8 +142,8 @@ def test_analyze_terms_uses_terms_rubric(monkeypatch):
     def fake_chunk(chunk, model, doc_type):
         seen["chunk"] = doc_type
         return {
-            "scores": {k: 6 for k in ppa.TERMS_SCORING_WEIGHTS},
-            "rationales": {k: "ok" for k in ppa.TERMS_SCORING_WEIGHTS},
+            "scores": {k: 6 for k in clause.TERMS_SCORING_WEIGHTS},
+            "rationales": {k: "ok" for k in clause.TERMS_SCORING_WEIGHTS},
         }
 
     monkeypatch.setattr(analysis, "resolve_document_url", fake_resolve)
@@ -154,7 +154,7 @@ def test_analyze_terms_uses_terms_rubric(monkeypatch):
     assert seen == {"resolve": "terms", "chunk": "terms"}
     assert result.doc_type == "terms"
     assert result.overall_score == 60.0
-    assert set(result.category_scores) == set(ppa.TERMS_SCORING_WEIGHTS)
+    assert set(result.category_scores) == set(clause.TERMS_SCORING_WEIGHTS)
     assert result.to_dict()["doc_type"] == "terms"
 
 
@@ -162,11 +162,11 @@ def test_analyze_rejects_unknown_doc_type():
     import pytest
 
     with pytest.raises(ValueError):
-        ppa.analyze("https://example.com", doc_type="cookies")
+        clause.analyze("https://example.com", doc_type="cookies")
 
 
 def test_analyze_verifies_evidence_against_chunk_text(monkeypatch):
-    from privacy_policy_analyzer import analysis
+    from clause import analysis
 
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
     monkeypatch.setattr(
@@ -204,9 +204,9 @@ def test_summary_includes_grade():
 
 
 def test_analyze_accepts_a_bare_domain(monkeypatch):
-    # The CLI, ppa-watch, ppa-compare and the docs pass "example.com"; without a scheme
+    # The CLI, clause watch, clause compare and the docs pass "example.com"; without a scheme
     # discovery resolved to nothing and every such run failed with fetch_failed.
-    from privacy_policy_analyzer import analysis
+    from clause import analysis
 
     seen = []
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (seen.append(url) or url, None))

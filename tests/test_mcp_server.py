@@ -8,8 +8,8 @@ pytest.importorskip("mcp.server.mcpserver")
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
-from privacy_policy_analyzer import AnalysisResult, FetchError, mcp_server  # noqa: E402
-from privacy_policy_analyzer import fetching  # noqa: E402
+from clause import AnalysisResult, FetchError, mcp_server  # noqa: E402
+from clause import fetching  # noqa: E402
 
 AGG = {"overall_score": 70.0, "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": [], "clauses": []}
 
@@ -32,7 +32,7 @@ def server(monkeypatch, tmp_path):
 
     monkeypatch.setattr(mcp_server, "analyze", fake)
     monkeypatch.setattr(mcp_server, "ask", fake_ask)
-    from privacy_policy_analyzer.cache import AnalysisCache
+    from clause.cache import AnalysisCache
 
     srv = mcp_server.create_server(AnalysisCache(tmp_path))
     yield srv, calls

@@ -1,12 +1,12 @@
-# Privacy Policy Analyzer
+# Clause
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10.11+](https://img.shields.io/badge/python-3.10.11+-blue.svg)](https://www.python.org/downloads/)
-[![GitHub stars](https://img.shields.io/github/stars/HappyHackingSpace/privacy-policy-analyzer.svg)](
-  https://github.com/HappyHackingSpace/privacy-policy-analyzer/stargazers
+[![GitHub stars](https://img.shields.io/github/stars/HappyHackingSpace/clause.svg)](
+  https://github.com/HappyHackingSpace/clause/stargazers
 )
-[![GitHub forks](https://img.shields.io/github/forks/HappyHackingSpace/privacy-policy-analyzer.svg)](
-  https://github.com/HappyHackingSpace/privacy-policy-analyzer/network
+[![GitHub forks](https://img.shields.io/github/forks/HappyHackingSpace/clause.svg)](
+  https://github.com/HappyHackingSpace/clause/network
 )
 
 [English](README.md) · Kurmancî
@@ -20,7 +20,7 @@ Polîtîkaya nepeniyê ya malperekê ji serî heta dawiyê analîz bike: URLa po
 
 ## Mîmarî û Çawa Dixebite
 
-![Herikîna Xebatê ya Pergala Privacy Policy Analyzer](docs/workflow.svg)
+![Herikîna Xebatê ya Pergala Clause](docs/workflow.svg)
 
 ## Taybetmendî
 
@@ -34,7 +34,7 @@ Polîtîkaya nepeniyê ya malperekê ji serî heta dawiyê analîz bike: URLa po
 ## Avahiya Projeyê
 
 ```
-privacy-policy-analyzer/
+clause/
 ├── src/
 │   ├── __init__.py
 │   ├── main.py                    # Main CLI application
@@ -73,8 +73,8 @@ privacy-policy-analyzer/
 
 ```bash
 # Clone the repository
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 
 # Install dependencies
 uv sync
@@ -89,8 +89,8 @@ source .venv/bin/activate  # On macOS/Linux
 
 ```bash
 # Clone the repository
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 
 # Create virtual environment
 python -m venv venv
@@ -201,13 +201,13 @@ rewşên bikaranînê yên ku ji bo lihevhatinê krîtîk in bi şêwirmendekî 
 
 ## Belge
 
-- 📖 **[Belgeyên Tevahî](https://happyhackingspace.github.io/privacy-policy-analyzer/)** - Rêbera bikarhêner
+- 📖 **[Belgeyên Tevahî](https://happyhackingspace.github.io/clause/)** - Rêbera bikarhêner
   û referansa APIyê ya temam
-- 🚀 **[Rêbera Destpêka Bilez](https://happyhackingspace.github.io/privacy-policy-analyzer/user-guide/)** - Bi
+- 🚀 **[Rêbera Destpêka Bilez](https://happyhackingspace.github.io/clause/user-guide/)** - Bi
   lez dest pê bike
-- 🔧 **[Referansa APIyê](https://happyhackingspace.github.io/privacy-policy-analyzer/api/)** - Belgeyên APIyê
+- 🔧 **[Referansa APIyê](https://happyhackingspace.github.io/clause/api/)** - Belgeyên APIyê
   yên berfireh
-- 🤝 **[Beşdarî](https://happyhackingspace.github.io/privacy-policy-analyzer/contributing/)** - Çawa
+- 🤝 **[Beşdarî](https://happyhackingspace.github.io/clause/contributing/)** - Çawa
   beşdarî projeyê bibî
 
 ## Derbarê Happy Hacking Space
@@ -230,7 +230,7 @@ rêxistineke ku ji aliyê civakê ve tê birêvebirin û li ser van tiştan dise
 ## Beşdarî
 
 Em beşdariyan bi kêfxweşî pêşwazî dikin! Ji bo hûrguliyan li
-[Rêbera Beşdariyê](https://happyhackingspace.github.io/privacy-policy-analyzer/contributing/) binêre.
+[Rêbera Beşdariyê](https://happyhackingspace.github.io/clause/contributing/) binêre.
 
 1. Depoyê fork bike
 2. Branchekê taybetmendiyê çêke (`git checkout -b feature/amazing-feature`)
@@ -240,13 +240,13 @@ Em beşdariyan bi kêfxweşî pêşwazî dikin! Ji bo hûrguliyan li
 
 ## Piştgirî
 
-- 🐛 **Raporên Bugan**: [GitHub Issues](https://github.com/HappyHackingSpace/privacy-policy-analyzer/issues)
-- 💬 **Nîqaş**: [GitHub Discussions](https://github.com/HappyHackingSpace/privacy-policy-analyzer/discussions)
+- 🐛 **Raporên Bugan**: [GitHub Issues](https://github.com/HappyHackingSpace/clause/issues)
+- 💬 **Nîqaş**: [GitHub Discussions](https://github.com/HappyHackingSpace/clause/discussions)
 - 📧 **Têkilî**: [Happy Hacking Space](https://github.com/HappyHackingSpace)
 
 ## Dîroka Stêrkan
 
-[![Grafîka Dîroka Stêrkan](https://api.star-history.com/svg?repos=HappyHackingSpace/privacy-policy-analyzer&type=Date)](https://star-history.com/#HappyHackingSpace/privacy-policy-analyzer&Date)
+[![Grafîka Dîroka Stêrkan](https://api.star-history.com/svg?repos=HappyHackingSpace/clause&type=Date)](https://star-history.com/#HappyHackingSpace/clause&Date)
 
 ## Lîsans
 

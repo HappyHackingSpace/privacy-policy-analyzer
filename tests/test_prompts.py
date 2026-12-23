@@ -1,4 +1,4 @@
-from privacy_policy_analyzer.prompts import build_user_prompt
+from clause.prompts import build_user_prompt
 
 def test_build_user_prompt_contains_schema_and_excerpt():
     excerpt = "This is a sample privacy policy excerpt."
@@ -24,6 +24,6 @@ def test_excerpt_is_fenced_and_cannot_close_the_fence():
 
 
 def test_system_prompt_marks_excerpt_untrusted():
-    from privacy_policy_analyzer.prompts import SYSTEM_SCORER
+    from clause.prompts import SYSTEM_SCORER
 
     assert "untrusted" in SYSTEM_SCORER

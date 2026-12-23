@@ -10,7 +10,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 
-from privacy_policy_analyzer.fetching import _DEFAULT_HEADERS, _session
+from clause.fetching import _DEFAULT_HEADERS, _session
 
 __all__ = ["lookup_tosdr"]
 

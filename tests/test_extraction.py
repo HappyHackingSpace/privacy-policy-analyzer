@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from privacy_policy_analyzer import fetching
+from clause import fetching
 
 BODY = "<p>" + "We collect your email address and use it only to send you receipts. " * 8 + "</p>"
 

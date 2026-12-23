@@ -5,8 +5,8 @@ import socket
 import pytest
 import requests
 
-from privacy_policy_analyzer import fetching
-from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
+from clause import fetching
+from clause.netguard import UnsafeURLError, ensure_public_url
 
 
 @pytest.fixture

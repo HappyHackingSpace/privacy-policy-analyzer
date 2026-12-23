@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in contributing to the Privacy Policy Analyzer! This document
+Thank you for your interest in contributing to the Clause! This document
 provides guidelines and information for contributors.
 
 ## 📋 Table of Contents
@@ -28,14 +28,14 @@ provides guidelines and information for contributors.
 2. Clone your fork locally:
 
 ```bash
-git clone https://github.com/your-username/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/your-username/clause.git
+cd clause
 ```
 
 3. Add the upstream repository:
 
 ```bash
-git remote add upstream https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
+git remote add upstream https://github.com/HappyHackingSpace/clause.git
 ```
 
 ## 🔧 Development Setup
@@ -360,9 +360,9 @@ Contributors will be recognized in:
 ## 📞 Contact
 
 - **Organization**: [Happy Hacking Space](https://github.com/HappyHackingSpace)
-- **Repository**: [@HappyHackingSpace/privacy-policy-analyzer](https://github.com/HappyHackingSpace/privacy-policy-analyzer)
+- **Repository**: [@HappyHackingSpace/clause](https://github.com/HappyHackingSpace/clause)
 - **Discord**: [Join our server](https://discord.gg/happyhackingspace)
 
 ---
 
-Thank you for contributing to the Privacy Policy Analyzer! 🎉
+Thank you for contributing to the Clause! 🎉

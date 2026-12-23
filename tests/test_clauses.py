@@ -1,9 +1,9 @@
 """Named clauses (LLM stubbed)."""
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import analysis
-from privacy_policy_analyzer.clauses import CLAUSES, POLARITIES, aggregate_clauses
-from privacy_policy_analyzer.prompts import build_user_prompt
+import clause
+from clause import analysis
+from clause.clauses import CLAUSES, POLARITIES, aggregate_clauses
+from clause.prompts import build_user_prompt
 
 TERMS = (
     "We may use your content to train our machine learning models. "
@@ -40,7 +40,7 @@ SHARING = "CCPA, Civ. Code § 1798.120 (right to opt out of sharing)"
 
 
 def test_every_law_reference_belongs_to_a_known_clause():
-    from privacy_policy_analyzer.clauses import CLAUSE_LAW, CLAUSES
+    from clause.clauses import CLAUSE_LAW, CLAUSES
 
     for doc_type, laws in CLAUSE_LAW.items():
         assert set(laws) <= set(CLAUSES[doc_type]), doc_type
@@ -56,7 +56,7 @@ def test_clause_without_a_clear_law_has_none():
 
 def test_analyze_reports_only_clauses_quoted_from_the_document(monkeypatch):
     reply = {
-        "scores": {k: 5 for k in ppa.TERMS_SCORING_WEIGHTS},
+        "scores": {k: 5 for k in clause.TERMS_SCORING_WEIGHTS},
         "rationales": {},
         "clauses": {
             "trains_ai_on_user_content": "We may use your content to train our machine learning models.",
@@ -79,7 +79,7 @@ def test_analyze_reports_only_clauses_quoted_from_the_document(monkeypatch):
 def test_red_flags_that_match_a_clause_description_are_kept(monkeypatch):
     # Clause descriptions name real practices; only the scoring rubric counts as an echo.
     reply = {
-        "scores": {k: 5 for k in ppa.TERMS_SCORING_WEIGHTS},
+        "scores": {k: 5 for k in clause.TERMS_SCORING_WEIGHTS},
         "red_flags": ["Payments are non-refundable.", "Mandatory arbitration combined with a class-action waiver."],
     }
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))

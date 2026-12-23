@@ -10,7 +10,7 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
-from privacy_policy_analyzer.fetching import _http_get
+from clause.fetching import _http_get
 
 __all__ = ["check_gpc"]
 

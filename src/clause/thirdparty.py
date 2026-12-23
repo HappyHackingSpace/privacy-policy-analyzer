@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
-from privacy_policy_analyzer.fetching import _http_get
+from clause.fetching import _http_get
 
 __all__ = [
     "KNOWN_SERVICES",

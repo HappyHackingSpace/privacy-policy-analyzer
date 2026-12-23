@@ -1,7 +1,7 @@
 """Content-hash cache for discovered URLs and per-chunk LLM results (#40, #41)."""
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import AnalysisCache, analysis, content_hash
+import clause
+from clause import AnalysisCache, analysis, content_hash
 
 POLICY = "We keep your data for 30 days and then delete it. " * 50
 
@@ -13,7 +13,7 @@ def _stub(monkeypatch, calls, text=POLICY):
 
     def fake_chunk(chunk, model, doc_type):
         calls["llm"] += 1
-        return {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}}
+        return {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
 
     monkeypatch.setattr(analysis, "resolve_document_url", fake_resolve)
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": text)
@@ -61,7 +61,7 @@ def test_partial_results_are_not_cached(monkeypatch, tmp_path):
         seen.append(1)
         if len(seen) == 1:
             return None
-        return {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}}
+        return {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
 
     monkeypatch.setattr(analysis, "analyze_chunk_json", flaky_first_call)
     with AnalysisCache(tmp_path) as cache:

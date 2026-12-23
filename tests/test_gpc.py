@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import analysis, gpc
+import clause
+from clause import analysis, gpc
 
 
 def _serve(monkeypatch, body):
@@ -42,7 +42,7 @@ def test_privacy_reports_carry_the_check(monkeypatch):
     _serve(monkeypatch, '{"gpc": true}')
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": "We keep data for a year. " * 30)
-    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type: {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}})
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type: {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}})
     assert analysis.analyze("https://example.com", model="m").aggregate["gpc"]["declared"] is True
     terms = analysis.analyze("https://example.com", model="m", doc_type="terms")
     assert "gpc" not in terms.aggregate

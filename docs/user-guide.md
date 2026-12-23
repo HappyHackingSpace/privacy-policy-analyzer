@@ -1,6 +1,6 @@
 # User Guide
 
-This guide explains how to install, run, and interpret results from **Privacy Policy Analyzer**. The tool is currently **CLI-first** (no stable class-based API).
+This guide explains how to install, run, and interpret results from **Clause**. The tool is currently **CLI-first** (no stable class-based API).
 
 ## 📋 Table of Contents
 
@@ -26,8 +26,8 @@ This guide explains how to install, run, and interpret results from **Privacy Po
 ### Using uv (recommended)
 
 ```bash
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 uv sync
 # optional: activate .venv if you prefer a shell-activated workflow
 # macOS/Linux: source .venv/bin/activate
@@ -37,8 +37,8 @@ uv sync
 ### Using Poetry
 
 ```bash
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 poetry install
 # run commands with: poetry run <command>
 ```
@@ -46,8 +46,8 @@ poetry install
 ### Using pip
 
 ```bash
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 python -m venv .venv
 # macOS/Linux:
 source .venv/bin/activate
@@ -71,27 +71,27 @@ Run the CLI with a site URL (auto-discovery will try to resolve a likely privacy
 
 ```bash
 # uv
-uv run ppa https://example.com
+uv run clause https://example.com
 # or module form
-python -m privacy_policy_analyzer https://example.com
+python -m clause https://example.com
 ```
 
 Analyze a known policy URL directly (skip auto-discovery):
 
 ```bash
-uv run ppa https://example.com/privacy-policy --no-discover
+uv run clause https://example.com/privacy-policy --no-discover
 ```
 
 Choose a fetch method:
 
 ```bash
-uv run ppa https://example.com/privacy --fetch selenium
+uv run clause https://example.com/privacy --fetch selenium
 ```
 
 Control output detail:
 
 ```bash
-uv run ppa https://example.com --report detailed
+uv run clause https://example.com --report detailed
 ```
 
 ## ⚙️ Configuration
@@ -107,7 +107,7 @@ You can configure the model and environment via variables or flags.
   - `OPENAI_MODEL`: default model if `--model` is not provided (defaults to `gpt-4o`)
   - `OPENAI_BASE_URL`: OpenAI-compatible endpoint
   - `GEMINI_API_KEY`: required for `gemini*` models
-  - `PPA_CACHE_DIR`: cache location (default `~/.cache/privacy-policy-analyzer`)
+  - `CLAUSE_CACHE_DIR`: cache location (default `~/.cache/clause`)
 
 CLI flags that control analysis:
 
@@ -195,7 +195,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run
 - **ToS;DR grade** for comparison with `--tosdr`
 - **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
-- **HTTP API** with `uv sync --extra server && uv run ppa-server`, and a browser extension in `extension/`
+- **HTTP API** with `uv sync --extra server && uv run clause serve`, and a browser extension in `extension/`
 
 See the [API reference](api.md) for the output fields behind each of these.
 
@@ -218,31 +218,31 @@ See the [API reference](api.md) for the output fields behind each of these.
 Analyze a homepage with default settings:
 
 ```bash
-uv run ppa https://example.com
+uv run clause https://example.com
 ```
 
 Analyze a known policy URL with detailed output:
 
 ```bash
-uv run ppa https://example.com/privacy-policy --no-discover --report detailed
+uv run clause https://example.com/privacy-policy --no-discover --report detailed
 ```
 
 Force Selenium for a client-rendered policy:
 
 ```bash
-uv run ppa https://example.com/privacy --fetch selenium
+uv run clause https://example.com/privacy --fetch selenium
 ```
 
 Tune chunking for very long policies:
 
 ```bash
-uv run ppa https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
+uv run clause https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
 ```
 ## 🆘 Getting Help
 
 - **Documentation**: Check the [API Reference](api.md) for detailed API documentation
-- **Issues**: Report bugs on [GitHub Issues](https://github.com/HappyHackingSpace/privacy-policy-analyzer/issues)
-- **Discussions**: Join community discussions on [GitHub Discussions](https://github.com/HappyHackingSpace/privacy-policy-analyzer/discussions)
+- **Issues**: Report bugs on [GitHub Issues](https://github.com/HappyHackingSpace/clause/issues)
+- **Discussions**: Join community discussions on [GitHub Discussions](https://github.com/HappyHackingSpace/clause/discussions)
 - **Discord**: Join our [Happy Hacking Space Discord](https://discord.gg/happyhackingspace)
 
 ---

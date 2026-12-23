@@ -5,9 +5,9 @@ import tarfile
 import pytest
 import requests
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import analysis, ota
-from privacy_policy_analyzer.models import FetchError
+import clause
+from clause import analysis, ota
+from clause.models import FetchError
 
 DECLARATIONS = {
     "GitHub": {
@@ -145,7 +145,7 @@ def _stub_llm(monkeypatch, site_text="Site text. We collect data."):
         "fetch_policy_text",
         lambda url, prefer="auto": fetched.append(url) or site_text,
     )
-    reply = {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}}
+    reply = {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",

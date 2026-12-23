@@ -2,8 +2,8 @@ import re
 from typing import Final
 from textwrap import dedent
 
-from privacy_policy_analyzer.clauses import clause_prompt_lines
-from privacy_policy_analyzer.disclosures import disclosure_prompt_lines
+from clause.clauses import clause_prompt_lines
+from clause.disclosures import disclosure_prompt_lines
 
 __all__ = ["RED_FLAGS", "SYSTEM_SCORER", "build_user_prompt", "echo_rubric"]
 

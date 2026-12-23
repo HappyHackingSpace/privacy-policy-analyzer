@@ -3,7 +3,7 @@
 import subprocess
 import sys
 
-from privacy_policy_analyzer import analysis
+from clause import analysis
 
 HEAVY = (
     "openai",
@@ -17,7 +17,7 @@ HEAVY = (
 
 def test_importing_the_cli_skips_heavy_sdks():
     code = (
-        "import sys, privacy_policy_analyzer.cli; print(' '.join(m for m in %r if m in sys.modules))"
+        "import sys, clause.cli; print(' '.join(m for m in %r if m in sys.modules))"
         % (HEAVY,)
     )
     loaded = subprocess.run(

@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 from diskcache import Cache, JSONDisk
 
-from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
+from clause.prompts import SYSTEM_SCORER, build_user_prompt
 
 __all__ = ["AnalysisCache", "content_hash", "default_cache_dir"]
 
@@ -27,11 +27,11 @@ _URL_TTL_SECONDS = 30 * 24 * 3600
 
 
 def default_cache_dir() -> Path:
-    """``$PPA_CACHE_DIR``, else ``$XDG_CACHE_HOME/privacy-policy-analyzer``, else ``~/.cache/...``."""
-    if env := os.getenv("PPA_CACHE_DIR"):
+    """``$CLAUSE_CACHE_DIR``, else ``$XDG_CACHE_HOME/clause``, else ``~/.cache/...``."""
+    if env := os.getenv("CLAUSE_CACHE_DIR"):
         return Path(env).expanduser()
     base = os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base).expanduser() / "privacy-policy-analyzer"
+    return Path(base).expanduser() / "clause"
 
 
 def content_hash(text: str) -> str:

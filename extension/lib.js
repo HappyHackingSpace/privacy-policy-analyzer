@@ -2,7 +2,7 @@
 
 export const DEFAULT_API = "http://127.0.0.1:8000";
 // The API refuses requests without it, so other web pages cannot trigger analyses.
-export const CLIENT_HEADERS = { "X-PPA-Client": "extension" };
+export const CLIENT_HEADERS = { "X-Clause-Client": "extension" };
 export const DOC_TYPES = ["privacy", "terms"];
 export const DOC_LABELS = { privacy: "Privacy policy", terms: "Terms of service" };
 
@@ -73,7 +73,7 @@ export function worstCategories(categoryScores, n = 3) {
 
 /** User-facing text for a failed API call. */
 export function errorMessage(status, body, apiBase) {
-  if (status === 0) return `Cannot reach the API at ${apiBase}. Start it with "ppa-server" or set its URL in the options.`;
+  if (status === 0) return `Cannot reach the API at ${apiBase}. Start it with "clause serve" or set its URL in the options.`;
   if (status === 429) return "Rate limit reached on the API. Try again later.";
   if (status === 400) return "This site cannot be analyzed (only public http(s) sites are allowed).";
   const reason = body && body.detail && typeof body.detail === "object" ? body.detail.reason : null;

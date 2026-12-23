@@ -285,6 +285,90 @@ wheels = [
 ]
 
 [[package]]
+name = "clause"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "beautifulsoup4" },
+    { name = "chromedriver-autoinstaller" },
+    { name = "click" },
+    { name = "defusedxml" },
+    { name = "diskcache" },
+    { name = "google-genai" },
+    { name = "httpx" },
+    { name = "langchain-text-splitters" },
+    { name = "lxml" },
+    { name = "openai" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "selenium" },
+    { name = "tenacity" },
+    { name = "trafilatura" },
+]
+
+[package.optional-dependencies]
+mcp = [
+    { name = "mcp", marker = "python_full_version >= '3.11'" },
+]
+server = [
+    { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "fastapi", version = "0.168.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "uvicorn", version = "0.54.0", source = { registry = "https://pypi.org/simple" }, extra = ["standard"], marker = "python_full_version < '3.11'" },
+    { name = "uvicorn", version = "0.58.0", source = { registry = "https://pypi.org/simple" }, extra = ["standard"], marker = "python_full_version >= '3.11'" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "mkdocs" },
+    { name = "mkdocs-git-revision-date-localized-plugin" },
+    { name = "mkdocs-material" },
+    { name = "mypy" },
+    { name = "pre-commit" },
+    { name = "pytest" },
+    { name = "pytest-sugar" },
+    { name = "pyupgrade" },
+    { name = "ruff" },
+    { name = "types-requests" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "beautifulsoup4", specifier = ">=4.13.5,<5.0.0" },
+    { name = "chromedriver-autoinstaller", specifier = ">=0.6.4" },
+    { name = "click", specifier = ">=8.1.0" },
+    { name = "defusedxml", specifier = ">=0.7.1" },
+    { name = "diskcache", specifier = ">=5.6.3,<6.0.0" },
+    { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.162.5" },
+    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "httpx", specifier = ">=0.28.1,<0.29.0" },
+    { name = "langchain-text-splitters", specifier = ">=0.3.11" },
+    { name = "lxml", specifier = ">=5.3.0,<6.3" },
+    { name = "mcp", marker = "python_full_version >= '3.11' and extra == 'mcp'", specifier = ">=2.4.0" },
+    { name = "openai", specifier = ">=1.106.1,<4.0.0" },
+    { name = "python-dotenv", specifier = ">=1.1.1,<2.0.0" },
+    { name = "requests", specifier = ">=2.32.5" },
+    { name = "selenium", specifier = ">=4.35.0" },
+    { name = "tenacity", specifier = ">=9.1.2,<10.0.0" },
+    { name = "trafilatura", specifier = ">=2.0.0,<3.0.0" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.54.0" },
+]
+provides-extras = ["server", "mcp"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mkdocs", specifier = ">=1.6.1" },
+    { name = "mkdocs-git-revision-date-localized-plugin", specifier = ">=1.4.7" },
+    { name = "mkdocs-material", specifier = ">=9.6.18" },
+    { name = "mypy", specifier = ">=1.17.1" },
+    { name = "pre-commit", specifier = ">=4.3.0" },
+    { name = "pytest", specifier = ">=8.4.2" },
+    { name = "pytest-sugar", specifier = ">=1.1.1" },
+    { name = "pyupgrade", specifier = ">=3.20.0" },
+    { name = "ruff", specifier = ">=0.12.12" },
+    { name = "types-requests", specifier = ">=2.32.4.20250809" },
+]
+
+[[package]]
 name = "click"
 version = "8.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1667,90 +1751,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/74/89/1f3e8e1fc3e97de0fa963495832f581f025f29471602a309e48808244292/pre_commit-4.6.2.tar.gz", hash = "sha256:8f5d7bfb021ecdbcd9d49d89847082dd24172ccde534390081a679ad046e2441", size = 198670, upload-time = "2026-08-10T22:07:18.421Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/45/e2/bbb7129c9e7999a6b8ee9cca3b66486c25c423ab5a75f34071798b74ce94/pre_commit-4.6.2-py2.py3-none-any.whl", hash = "sha256:e2dde9a75d3bce11bd3831c26d134df00a2803c1d818be6a0383c3dcda25dc4e", size = 226202, upload-time = "2026-08-10T22:07:16.942Z" },
-]
-
-[[package]]
-name = "privacy-policy-analyzer"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "beautifulsoup4" },
-    { name = "chromedriver-autoinstaller" },
-    { name = "click" },
-    { name = "defusedxml" },
-    { name = "diskcache" },
-    { name = "google-genai" },
-    { name = "httpx" },
-    { name = "langchain-text-splitters" },
-    { name = "lxml" },
-    { name = "openai" },
-    { name = "python-dotenv" },
-    { name = "requests" },
-    { name = "selenium" },
-    { name = "tenacity" },
-    { name = "trafilatura" },
-]
-
-[package.optional-dependencies]
-mcp = [
-    { name = "mcp", marker = "python_full_version >= '3.11'" },
-]
-server = [
-    { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "fastapi", version = "0.168.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "uvicorn", version = "0.54.0", source = { registry = "https://pypi.org/simple" }, extra = ["standard"], marker = "python_full_version < '3.11'" },
-    { name = "uvicorn", version = "0.58.0", source = { registry = "https://pypi.org/simple" }, extra = ["standard"], marker = "python_full_version >= '3.11'" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "mkdocs" },
-    { name = "mkdocs-git-revision-date-localized-plugin" },
-    { name = "mkdocs-material" },
-    { name = "mypy" },
-    { name = "pre-commit" },
-    { name = "pytest" },
-    { name = "pytest-sugar" },
-    { name = "pyupgrade" },
-    { name = "ruff" },
-    { name = "types-requests" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "beautifulsoup4", specifier = ">=4.13.5,<5.0.0" },
-    { name = "chromedriver-autoinstaller", specifier = ">=0.6.4" },
-    { name = "click", specifier = ">=8.1.0" },
-    { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "diskcache", specifier = ">=5.6.3,<6.0.0" },
-    { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.162.5" },
-    { name = "google-genai", specifier = ">=1.0.0" },
-    { name = "httpx", specifier = ">=0.28.1,<0.29.0" },
-    { name = "langchain-text-splitters", specifier = ">=0.3.11" },
-    { name = "lxml", specifier = ">=5.3.0,<6.3" },
-    { name = "mcp", marker = "python_full_version >= '3.11' and extra == 'mcp'", specifier = ">=2.4.0" },
-    { name = "openai", specifier = ">=1.106.1,<4.0.0" },
-    { name = "python-dotenv", specifier = ">=1.1.1,<2.0.0" },
-    { name = "requests", specifier = ">=2.32.5" },
-    { name = "selenium", specifier = ">=4.35.0" },
-    { name = "tenacity", specifier = ">=9.1.2,<10.0.0" },
-    { name = "trafilatura", specifier = ">=2.0.0,<3.0.0" },
-    { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.54.0" },
-]
-provides-extras = ["server", "mcp"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mkdocs", specifier = ">=1.6.1" },
-    { name = "mkdocs-git-revision-date-localized-plugin", specifier = ">=1.4.7" },
-    { name = "mkdocs-material", specifier = ">=9.6.18" },
-    { name = "mypy", specifier = ">=1.17.1" },
-    { name = "pre-commit", specifier = ">=4.3.0" },
-    { name = "pytest", specifier = ">=8.4.2" },
-    { name = "pytest-sugar", specifier = ">=1.1.1" },
-    { name = "pyupgrade", specifier = ">=3.20.0" },
-    { name = "ruff", specifier = ">=0.12.12" },
-    { name = "types-requests", specifier = ">=2.32.4.20250809" },
 ]
 
 [[package]]
