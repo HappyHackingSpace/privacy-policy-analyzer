@@ -1,4 +1,4 @@
-.PHONY: install format lint clean test pytest mypy
+.PHONY: install format lint clean test pytest mypy changelog
 
 install:
 	uv sync
@@ -23,3 +23,6 @@ test:
 
 pytest:
 	uv run pytest
+
+changelog:
+	uvx git-cliff -o CHANGELOG.md

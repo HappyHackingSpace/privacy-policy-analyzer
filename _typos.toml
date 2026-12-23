@@ -5,3 +5,5 @@ extend-exclude = ["README.kmr.md", "extension/test/golden.json"]
 [default.extend-words]
 # A deliberate typo: the CLI test checks that it gets a "did you mean" hint.
 comapre = "comapre"
+# Python package named in dependency bump commits and the generated CHANGELOG.
+certifi = "certifi"

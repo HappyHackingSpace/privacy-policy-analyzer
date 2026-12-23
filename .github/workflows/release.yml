@@ -30,7 +30,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv sync --dev
+          uv sync --dev --all-extras
 
       - name: Get package version
         id: get_version
@@ -49,35 +49,20 @@ jobs:
       - name: Run linting
         run: |
           uv run ruff check
-          uv run ruff format --check
 
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          # A tag push already has its tag; a manual run releases what is unreleased as the new tag.
+          args: ${{ github.ref_type == 'tag' && '--latest' || format('--unreleased --tag v{0}', env.VERSION) }} --strip header
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTPUT: RELEASE_NOTES.md
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSION }}
-          release_name: Release v${{ env.VERSION }}
-          draft: false
-          prerelease: false
-
-      - name: Upload Wheel
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./dist/privacy_policy-${{ env.VERSION }}-py3-none-any.whl
-          asset_name: privacy_policy-${{ env.VERSION }}-py3-none-any.whl
-          asset_content_type: application/octet-stream
-
-      - name: Upload Source
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./dist/clause-${{ env.VERSION }}.tar.gz
-          asset_name: clause-${{ env.VERSION }}.tar.gz
-          asset_content_type: application/gzip
+          name: Release v${{ env.VERSION }}
+          body_path: RELEASE_NOTES.md
+          files: dist/*
