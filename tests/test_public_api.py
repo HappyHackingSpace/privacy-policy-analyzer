@@ -1,5 +1,7 @@
 """Smoke tests for the public library API (no network or LLM access needed)."""
 
+import pytest
+
 import clause
 from clause import (
     AnalysisResult,
@@ -216,3 +218,8 @@ def test_analyze_accepts_a_bare_domain(monkeypatch):
     except FetchError as exc:
         assert exc.url == "https://example.com"
     assert seen == ["https://example.com"]
+
+
+def test_to_dict_rejects_unknown_report_level():
+    with pytest.raises(ValueError, match="unknown report level"):
+        _result().to_dict(report="bogus")

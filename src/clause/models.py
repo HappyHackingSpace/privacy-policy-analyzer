@@ -126,6 +126,9 @@ class AnalysisResult:
         Returns:
             A JSON-serializable dict matching the historical CLI output for
             the given report level.
+
+        Raises:
+            ValueError: If ``report`` is not one of the three levels.
         """
         base_info = {
             "status": self.status,
@@ -168,5 +171,7 @@ class AnalysisResult:
             return summary
         if report == "detailed":
             return {**base_info, **self.aggregate}
-        # "full": per-chunk results replace the chunk count (historical shape)
-        return {**base_info, **self.aggregate, "chunks": self.chunk_results}
+        if report == "full":
+            # Per-chunk results replace the chunk count (historical shape)
+            return {**base_info, **self.aggregate, "chunks": self.chunk_results}
+        raise ValueError(f"unknown report level {report!r}; expected summary, detailed, or full")
