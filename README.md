@@ -372,7 +372,9 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
 - **Determinism**: For consistent runs, pin `--fetch http` or `--fetch selenium` and/or use
   `--no-discover` with a fixed policy URL.
 - **International sites**: The HTTP client sets `Accept-Language: en-US,en;q=0.9` to reduce
-  locale variance.
+  locale variance. Discovery also recognizes privacy and terms links in Turkish, German, Spanish,
+  Portuguese, French, and Italian (for example "Gizlilik Politikası", "AGB", "Términos y condiciones",
+  "CGU"), and documents in any language can be analyzed: quotes are checked in the original language.
 - **Selenium**: Ensure Chrome/Chromium exists; `chromedriver-autoinstaller` will fetch a matching
   driver automatically.
 
