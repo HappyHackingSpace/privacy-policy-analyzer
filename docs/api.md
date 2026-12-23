@@ -354,7 +354,15 @@ Each stale point has `point_id`, `title`, `classification`, `document_url`, `quo
 point on edit.tosdr.org). Points without a document or quote, or with a quote under 12 characters (too
 short to verify), are listed under `unchecked` with a `reason`. A quote that is not found can also mean the page's text was not fully extracted or was
 reformatted (a date written differently, for example), so each one needs a human look. No model is
-used; requests are paced to ToS;DR's limit of five per five seconds.
+used; requests are paced to ToS;DR's limit of five per five seconds. The report also lists `case_ids`,
+the cases the service already has points for. ToS;DR's API lists approved points only, so a case that
+someone has proposed but that is not yet approved can still be suggested.
+
+`--suggest` also analyzes the site's privacy policy and terms (this uses the model; the cache makes
+reruns free) and adds `suggestions`: ToS;DR cases that a verified named clause supports but the service
+has no point for yet, each with `case_id`, `case_url`, `clause`, `label`, `document_url`, and the
+verified `quote`, ready for a curator to review and file. Only clauses with a clear ToS;DR counterpart
+are mapped (`TOSDR_CASES` in `tosdr_audit.py`).
 
 ## Benchmark
 

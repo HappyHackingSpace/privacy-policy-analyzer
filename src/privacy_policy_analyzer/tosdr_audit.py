@@ -17,15 +17,45 @@ from typing import Any, Callable
 import click
 from bs4 import BeautifulSoup
 
+from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.cache import AnalysisCache
+from privacy_policy_analyzer.discovery import DOC_TYPES
 from privacy_policy_analyzer.evidence import _MIN_FRAGMENT, is_verbatim, normalize
 from privacy_policy_analyzer.fetching import fetch_policy_text
+from privacy_policy_analyzer.models import AnalyzerError
 from privacy_policy_analyzer.tosdr import _ATTRIBUTION, _get_json, _Unavailable, lookup_tosdr
 
-__all__ = ["audit_points", "main"]
+__all__ = ["TOSDR_CASES", "audit_points", "main", "suggest_points"]
 
 _SERVICE_API = "https://api.tosdr.org/service/v3/?id={id}"
 _POINT_API = "https://api.tosdr.org/point/v1/?id={id}"
 _POINT_EDIT = "https://edit.tosdr.org/points/{id}"
+_CASE_PAGE = "https://edit.tosdr.org/cases/{id}"
+
+# Named clauses that say the same as a ToS;DR case. Clauses without a clear counterpart
+# (selling data, indefinite retention, breach notice, broad license, auto-renewal) are left
+# out: a loose match would send curators wrong suggestions.
+TOSDR_CASES: dict[str, dict[str, int]] = {
+    "privacy": {
+        "shares_for_targeted_ads": 220,  # Your personal data is used to employ targeted third-party advertising
+        "trains_ai_on_user_data": 504,  # ... used for automated decision-making, profiling or AI training
+        "buys_data_from_third_parties": 382,  # Information is gathered about you through third parties
+        "collects_biometric_data": 397,  # Your biometric data is collected
+        "collects_precise_location": 373,  # Location data may be collected, used and/or shared
+        "does_not_sell_data": 193,  # This service claims that your personal data is not being sold
+        "account_and_data_deletion": 195,  # You can request access, correction and/or deletion of your data
+    },
+    "terms": {
+        "trains_ai_on_user_content": 504,
+        "binding_arbitration": 339,  # You are forced into binding arbitration in case of disputes
+        "class_action_waiver": 117,  # You waive your right to a class action
+        "changes_without_notice": 121,  # Terms may be changed any time at their discretion, without notice to you
+        "terminate_without_reason": 201,  # Your account can be deleted or permanently suspended without prior notice and without a reason
+        "no_refunds": 398,  # This service has a no refund policy with some exceptions
+        "user_keeps_ownership": 183,  # You maintain ownership of your content
+        "notice_before_changes": 122,  # The terms may be changed at any time, but you will receive notification of the changes
+    },
+}
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.;:!?)])")
 # The API allows 5 requests per 5 seconds (X-RateLimit-Limit / -Reset).
 _PACE_SECONDS = 1.0
@@ -82,8 +112,15 @@ def audit_points(
     stale: list[dict[str, Any]] = []
     unchecked: list[dict[str, Any]] = []
     current = 0
+    case_ids: set[int] = set()
     for point in service.get("points") or []:
-        if not isinstance(point, dict) or point.get("status") != "approved":
+        if not isinstance(point, dict):
+            continue
+        # Pending points count too, should the API ever list them (today it returns approved
+        # points only): suggesting a case someone already proposed is noise.
+        if point.get("status") != "declined" and isinstance((point.get("case") or {}).get("id"), int):
+            case_ids.add(point["case"]["id"])
+        if point.get("status") != "approved":
             continue
         item = {
             "point_id": point.get("id"),
@@ -125,8 +162,37 @@ def audit_points(
         "current": current,
         "stale": stale,
         "unchecked": unchecked,
+        "case_ids": sorted(case_ids),
         "attribution": _ATTRIBUTION,
     }
+
+
+def suggest_points(case_ids: set[int] | list[int], reports: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """ToS;DR cases our verified clauses support that the service has no point for yet.
+
+    Args:
+        case_ids: Cases the service already has points for (``audit_points()["case_ids"]``).
+        reports: doc_type -> detailed report with ``clauses`` and ``resolved_url``.
+    """
+    existing = set(case_ids)
+    suggestions: list[dict[str, Any]] = []
+    for doc_type, report in reports.items():
+        for clause in report.get("clauses") or []:
+            case_id = TOSDR_CASES.get(doc_type, {}).get(clause.get("key"))
+            if case_id is None or case_id in existing:
+                continue
+            existing.add(case_id)
+            suggestions.append(
+                {
+                    "case_id": case_id,
+                    "case_url": _CASE_PAGE.format(id=case_id),
+                    "clause": clause["key"],
+                    "label": clause["label"],
+                    "document_url": report.get("resolved_url"),
+                    "quote": clause["evidence"],
+                }
+            )
+    return suggestions
 
 
 def _to_csv(report: dict[str, Any]) -> str:
@@ -141,12 +207,32 @@ def _to_csv(report: dict[str, Any]) -> str:
 @click.command()
 @click.argument("site")
 @click.option("--csv", "as_csv", is_flag=True, help="Print only the stale points as CSV, for curators.")
-def main(site: str, as_csv: bool) -> None:
+@click.option(
+    "--suggest",
+    is_flag=True,
+    help="Also analyze the site's documents (uses the model) and suggest ToS;DR cases it has no point for.",
+)
+def main(site: str, as_csv: bool, suggest: bool) -> None:
     """List the ToS;DR points of SITE whose quotes are no longer in the live document."""
+    if suggest and as_csv:
+        raise click.UsageError("--csv lists stale points only; use JSON output with --suggest.")
     report = audit_points(site)
     if "error" in report:
         click.echo(json.dumps(report), err=True)
         raise SystemExit(1)
+    if suggest:
+        reports, errors = {}, {}
+        with AnalysisCache() as cache:
+            for doc_type in DOC_TYPES:
+                try:
+                    reports[doc_type] = analyze(site, doc_type=doc_type, fetch_method="http", cache=cache).to_dict(
+                        report="detailed"
+                    )
+                except AnalyzerError as exc:
+                    errors[doc_type] = exc.reason
+        report["suggestions"] = suggest_points(report["case_ids"], reports)
+        if errors:
+            report["analysis_errors"] = errors
     click.echo(_to_csv(report) if as_csv else json.dumps(report, ensure_ascii=False, indent=2), nl=not as_csv)
 
 
