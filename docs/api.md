@@ -127,6 +127,7 @@ Adds:
 - `evidence_check`: `{ "verified": int, "rejected": int, "rubric_echoes": int }`
 - `disclosures` (privacy only): `{ [item]: { "status": "found" | "not_found", "reference": "GDPR Art. …", "evidence": string[] | null } }`
 - `disclosure_coverage` (privacy only): share of checklist items found, 0 to 1
+- `third_parties` (privacy only, absent when the homepage cannot be fetched): `{ "checked_url": string, "services": [{ "name": string, "hosts": string[], "named_in_policy": bool }], "not_named": string[], "unrecognized_hosts": string[], "note": string }`. The summary report carries `third_parties_not_named`.
 
 ### `full`
 

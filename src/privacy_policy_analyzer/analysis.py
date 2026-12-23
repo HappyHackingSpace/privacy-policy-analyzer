@@ -23,6 +23,7 @@ from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
 from privacy_policy_analyzer.disclosures import aggregate_disclosures
 from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
+from privacy_policy_analyzer.thirdparty import check_third_parties
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
 from privacy_policy_analyzer.grading import classify
 from privacy_policy_analyzer.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt
@@ -322,6 +323,8 @@ def analyze(
     agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
     if doc_type == "privacy":
         agg.update(aggregate_disclosures(results))
+        if (third_parties := check_third_parties(url, content)) is not None:
+            agg["third_parties"] = third_parties
     changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg) if cache else None
     if changes is not None:
         _emit("changes", changes)

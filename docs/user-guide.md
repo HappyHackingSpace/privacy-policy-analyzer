@@ -194,6 +194,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Model override** with `--model` or `OPENAI_MODEL`
 - **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run
 - **ToS;DR grade** for comparison with `--tosdr`
+- **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
 - **HTTP API** with `uv sync --extra server && uv run ppa-server`, and a browser extension in `extension/`
 
 See the [API reference](api.md) for the output fields behind each of these.

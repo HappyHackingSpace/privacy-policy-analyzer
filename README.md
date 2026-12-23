@@ -39,6 +39,10 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with
   a verified quote; `not_found` means no such passage was seen, not a legal finding. `disclosure_coverage`
   is the found share.
+- **Third parties the policy does not name** (privacy policies): the site's homepage HTML is checked for
+  known trackers, analytics, ads, and support widgets (Google, Meta, Hotjar, and about 30 more), and
+  `third_parties.not_named` lists the ones the policy never mentions. Static HTML only, so services a tag
+  manager injects later are not seen; `unrecognized_hosts` lists the other third-party hosts.
 - **A-E letter grade**: each category the document addresses becomes a ToS;DR-style point (good ≥ 7,
   neutral ≥ 4, bad ≥ 2, blocker < 2) and the grade follows
   [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), so grades
