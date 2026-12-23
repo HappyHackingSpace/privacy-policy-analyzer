@@ -1,5 +1,6 @@
 """HTTP and browser-based fetching of policy page content."""
 
+import re
 import time
 
 import requests
@@ -30,6 +31,9 @@ _SELENIUM_WAIT_TIMEOUT = 5
 # Minimum character thresholds for extracted text
 _MIN_TEXT_LENGTH_MAIN = 100    # <main> tag must exceed this to be considered valid
 _MIN_TEXT_LENGTH_POLICY = 400  # extracted policy text must exceed this to be kept
+# trafilatura drops the text of <time> elements, which loses "Last updated: <time>...</time>"
+# dates (seen on duckduckgo.com/terms). Unwrapping the tag keeps its text in place.
+_TIME_TAG = re.compile(rb"</?time\b[^>]*>", re.IGNORECASE)
 
 _DEFAULT_HEADERS = {
     "User-Agent": "PrivacyPolicyAnalyzer/0.2 (+https://example.org)",
@@ -170,7 +174,7 @@ def _extract_text_http(url: str) -> str | None:
         return None
     if _HAS_TRAFILATURA:
         try:
-            text = trafilatura.extract(r.content, include_formatting=False) or ""
+            text = trafilatura.extract(_TIME_TAG.sub(b"", r.content), include_formatting=False) or ""
             t = text.strip()
             return t if len(t) >= _MIN_TEXT_LENGTH_POLICY else None
         except Exception:
