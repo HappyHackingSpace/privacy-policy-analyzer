@@ -399,6 +399,12 @@ uv run ppa-server            # http://127.0.0.1:8000, interactive docs at /docs
 ```
 
 - `GET /healthz`: liveness check.
+- `GET /v1/badge.svg?url=…&doc_type=privacy|terms`: an SVG badge with the grade from the site's last
+  analysis in the cache (by the API, `ppa`, or `ppa-watch`), or "not graded". Only analyses started from
+  the site's homepage count, so analyzing a page on a shared host (a repository file, a user page) never
+  changes the host's badge. It never starts an
+  analysis, so it needs no `X-PPA-Client` header and an `<img>` tag cannot spend model tokens. Cached
+  by clients for an hour.
 - `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false`:
   returns the same JSON as the CLI. Send an `X-PPA-Client` header with any value:
 

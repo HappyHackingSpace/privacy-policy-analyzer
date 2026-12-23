@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -344,7 +345,22 @@ def analyze(
             agg["third_parties"] = third_parties
     if ota_doc:
         agg["source"] = ota_doc["source"]
-    changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg) if cache else None
+    changes = None
+    if cache:
+        changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg)
+    # Badges show the grade per site. Only an analysis started from the homepage speaks for the
+    # site: anyone could analyze github.com/someone/repo/privacy.md and claim github.com's badge.
+    if cache and _is_site_root(url):
+        cache.set_latest(
+            url,
+            doc_type,
+            {
+                "grade": agg.get("grade"),
+                "overall_score": agg.get("overall_score"),
+                "resolved_url": resolved_url,
+                "analyzed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
+        )
     if changes is not None:
         _emit("changes", changes)
     return AnalysisResult(
@@ -366,6 +382,11 @@ def analyze(
             "total": total_time,
         },
     )
+
+
+def _is_site_root(url: str) -> bool:
+    parts = urlsplit(url if "//" in url else f"https://{url}")
+    return parts.path in ("", "/") and not parts.query
 
 
 def _track_changes(
