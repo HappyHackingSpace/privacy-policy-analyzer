@@ -21,6 +21,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [ToS;DR Cross-check](#tosdr-cross-check)
 - [Benchmark](#benchmark)
 - [Watching for changes](#watching-for-changes)
+- [MCP Server](#mcp-server)
 - [HTTP API](#http-api)
 - [Browser Extension](#browser-extension)
 - [Environment Variables](#environment-variables)
@@ -356,6 +357,37 @@ sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything 
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
 with status 1. A site that fails (fetch, model, or key errors) is listed under `errors` without stopping
 the others. The last-seen versions live in the cache, so keep `--cache-dir` the same between runs.
+
+## MCP Server
+
+`ppa-mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
+the `mcp` extra; Python 3.11+). Tools:
+
+- `analyze_document(url, doc_type="privacy", report="detailed", source="site")`: the same report as the
+  CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not
+  found, no usable scores) come back as tool errors with a readable message.
+- `tosdr_grade(url)`: the site's ToS;DR community grade (sends only the domain).
+
+`analyze_document` is deliberately not marked read-only, because it spends model tokens: clients that
+run read-only tools without asking will still ask before each analysis. `tosdr_grade` is read-only.
+
+The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
+the HTTP API. `--allow-private` (or `PPA_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model
+and cache follow the usual [environment variables](#environment-variables).
+
+Most clients take a JSON entry like this one (Claude Desktop, Cursor, and others):
+
+```json
+{
+  "mcpServers": {
+    "policy-analyzer": {
+      "command": "uvx",
+      "args": ["--from", "privacy-policy-analyzer[mcp] @ git+https://github.com/HappyHackingSpace/privacy-policy-analyzer", "ppa-mcp"],
+      "env": { "OPENAI_API_KEY": "your-key" }
+    }
+  }
+}
+```
 
 ## HTTP API
 

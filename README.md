@@ -294,6 +294,19 @@ site and reports only documents whose text changed since the previous run, as an
 JSON webhook. Run it from cron; unchanged documents are served from the cache. See the
 [API reference](docs/api.md#watching-for-changes).
 
+## Use from AI assistants (MCP)
+
+`ppa-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants such as
+Claude can check a site's policy or terms while answering you. It needs Python 3.11+ and the `mcp`
+extra. For Claude Code:
+
+```bash
+claude mcp add policy-analyzer -e OPENAI_API_KEY=your-key -- \
+  uvx --from "privacy-policy-analyzer[mcp] @ git+https://github.com/HappyHackingSpace/privacy-policy-analyzer" ppa-mcp
+```
+
+See the [API reference](docs/api.md#mcp-server) for the tools and other clients.
+
 ## Browser extension
 
 [`extension/`](extension/README.md) is a Manifest V3 extension (Chrome, Edge, Brave, Firefox) that shows
