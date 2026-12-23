@@ -214,7 +214,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Configurable chunking** via `--chunk-size`, `--chunk-overlap`, `--max-chunks`  
 - **Report levels** with `--report summary|detailed|full`  
 - **Model override** with `--model` or `OPENAI_MODEL`
-- **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run
+- **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run, and which named clauses appeared or went away
 - **ToS;DR grade** for comparison with `--tosdr`
 - **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
 - **Questions**: `clause ask <site> "<question>"` answers from the document, quoting the sentences behind it

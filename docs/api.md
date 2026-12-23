@@ -273,6 +273,15 @@ The first run for a document has no `changes` key; an unchanged document reports
 such as "Last updated: March 1, 2026" or "Effective date: …". A date inside any other sentence (a
 retention deadline, the day a new practice starts) always counts as a real change.
 
+A changed document also reports `clauses_added`, the [named clauses](#named-clauses) found now but not
+in the previous version (`key`, `label`, `polarity` and the verified `evidence`), and `clauses_removed`,
+those found before but not now (`key`, `label`, `polarity`). Both stay in the `summary` level. Only
+clauses both runs could report are compared, so a clause added to the catalog in a later release is not
+reported as new, and when the model differs from the previous run neither field appears. The model can
+still miss a quote in one run and find it in the other, so check the text before acting on either list.
+Versions stored before clause tracking have no clause list, so the first change after upgrading reports
+neither field.
+
 ## Named Clauses
 
 Scores say how good a document is; clauses say what it contains. The model reports a verbatim quote for
@@ -468,7 +477,9 @@ uv run clause watch sites.txt --doc-type terms --feed changes.xml --webhook http
 ```
 
 Each change entry has `site`, `doc_type`, `document_url`, `grade`, `previous_grade`, `added_count`,
-`removed_count`, up to five `added` and `removed` sentences, and `seen_at`. The first run for a document
+`removed_count`, up to five `added` and `removed` sentences, `clauses_added` and `clauses_removed` (see
+[Change Tracking](#change-tracking)), and `seen_at`. The feed entry title names the clauses, as in
+"example.com terms changed (grade C to D): +3 / -1 sentences; now: Trains AI on your content". The first run for a document
 only records it. Changes where only a "Last updated" style line differs are skipped; `--include-minor` reports them too. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
 sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything changed. If the webhook
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits

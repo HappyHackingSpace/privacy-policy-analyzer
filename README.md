@@ -105,6 +105,8 @@ flowchart TD
 - **Change tracking**: with the cache on, each run compares the document with the version seen last time.
   When the text changed, the report's `changes` lists the added and removed sentences (whitespace and
   re-wrapping ignored) with the previous score and grade, so you see *what* changed and whether it got worse.
+  It also names the clauses that appeared or went away, such as "Now: Trains AI on your content", in the
+  report, the `clause watch` feed and webhook, the HTML report, and the extension.
 - **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type.
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.

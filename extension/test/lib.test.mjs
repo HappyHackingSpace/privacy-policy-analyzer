@@ -76,6 +76,22 @@ test("changeSummary only reports real changes", () => {
   );
 });
 
+test("changeSummary names clauses that appeared or went away", () => {
+  const changes = {
+    changed: true,
+    since: "2026-12-01T10:00:00+00:00",
+    added_count: 1,
+    removed_count: 1,
+    previous_grade: "B",
+    clauses_added: [{ key: "trains_ai_on_user_content", label: "Trains AI on your content" }],
+    clauses_removed: [{ key: "notice_before_changes", label: "Gives notice before changes" }],
+  };
+  assert.equal(
+    changeSummary(changes),
+    "Changed since 2026-12-01: +1 / -1 sentences (was B). Now: Trains AI on your content. No longer found: Gives notice before changes.",
+  );
+});
+
 test("quoteLink points a text fragment at the quote", () => {
   assert.equal(
     quoteLink("https://example.com/privacy#top", "We sell your data, e-mail & more."),
