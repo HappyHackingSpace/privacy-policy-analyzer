@@ -1,0 +1,8 @@
+{
+  "name": "policy-analyzer-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

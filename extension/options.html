@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Policy Analyzer settings</title>
+  <style>
+    body { font: 13px/1.4 system-ui, sans-serif; padding: 12px; min-width: 320px; }
+    input { width: 100%; padding: 6px; box-sizing: border-box; }
+    #status { min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <label for="api">API URL (a running <code>ppa-server</code>)</label>
+  <input id="api" type="url" placeholder="http://127.0.0.1:8000">
+  <p><button id="save" type="button">Save</button></p>
+  <p id="status"></p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

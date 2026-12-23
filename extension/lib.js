@@ -1,0 +1,72 @@
+// Pure helpers shared by the popup and options pages (unit-tested with node --test).
+
+export const DEFAULT_API = "http://127.0.0.1:8000";
+// The API refuses requests without it, so other web pages cannot trigger analyses.
+export const CLIENT_HEADERS = { "X-PPA-Client": "extension" };
+export const DOC_TYPES = ["privacy", "terms"];
+export const DOC_LABELS = { privacy: "Privacy policy", terms: "Terms of service" };
+
+/** Origin of an http(s) page, or null for browser-internal pages (chrome://, about:, file:). */
+export function siteFromUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : null;
+}
+
+/** Normalize a user-entered API base URL; throws on anything but http(s). */
+export function normalizeApiBase(value) {
+  const parsed = new URL(String(value || "").trim());
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("API URL must start with http:// or https://");
+  }
+  return parsed.origin;
+}
+
+export function analyzeUrl(apiBase, site, docType, { tosdr = false } = {}) {
+  const url = new URL("/v1/analyze", apiBase);
+  url.searchParams.set("url", site);
+  url.searchParams.set("doc_type", docType);
+  url.searchParams.set("report", "detailed");
+  if (tosdr) url.searchParams.set("tosdr", "true");
+  return url.toString();
+}
+
+export function gradeClass(grade) {
+  return /^[A-E]$/.test(grade || "") ? `grade-${grade.toLowerCase()}` : "grade-na";
+}
+
+export function humanize(key) {
+  const text = String(key).replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The n lowest-scoring categories the document actually addresses. */
+export function worstCategories(categoryScores, n = 3) {
+  return Object.entries(categoryScores || {})
+    .filter(([, v]) => v && v.class !== "not_addressed")
+    .sort(([, a], [, b]) => a.score - b.score)
+    .slice(0, n)
+    .map(([key, v]) => ({ key, label: humanize(key), score: v.score, cls: v.class, quote: (v.evidence || [])[0] || null }));
+}
+
+/** User-facing text for a failed API call. */
+export function errorMessage(status, body, apiBase) {
+  if (status === 0) return `Cannot reach the API at ${apiBase}. Start it with "ppa-server" or set its URL in the options.`;
+  if (status === 429) return "Rate limit reached on the API. Try again later.";
+  if (status === 400) return "This site cannot be analyzed (only public http(s) sites are allowed).";
+  const reason = body && body.detail && typeof body.detail === "object" ? body.detail.reason : null;
+  if (reason === "fetch_failed") return "Could not fetch the document from the site.";
+  if (reason === "no_valid_scores") return "The model returned no usable scores.";
+  return `The API returned an error (HTTP ${status}).`;
+}
+
+/** One-line summary of a change report, or null when there is nothing to say. */
+export function changeSummary(changes) {
+  if (!changes || !changes.changed) return null;
+  const since = (changes.since || "").slice(0, 10);
+  return `Changed since ${since}: +${changes.added_count} / -${changes.removed_count} sentences (was ${changes.previous_grade ?? "?"}).`;
+}

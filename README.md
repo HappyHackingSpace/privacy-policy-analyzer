@@ -260,6 +260,12 @@ curl -H 'X-PPA-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&d
   the check and the request, so also run an exposed server behind an egress firewall.
 - CORS allows browser-extension origins only. Configure with `PPA_HOST`, `PPA_PORT`, `PPA_CACHE_DIR`.
 
+## Browser extension
+
+[`extension/`](extension/README.md) is a Manifest V3 extension (Chrome, Edge, Brave, Firefox) that shows
+the grades, weakest categories with verified quotes, and ToS;DR grade for the site you are on, using a
+running `ppa-server`. Load it unpacked; see its README.
+
 ## CLI Options (summary)
 
 - `URL` **(positional)**: Site homepage or direct privacy policy / terms URL
