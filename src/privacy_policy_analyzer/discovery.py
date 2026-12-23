@@ -19,12 +19,12 @@ from privacy_policy_analyzer.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _h
 # "privacy" (idx 6) hub page.
 # ---------------------------------------------------------------------------
 _PRIVACY_REGEX_PATTERNS = [
-    re.compile(r"privacy-policy\b", re.IGNORECASE),          # 1. Target: Full legal text
+    re.compile(r"privacy[-_]policy\b", re.IGNORECASE),       # 1. Target: Full legal text (also MediaWiki's Privacy_policy)
     re.compile(r"\bprivacy/policy\b", re.IGNORECASE),        # 2
-    re.compile(r"privacy-policy-[a-z]+", re.IGNORECASE),    # 3
-    re.compile(r"\bdata-protection\b", re.IGNORECASE),       # 4
-    re.compile(r"\bsecurity-policy\b", re.IGNORECASE),       # 5
-    re.compile(r"\blegal-notice\b", re.IGNORECASE),          # 6
+    re.compile(r"privacy[-_]policy[-_][a-z]+", re.IGNORECASE),  # 3
+    re.compile(r"\bdata[-_]protection\b", re.IGNORECASE),    # 4
+    re.compile(r"\bsecurity[-_]policy\b", re.IGNORECASE),    # 5
+    re.compile(r"\blegal[-_]notice\b", re.IGNORECASE),       # 6
     re.compile(r"\bprivacy\b", re.IGNORECASE),               # 7. Target: Menu/Hub page
     re.compile(r"\blegal\b", re.IGNORECASE),                 # 8
     re.compile(r"\bterms\b", re.IGNORECASE),                 # 9
@@ -358,14 +358,18 @@ def _score_candidate(
 
     Returns:
         A tuple of (priority_index, anchor_bonus) where lower values are better.
-        anchor_bonus is -1 if anchor explicitly matches the profile's keywords, otherwise 0.
+        anchor_bonus is -2 if the anchor is exactly one of the profile's keywords, -1 if it
+        contains one, otherwise 0.
     """
     url_priority = _get_url_priority(url, profile)
     anchor_bonus = 0
 
     # Explicit anchor text ("privacy policy", "terms of service") beats a URL-only match
     anchor_lower = (anchor_text or "").lower()
-    if any(kw in anchor_lower for kw in profile.keywords):
+    if anchor_lower.strip() in profile.keywords:
+        # "Privacy policy" beats "Donor privacy policy" (wikipedia.org lists both).
+        anchor_bonus = -2
+    elif any(kw in anchor_lower for kw in profile.keywords):
         anchor_bonus = -1  # Lower is better, so -1 boosts the score
 
     return (url_priority, anchor_bonus)
