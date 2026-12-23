@@ -226,7 +226,13 @@ export function aggregateClauses(items, docType, shared) {
   const rank = (k) => -shared.polarities.indexOf(catalog[k][0]);
   return Object.keys(found)
     .sort((a, b) => rank(a) - rank(b) || order.indexOf(a) - order.indexOf(b))
-    .map((key) => ({ key, label: catalog[key][1], polarity: catalog[key][0], evidence: found[key] }));
+    .map((key) => ({
+      key,
+      label: catalog[key][1],
+      polarity: catalog[key][0],
+      evidence: found[key],
+      law: shared.clause_law[docType][key] ?? null,
+    }));
 }
 
 export function buildUserPrompt(text, docType, shared) {

@@ -18,7 +18,7 @@ from typing import Any
 
 from privacy_policy_analyzer import analysis, discovery, fetching, grading, prompts
 from privacy_policy_analyzer.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
-from privacy_policy_analyzer.clauses import CLAUSES, POLARITIES
+from privacy_policy_analyzer.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
 from privacy_policy_analyzer.disclosures import CHECKLISTS
 from privacy_policy_analyzer.evidence import _MIN_FRAGMENT, is_verbatim, normalize
 from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
@@ -50,6 +50,7 @@ def build_shared() -> dict[str, Any]:
             for law, (name, items, field, cov) in CHECKLISTS.items()
         },
         "clauses": {dt: {key: list(v) for key, v in c.items()} for dt, c in CLAUSES.items()},
+        "clause_law": CLAUSE_LAW,
         "polarities": list(POLARITIES),
         "grade_thresholds": {
             "good": grading._GOOD_MIN,

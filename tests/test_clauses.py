@@ -29,10 +29,29 @@ def test_aggregate_lists_found_clauses_worst_first_with_first_quote():
         {"verified_clauses": {"shares_for_targeted_ads": ["ads partners"]}},
     ]
     assert aggregate_clauses(results, "privacy") == [
-        {"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": "We sell data"},
-        {"key": "shares_for_targeted_ads", "label": "Shares data for targeted ads", "polarity": "bad", "evidence": "ads partners"},
-        {"key": "does_not_sell_data", "label": "Does not sell your data", "polarity": "good", "evidence": "We do not sell data"},
+        {"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": "We sell data", "law": SALE},
+        {"key": "shares_for_targeted_ads", "label": "Shares data for targeted ads", "polarity": "bad", "evidence": "ads partners", "law": SHARING},
+        {"key": "does_not_sell_data", "label": "Does not sell your data", "polarity": "good", "evidence": "We do not sell data", "law": SALE},
     ]
+
+
+SALE = "CCPA, Civ. Code § 1798.120 (right to opt out of sale)"
+SHARING = "CCPA, Civ. Code § 1798.120 (right to opt out of sharing)"
+
+
+def test_every_law_reference_belongs_to_a_known_clause():
+    from privacy_policy_analyzer.clauses import CLAUSE_LAW, CLAUSES
+
+    for doc_type, laws in CLAUSE_LAW.items():
+        assert set(laws) <= set(CLAUSES[doc_type]), doc_type
+
+
+def test_clause_without_a_clear_law_has_none():
+    results = [{"verified_clauses": {"trains_ai_on_user_content": ["We train on it."], "binding_arbitration": ["Arbitration."]}}]
+    assert {c["key"]: c["law"] for c in aggregate_clauses(results, "terms")} == {
+        "trains_ai_on_user_content": None,
+        "binding_arbitration": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(q) (may be unfair)",
+    }
 
 
 def test_analyze_reports_only_clauses_quoted_from_the_document(monkeypatch):

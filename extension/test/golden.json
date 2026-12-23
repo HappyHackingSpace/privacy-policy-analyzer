@@ -350,13 +350,15 @@
       "key": "shares_for_targeted_ads",
       "label": "Shares data for targeted ads",
       "polarity": "bad",
-      "evidence": "we may share data with advertising partners for targeted ads"
+      "evidence": "we may share data with advertising partners for targeted ads",
+      "law": "CCPA, Civ. Code § 1798.120 (right to opt out of sharing)"
      },
      {
       "key": "breach_notification",
       "label": "Tells you about breaches",
       "polarity": "good",
-      "evidence": "contact us at privacy@example.com"
+      "evidence": "contact us at privacy@example.com",
+      "law": "GDPR Art. 34 (telling people about a breach)"
      }
     ],
     "disclosures": {
@@ -679,19 +681,22 @@
       "key": "binding_arbitration",
       "label": "Forces arbitration",
       "polarity": "bad",
-      "evidence": "We keep account data for 24 months"
+      "evidence": "We keep account data for 24 months",
+      "law": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(q) (may be unfair)"
      },
      {
       "key": "no_refunds",
       "label": "No refunds",
       "polarity": "bad",
-      "evidence": "Example Ltd is the controller"
+      "evidence": "Example Ltd is the controller",
+      "law": null
      },
      {
       "key": "auto_renewal",
       "label": "Renews automatically",
       "polarity": "neutral",
-      "evidence": "We collect your email address"
+      "evidence": "We collect your email address",
+      "law": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(h) (may be unfair)"
      }
     ]
    }

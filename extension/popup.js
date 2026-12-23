@@ -84,6 +84,7 @@ function renderCard(docType, { report, error }) {
             { className: `clause ${c.polarity}` },
             el("strong", { textContent: c.label }),
             renderQuote(report.resolved_url, c.evidence),
+            ...(c.law ? [el("div", { className: "muted law", textContent: c.law })] : []),
           ),
         ),
       ),

@@ -42,6 +42,7 @@ section.doc { border:1px solid var(--line); border-radius:12px; padding:20px; ma
 .grade-d{background:#b4441c}.grade-e{background:#ac2951}.grade-na{background:#656b75}
 ul.plain { list-style:none; padding:0; margin:0; }
 .clause { margin:10px 0; }
+.law { font-size:.85em; margin:4px 0 0 calc(1.2em + 12px); }
 .sign { font-family:var(--mono); display:inline-block; width:1.2em; }
 .good .sign { color:var(--blue); } .bad .sign, .blocker .sign, .blocker strong { color:var(--bad); }
 blockquote { margin:4px 0 0 1.2em; padding-left:10px; border-left:2px solid var(--line); color:var(--sub); }
@@ -129,7 +130,9 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
         items = "".join(
             f'<li class="clause {escape(c["polarity"])}"><span class="sign" aria-hidden="true">'
             f'{POLARITY_SIGNS.get(c["polarity"], "")}</span><strong>{escape(c["label"])}</strong>'
-            f'<span class="muted"> ({escape(c["polarity"])})</span>{_quote(url, c["evidence"])}</li>'
+            f'<span class="muted"> ({escape(c["polarity"])})</span>{_quote(url, c["evidence"])}'
+            + (f'<div class="muted law">{escape(c["law"])}</div>' if c.get("law") else "")
+            + "</li>"
             for c in clauses
         )
         parts.append(f'<h3>What it says</h3><ul class="plain">{items}</ul>')

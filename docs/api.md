@@ -137,7 +137,7 @@ Adds:
   `overall_score`, `top_strengths`, `top_risks`, and the grade.
 - `red_flags`: `string[]`
 - `recommendations`: `string[]`
-- `clauses`: `[{ "key": string, "label": string, "polarity": "good" | "neutral" | "bad" | "blocker", "evidence": string }]`, worst first (see [Named Clauses](#named-clauses))
+- `clauses`: `[{ "key": string, "label": string, "polarity": "good" | "neutral" | "bad" | "blocker", "evidence": string, "law": string | null }]`, worst first (see [Named Clauses](#named-clauses))
 - `evidence_check`: `{ "verified": int, "rejected": int, "rubric_echoes": int }`
 - `disclosures` (privacy only): `{ [item]: { "status": "found" | "not_found", "reference": "GDPR Art. …", "evidence": string[] | null } }`
 - `disclosure_coverage` (privacy only): share of checklist items found, 0 to 1
@@ -280,6 +280,16 @@ or grade.
 | `does_not_sell_data` | good | `no_refunds` | bad |
 | `account_and_data_deletion` | good | `user_keeps_ownership` | good |
 | `breach_notification` | good | `notice_before_changes` | good |
+
+Each clause also carries `law`, the provision it touches, where there is a clear one. For privacy
+policies that is a GDPR article or a CCPA section (for example `sells_personal_data`: Civ. Code §
+1798.120, the right to opt out of sale; `keeps_data_indefinitely`: GDPR Art. 5(1)(e), storage
+limitation). For terms it is the point of the EU Unfair Terms Directive 93/13/EEC Annex that lists the
+clause as possibly unfair: 1(q) for `binding_arbitration` and `class_action_waiver`, 1(j) for
+`changes_without_notice`, 1(g) for `terminate_without_reason`, and 1(h) for `auto_renewal`. The Annex is
+an indicative list, so a listed clause may be unfair, depending on the contract and country. Clauses with
+no single obvious provision, such as AI training, have `law: null`. The full mapping is `CLAUSE_LAW` in
+`clauses.py`; it is a pointer for readers, not legal advice.
 
 ## GDPR Disclosure Checklist
 

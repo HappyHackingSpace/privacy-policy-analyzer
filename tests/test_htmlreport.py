@@ -26,7 +26,10 @@ def _report(**over):
             "retention_and_deletion": {"score": 3, "rationale": HOSTILE, "evidence": ["We keep data - forever, & ever"]},
             "cross_border_transfers": {"score": None, "rationale": "not addressed", "evidence": []},
         },
-        "clauses": [{"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": HOSTILE}],
+        "clauses": [
+            {"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": HOSTILE, "law": HOSTILE},
+            {"key": "trains_ai_on_user_data", "label": "Trains AI on your data", "polarity": "bad", "evidence": "We train.", "law": None},
+        ],
         "red_flags": [HOSTILE],
         "disclosures": {"dpo_contact": {"status": "not_found"}, "recipients": {"status": "found"}},
         "disclosure_coverage": 0.5,
@@ -46,6 +49,12 @@ def test_page_escapes_everything_and_loads_nothing_external():
     assert "Content-Security-Policy" in page
     assert "Sells your personal data" in page and "Not seen: dpo contact." in page
     assert "0% of CCPA privacy notice items found. Not seen: right to opt out." in page
+
+
+def test_clause_law_is_shown_escaped_and_only_when_known():
+    page = render_html("https://example.com", {"privacy": _report()})
+    assert page.count('class="muted law"') == 1
+    assert '<div class="muted law">&lt;script&gt;alert(1)&lt;/script&gt;&quot;</div>' in page
 
 
 def test_quotes_link_to_their_passage():
