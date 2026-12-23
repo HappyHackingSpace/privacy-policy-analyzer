@@ -1,6 +1,7 @@
 """HTTP and browser-based fetching of policy page content."""
 
 import re
+import threading
 import time
 
 import requests
@@ -187,6 +188,11 @@ def _trafilatura():
     return trafilatura
 
 
+# chromedriver_autoinstaller checks for the driver folder, then creates it without
+# exist_ok: two documents falling back at once would crash one of them.
+_driver_install_lock = threading.Lock()
+
+
 def fetch_content_with_selenium(url: str) -> str | None:
     """Return visible text using headless Chrome; robust for dynamic pages."""
     if _public_only:
@@ -199,7 +205,8 @@ def fetch_content_with_selenium(url: str) -> str | None:
     from selenium.webdriver.support import expected_conditions as EC
     from selenium.webdriver.support.ui import WebDriverWait
 
-    chromedriver_autoinstaller.install()
+    with _driver_install_lock:
+        chromedriver_autoinstaller.install()
     opts = Options()
     opts.add_argument("--headless=new")
     opts.add_argument("--disable-gpu")

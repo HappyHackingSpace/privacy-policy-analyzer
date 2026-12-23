@@ -12,6 +12,9 @@ import importlib
 import re
 import json
 import os
+import queue
+import threading
+from collections.abc import Callable
 from typing import Any
 
 import click
@@ -68,46 +71,52 @@ def main(
         url = click.prompt("Enter a site (or policy) URL")
 
     doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
-    current = {"doc_type": doc_types[0]}
 
-    def on_progress(event: str, payload: dict[str, Any]) -> None:
-        if json_output:
-            return
+    def progress_for(dt: str) -> Any:
+        label = "Privacy Policy" if dt == "privacy" else "Terms of Service"
+        # Both documents run at once, so each line says which one it is about.
+        tag = f"{label}: " if len(doc_types) > 1 else ""
+
+        def on_progress(event: str, payload: dict[str, Any]) -> None:
+            _report_progress(event, payload, label, tag)
+
+        return None if json_output else on_progress
+
+    def _report_progress(event: str, payload: dict[str, Any], label: str, tag: str) -> None:
         if event == "resolve_start":
-            label = "Privacy Policy" if current["doc_type"] == "privacy" else "Terms of Service"
             click.secho(f"\n[1/3] Resolving {label} URL...", fg="cyan")
         elif event == "resolved":
             click.echo(
-                f"      Resolved to: {click.style(payload['resolved_url'], fg='green')}"
+                f"      {tag}Resolved to: {click.style(payload['resolved_url'], fg='green')}"
                 f" ({payload['seconds']:.2f}s)"
             )
         elif event == "fetch_start":
-            click.secho("[2/3] Fetching Policy Content...", fg="cyan")
+            click.secho(f"[2/3] {tag}Fetching Policy Content...", fg="cyan")
         elif event == "fetched":
             click.echo(
-                f"      Content length: {payload['chars']} chars"
+                f"      {tag}Content length: {payload['chars']} chars"
                 f" ({payload['seconds']:.2f}s)"
             )
         elif event == "changes":
             if payload["changed"]:
                 click.secho(
-                    f"      Changed since {payload['since']}: +{payload['added_count']} / "
+                    f"      {tag}Changed since {payload['since']}: +{payload['added_count']} / "
                     f"-{payload['removed_count']} sentences (was grade {payload['previous_grade']},"
                     f" score {payload['previous_overall_score']})",
                     fg="magenta",
                     err=True,
                 )
             else:
-                click.echo(f"      Unchanged since {payload['since']}", err=True)
+                click.echo(f"      {tag}Unchanged since {payload['since']}", err=True)
         elif event == "analyze_start":
             if payload.get("cached"):
                 click.secho(
-                    f"[3/3] Reusing cached scores for {payload['num_chunks']} chunk(s) (unchanged text)",
+                    f"[3/3] {tag}Reusing cached scores for {payload['num_chunks']} chunk(s) (unchanged text)",
                     fg="cyan",
                 )
             else:
                 click.secho(
-                    f"[3/3] Analyzing {payload['num_chunks']} chunk(s) in parallel...",
+                    f"[3/3] {tag}Analyzing {payload['num_chunks']} chunk(s) in parallel...",
                     fg="cyan",
                 )
 
@@ -125,10 +134,10 @@ def main(
     results = {}
     errors: dict[str, AnalyzerError] = {}
     cache = None if no_cache else AnalysisCache(cache_dir)
-    for dt in doc_types:
-        current["doc_type"] = dt
+
+    def run_one(dt: str) -> tuple[str, Any, AnalyzerError | None]:
         try:
-            results[dt] = analyze(
+            result = analyze(
                 url,
                 doc_type=dt,
                 model=model,
@@ -137,17 +146,26 @@ def main(
                 max_chunks=max_chunks,
                 fetch_method=fetch_method,
                 discover=not no_discover,
-                on_progress=on_progress,
+                on_progress=progress_for(dt),
                 cache=cache,
                 source=source,
             )
         except AnalyzerError as exc:
+            return dt, None, exc
+        return dt, result, None
+
+    # The documents and the ToS;DR lookup are independent network and model work.
+    tosdr_job = _in_background([lambda: lookup_tosdr(url)]) if with_tosdr else None
+    for dt, result, exc in _run_all([lambda dt=dt: run_one(dt) for dt in doc_types]):
+        if exc is None:
+            results[dt] = result
+        else:
             click.secho(error_messages.get(exc.reason, f"Error: {exc.reason}."), fg="red", err=True)
             errors[dt] = exc
+    tosdr = _take(tosdr_job)[1] if tosdr_job and results else None
     if cache:
         cache.close()
 
-    tosdr = lookup_tosdr(url) if with_tosdr and results else None
     if html_path and results:
         detailed = {
             dt: results[dt].to_dict(report="detailed") if dt in results else errors[dt].to_dict()
@@ -194,6 +212,45 @@ def main(
         if result.num_chunks:
             click.echo(f"  Per chunk:    {(t['analysis'] / result.num_chunks):>6.2f}s", err=True)
         click.secho("=" * 40 + "\n", fg="yellow", err=True)
+
+
+def _in_background(jobs: list[Callable[[], Any]]) -> "queue.Queue[tuple[int, Any, BaseException | None]]":
+    """Start each job on a daemon thread; outcomes arrive on the queue as they finish.
+
+    Daemon threads, not an executor: an executor's exit waits for every job, so Ctrl-C
+    or one document's crash would wait for the other document's model calls.
+    """
+    done: queue.Queue[tuple[int, Any, BaseException | None]] = queue.Queue()
+
+    def work(i: int, job: Callable[[], Any]) -> None:
+        try:
+            done.put((i, job(), None))
+        except BaseException as exc:
+            done.put((i, None, exc))
+
+    for i, job in enumerate(jobs):
+        threading.Thread(target=work, args=(i, job), daemon=True).start()
+    return done
+
+
+def _take(done: "queue.Queue[tuple[int, Any, BaseException | None]]") -> tuple[int, Any]:
+    """The next finished job's index and result, raising its exception at once."""
+    i, value, exc = done.get()
+    if exc is not None:
+        raise exc
+    return i, value
+
+
+def _run_all(jobs: list[Callable[[], Any]]) -> list[Any]:
+    """Run the jobs at once and return their results in job order."""
+    if len(jobs) == 1:
+        return [jobs[0]()]
+    done = _in_background(jobs)
+    ordered: list[Any] = [None] * len(jobs)
+    for _ in jobs:
+        i, value = _take(done)
+        ordered[i] = value
+    return ordered
 
 
 # Each subcommand's module is imported only when it runs: the server and MCP

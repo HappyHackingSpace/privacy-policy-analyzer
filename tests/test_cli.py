@@ -220,3 +220,85 @@ def test_python_m_clause_cli_runs_the_group():
 
     out = subprocess.run([sys.executable, "-m", "clause.cli", "--help"], capture_output=True, text=True, check=True).stdout
     assert "tosdr-audit" in out
+
+
+def test_both_documents_and_tosdr_are_fetched_at_once(monkeypatch):
+    import time
+
+    import clause.cli as cli_mod
+
+    def slow_analyze(url, **kwargs):
+        time.sleep(0.3)
+        return _fake_result()
+
+    def slow_tosdr(url):
+        time.sleep(0.3)
+        return {"service": "Example", "grade": "B"}
+
+    monkeypatch.setattr(cli_mod, "analyze", slow_analyze)
+    monkeypatch.setattr(cli_mod, "lookup_tosdr", slow_tosdr)
+    started = time.monotonic()
+    result = CliRunner().invoke(main, ["https://example.com", "--doc-type", "both", "--tosdr", "--json"])
+    assert result.exit_code == 0
+    out = json.loads(result.output)
+    assert list(out["documents"]) == ["privacy", "terms"]
+    assert out["tosdr"]["grade"] == "B"
+    assert time.monotonic() - started < 0.6
+
+
+def test_a_crash_in_one_document_surfaces_without_waiting_for_the_other(monkeypatch):
+    import time
+
+    import clause.cli as cli_mod
+
+    def analyze(url, doc_type, **kwargs):
+        if doc_type == "terms":
+            raise RuntimeError("OPENAI_API_KEY is not set")
+        time.sleep(1)
+        return _fake_result()
+
+    monkeypatch.setattr(cli_mod, "analyze", analyze)
+    started = time.monotonic()
+    result = CliRunner().invoke(main, ["https://example.com", "--doc-type", "both", "--json"])
+    assert isinstance(result.exception, RuntimeError)
+    assert time.monotonic() - started < 0.5
+
+
+def test_tosdr_is_not_awaited_when_every_document_failed(monkeypatch):
+    import time
+
+    import clause.cli as cli_mod
+
+    def failing(url, doc_type, **kwargs):
+        raise FetchError("fetch_failed", url, None)
+
+    def slow_tosdr(url):
+        time.sleep(1)
+        return {"grade": "B"}
+
+    monkeypatch.setattr(cli_mod, "analyze", failing)
+    monkeypatch.setattr(cli_mod, "lookup_tosdr", slow_tosdr)
+    started = time.monotonic()
+    result = CliRunner().invoke(main, ["https://example.com", "--doc-type", "both", "--tosdr", "--json"])
+    assert result.exit_code == 1
+    assert time.monotonic() - started < 0.5
+
+
+@pytest.mark.parametrize("doc_type", ["privacy", "both"])
+def test_ctrl_c_stops_the_command_at_once(doc_type):
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    code = (
+        "import time, clause.cli as c;"
+        "c.analyze = lambda url, **kw: time.sleep(5);"
+        f"c.run(['https://example.com', '--doc-type', '{doc_type}', '--json'])"
+    )
+    proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1.5)
+    proc.send_signal(signal.SIGINT)
+    started = time.monotonic()
+    proc.wait(timeout=10)
+    assert time.monotonic() - started < 1.5
