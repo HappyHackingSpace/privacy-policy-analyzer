@@ -287,31 +287,30 @@ def analyze(
     cached_results = cache.get_results(cache_key) if cache else None
     _emit("analyze_start", {"num_chunks": len(chunks), "cached": cached_results is not None})
     start_analysis = time.time()
-    results: list[dict[str, Any]] = cached_results or []
+    raw: list[dict[str, Any]] = cached_results or []
 
-    rubric = build_user_prompt("", doc_type=doc_type)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(analyze_chunk_json, chunk, model, doc_type): (i, chunk)
+            executor.submit(analyze_chunk_json, chunk, model, doc_type): i
             for i, chunk in enumerate(chunks, 1)
             if cached_results is None
         }
         for future in futures:
-            idx, chunk = futures[future]
             res = future.result()
             if res:
-                res["index"] = idx
-                checked = verify_evidence(res, chunk)
-                res["verified_evidence"] = checked["verified"]
-                res["rejected_evidence"] = checked["rejected"]
-                if doc_type == "privacy":
-                    res["verified_disclosures"] = verify_evidence(res, chunk, "disclosures")["verified"]
-                res["rubric_echoes"] = _drop_rubric_echoes(res, rubric, doc_type)
-                results.append(res)
+                res["index"] = futures[future]
+                raw.append(res)
 
-    # Only cache complete runs; a partial one would pin a degraded score.
-    if cache and cached_results is None and len(results) == len(chunks):
-        cache.set_results(cache_key, results)
+    # Cache the model's raw replies and only complete runs: checks below run on
+    # every read, so verifier fixes also apply to cached policies, and a partial
+    # run would pin a degraded score.
+    if cache and cached_results is None and len(raw) == len(chunks):
+        cache.set_results(cache_key, raw)
+
+    rubric = build_user_prompt("", doc_type=doc_type)
+    # Check quotes against the whole document, not the chunk: a cache hit can come from
+    # text that differs only in whitespace, which splits into different chunks.
+    results = [_check_reply(dict(res), content, doc_type, rubric) for res in raw]
 
     analysis_time = time.time() - start_analysis
     total_time = time.time() - start_total
@@ -429,3 +428,14 @@ def _drop_rubric_echoes(result: dict[str, Any], rubric: str, doc_type: str = "pr
             dropped += len(items) - len(kept)
             result[key] = kept
     return dropped
+
+
+def _check_reply(res: dict[str, Any], document: str, doc_type: str, rubric: str) -> dict[str, Any]:
+    """Verify quotes against the document text and drop rubric echoes."""
+    checked = verify_evidence(res, document)
+    res["verified_evidence"] = checked["verified"]
+    res["rejected_evidence"] = checked["rejected"]
+    if doc_type == "privacy":
+        res["verified_disclosures"] = verify_evidence(res, document, "disclosures")["verified"]
+    res["rubric_echoes"] = _drop_rubric_echoes(res, rubric, doc_type)
+    return res

@@ -6,6 +6,7 @@ that HTML extraction and model output routinely introduce (case, whitespace,
 curly quotes, dashes, list bullets, and ellipses marking omitted text).
 """
 
+from functools import lru_cache
 import re
 import unicodedata
 from typing import Any
@@ -35,6 +36,12 @@ def normalize(text: str) -> str:
     return _WS.sub(" ", text).strip().casefold()
 
 
+@lru_cache(maxsize=4)
+def _normalized_source(source: str) -> str:
+    # One document is checked against dozens of quotes; normalize it once.
+    return normalize(source)
+
+
 def is_verbatim(quote: str, source: str) -> bool:
     """Return True if ``quote`` occurs in ``source`` after normalization.
 
@@ -44,7 +51,7 @@ def is_verbatim(quote: str, source: str) -> bool:
     q = normalize(quote).strip("\"' ")
     if not q:
         return False
-    src = normalize(source)
+    src = _normalized_source(source)
     fragments = [f.strip(" .,;:") for f in _ELLIPSIS.split(q)]
     fragments = [f for f in fragments if f]
     if not fragments or sum(len(f) for f in fragments) < _MIN_FRAGMENT:
@@ -66,7 +73,7 @@ def verify_evidence(
     Args:
         result: One chunk's JSON from the model; ``result[field]`` maps a
             key to a quote string (or a list of quote strings).
-        source: The exact chunk text that was sent to the model.
+        source: The document text the quotes must come from.
         field: Which quote mapping to check ("evidence" or "disclosures").
 
     Returns:
