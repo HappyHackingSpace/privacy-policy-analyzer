@@ -4,9 +4,12 @@ import { test } from "node:test";
 
 import {
   aggregateChunkResults,
+  askTerms,
+  buildAskPrompt,
   buildReport,
   buildUserPrompt,
   capChunks,
+  checkAnswer,
   checkReply,
   isDocumentLike,
   isVerbatim,
@@ -14,6 +17,7 @@ import {
   normalize,
   pyRound,
   rankCandidates,
+  rankPassages,
   splitIntoChunks,
 } from "../pipeline.js";
 import { registrableDomain } from "../direct.js";
@@ -100,4 +104,18 @@ test("reply keys named like object builtins are ignored, not fatal", () => {
   const report = buildReport([JSON.parse(JSON.stringify(reply))], doc, "privacy", shared);
   assert.equal(report.category_scores.retention_and_deletion.score, 5);
   assert.equal(report.evidence_check.verified, 1);
+});
+
+test("question answering matches Python: terms, passage ranking, answer checks, and the prompt", () => {
+  const ask = golden.ask;
+  for (const [text, expected] of ask.terms) assert.deepEqual(askTerms(text, shared), expected, text);
+  for (const [question, top, expected] of ask.rank) {
+    assert.deepEqual(rankPassages(ask.chunks, question, top, shared), expected, `${question} top ${top}`);
+  }
+  for (const [reply, expected] of ask.check) {
+    assert.deepEqual(checkAnswer(reply, golden.document, shared), expected, JSON.stringify(reply));
+  }
+  const [tieChunks, tieQuestion, tieExpected] = ask.tie;
+  assert.deepEqual(rankPassages(tieChunks, tieQuestion, 2, shared), tieExpected);
+  assert.equal(buildAskPrompt(ask.prompt.question, ask.prompt.passages, shared), ask.prompt.output);
 });

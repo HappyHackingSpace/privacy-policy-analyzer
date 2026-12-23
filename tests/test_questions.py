@@ -216,3 +216,19 @@ def test_a_partial_quote_from_a_plain_sentence_is_kept(site):
     site({"addressed": True, "verdict": "yes", "answer": "24 months.", "quotes": ["keep account data for 24 months"]})
     result = questions.ask("https://example.com", "How long do they keep my data?", model="m")
     assert result["found"] is True and result["quotes"] == ["keep account data for 24 months"]
+
+
+def test_placeholders_in_the_question_are_not_filled():
+    prompt = questions.build_ask_prompt("What is {excerpts}?", ["SECRET PASSAGE"])
+    assert prompt.count("SECRET PASSAGE") == 1
+    assert "Question: What is {excerpts}?" in prompt
+
+
+def test_tied_passages_keep_document_order():
+    chunks = [
+        "alpha " * 8 + "bravo " + "lima " * 8 + "tango " * 3,
+        "alpha " + "kilo " * 8 + "lima oscar oscar tango tango",
+        "bravo bravo lima oscar",
+    ]
+    # Chunks 1 and 2 score the same; the earlier one wins on every platform.
+    assert questions.rank_passages(chunks, "bravo oscar lima alpha", 2) == [0, 1]

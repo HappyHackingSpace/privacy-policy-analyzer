@@ -35,6 +35,24 @@ export function analyzeUrl(apiBase, site, docType, { tosdr = false } = {}) {
   return url.toString();
 }
 
+/** The question goes in the body: servers log request URLs, and a question can be personal. */
+export function askRequest(apiBase, site, docType, question) {
+  return {
+    url: new URL("/v1/ask", apiBase).toString(),
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: site, doc_type: docType, q: question }),
+    },
+  };
+}
+
+/** Short label for an answer's verdict, or null for open questions and unanswered ones. */
+export function verdictLabel(answer) {
+  const labels = { yes: "Yes", no: "No", partly: "Partly" };
+  return answer?.found && Object.hasOwn(labels, answer.verdict) ? labels[answer.verdict] : null;
+}
+
 export function gradeClass(grade) {
   return /^[A-E]$/.test(grade || "") ? `grade-${grade.toLowerCase()}` : "grade-na";
 }

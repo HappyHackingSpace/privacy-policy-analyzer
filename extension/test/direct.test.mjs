@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { TRUNCATED, analyzeDirect, callModel, candidateUrls, directOrigins, normalizeLlmBase, registrableDomain } from "../direct.js";
+import { TRUNCATED, analyzeDirect, askDirect, callModel, candidateUrls, directOrigins, normalizeLlmBase, registrableDomain } from "../direct.js";
 import { buildReport } from "../pipeline.js";
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -129,4 +129,34 @@ test("a failed model call stops the other workers from starting new calls", asyn
   await new Promise((r) => setTimeout(r, 100));
   // The two calls already in flight finish; nothing new starts (30 chunks would mean 30 calls).
   assert.equal(n, 3);
+});
+
+test("askDirect answers from the document with verified quotes only", async () => {
+  const sentence = "We keep account data for 24 months after your last login.";
+  const { calls, fetchImpl } = modelReplying(
+    reply({ addressed: true, verdict: null, answer: "24 months.", quotes: [sentence, "We keep it forever."] }),
+  );
+  const out = await askDirect("https://www.example.com", "privacy", "How long do they keep my data?", settings, {
+    shared,
+    loadPage,
+    fetch: fetchImpl,
+  });
+  assert.equal(calls.length, 1);
+  const sent = JSON.parse(calls[0].init.body);
+  assert.equal(sent.messages[0].content, shared.ask.system);
+  assert.ok(sent.messages[1].content.includes("Question: How long do they keep my data?"));
+  assert.deepEqual(out.answer.quotes, [sentence]);
+  assert.equal(out.answer.found, true);
+  assert.equal(out.answer.rejected_quotes, 1);
+  assert.equal(out.answer.resolved_url, "https://www.example.com/legal/privacy-policy");
+});
+
+test("askDirect reports a missing document, a cut-off reply, and endpoint errors", async () => {
+  const deps = (fetchImpl) => ({ shared, loadPage, fetch: fetchImpl, sleep: async () => {} });
+  const missing = await askDirect("https://nothing.example", "privacy", "Q?", settings, deps(modelReplying(reply({})).fetchImpl));
+  assert.match(missing.error, /Could not find/);
+  const cut = await askDirect("https://www.example.com", "privacy", "Q?", settings, deps(modelReplying(reply({}, "length")).fetchImpl));
+  assert.match(cut.error, /token limit/);
+  const bad = await askDirect("https://www.example.com", "privacy", "Q?", settings, deps(modelReplying(401).fetchImpl));
+  assert.match(bad.error, /HTTP 401/);
 });

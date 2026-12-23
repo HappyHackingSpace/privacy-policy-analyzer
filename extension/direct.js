@@ -3,7 +3,17 @@
 // endpoint, ...). No server needed. Page loading and the model call are injected,
 // so the flow is unit-tested without a browser.
 
-import { buildReport, buildUserPrompt, capChunks, isDocumentLike, rankCandidates, splitIntoChunks } from "./pipeline.js";
+import {
+  buildAskPrompt,
+  buildReport,
+  buildUserPrompt,
+  capChunks,
+  checkAnswer,
+  isDocumentLike,
+  rankCandidates,
+  selectPassages,
+  splitIntoChunks,
+} from "./pipeline.js";
 
 export const DEFAULT_DIRECT = { mode: "server", llmBase: "https://api.openai.com/v1", model: "gpt-4o-mini", apiKey: "" };
 // How many candidate pages to try before giving up, and parallel model calls.
@@ -155,6 +165,41 @@ export async function analyzeDirect(site, docType, settings, deps) {
       num_chunks: chunks.length,
       valid_chunks: valid.length,
       ...report,
+    },
+  };
+}
+
+/**
+ * Answer one question from a site's document. Returns {answer} in the HTTP API's /v1/ask
+ * shape, or {error} with a message for the user. deps as for analyzeDirect.
+ */
+export async function askDirect(site, docType, question, settings, deps) {
+  const { shared, loadPage, onProgress = () => {} } = deps;
+  onProgress("Finding the document…");
+  const doc = await findDocument(site, shared.discovery[docType], shared, loadPage);
+  if (!doc) return { error: "Could not find or fetch the document on this site." };
+  onProgress("Reading the relevant parts…");
+  const prompt = buildAskPrompt(question, selectPassages(doc.text, question, shared), shared);
+  let reply;
+  try {
+    reply = await callModel(settings, shared.ask.system, prompt, shared, deps.fetch, deps.sleep);
+  } catch (err) {
+    return { error: err.message };
+  }
+  if (reply === TRUNCATED) {
+    return {
+      error: `The model's reply hit the ${shared.max_reply_tokens}-token limit. Reasoning models spend it on hidden thinking; pick a model without a thinking phase.`,
+    };
+  }
+  return {
+    answer: {
+      status: "ok",
+      question,
+      doc_type: docType,
+      url: site,
+      resolved_url: doc.url,
+      model: settings.model,
+      ...checkAnswer(reply, doc.text, shared),
     },
   };
 }

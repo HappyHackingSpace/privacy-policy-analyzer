@@ -13,6 +13,18 @@
   </header>
   <main id="docs"></main>
   <p id="tosdr" class="muted"></p>
+  <form id="ask">
+    <label for="question">Ask about this site</label>
+    <div class="ask-row">
+      <input id="question" type="text" maxlength="500" placeholder="Do they sell my data?" required>
+      <select id="ask-doc" aria-label="Document">
+        <option value="privacy">Privacy</option>
+        <option value="terms">Terms</option>
+      </select>
+      <button id="ask-button" class="secondary" type="submit">Ask</button>
+    </div>
+    <div id="answer"></div>
+  </form>
   <footer>
     <button id="analyze" type="button">Analyze this site</button>
     <a id="options" href="#">Settings</a>

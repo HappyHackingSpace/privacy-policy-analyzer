@@ -13,11 +13,12 @@ import os
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Any
+from typing import Any, Literal
 
 import click
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from privacy_policy_analyzer import __version__
 from privacy_policy_analyzer.analysis import analyze
@@ -26,6 +27,7 @@ from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.fetching import set_public_only
 from privacy_policy_analyzer.models import AnalyzerError
 from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
+from privacy_policy_analyzer.questions import ask
 from privacy_policy_analyzer.tosdr import lookup_tosdr
 
 __all__ = ["CLIENT_HEADER", "app", "create_app", "main"]
@@ -68,6 +70,12 @@ class _RateLimiter:
             return True
 
 
+
+class AskRequest(BaseModel):
+    url: str = Field(..., description="Site homepage or direct document URL")
+    q: str = Field(..., min_length=1, max_length=500, description="The question, in plain words")
+    doc_type: Literal["privacy", "terms"] = "privacy"
+
 def create_app(
     cache: AnalysisCache | None = None,
     *,
@@ -93,7 +101,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origin_regex=r"^(chrome-extension|moz-extension|safari-web-extension)://.*$",
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
 
@@ -158,6 +166,37 @@ def create_app(
         if tosdr:
             out["tosdr"] = lookup_tosdr(url)
         return out
+
+    @app.post("/v1/ask")
+    def ask_endpoint(
+        request: Request,
+        body: AskRequest,
+        client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
+    ) -> dict[str, Any]:
+        # POST, not GET: the question can be personal, and access logs record query strings.
+        if not client_header:
+            raise HTTPException(status_code=403, detail=f"missing {CLIENT_HEADER} header")
+        if not body.q.strip():
+            raise HTTPException(status_code=400, detail="the question is empty")
+        client = request.client.host if request.client else "unknown"
+        if not request_limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        url = body.url if "://" in body.url else f"https://{body.url}"
+        try:
+            ensure_public_url(url)
+        except UnsafeURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # Every question is one model call, so it always counts against the analysis limit.
+        if not limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        try:
+            return ask(url, body.q, doc_type=body.doc_type, fetch_method="http", cache=cache)
+        except AnalyzerError as exc:
+            raise HTTPException(status_code=_ERROR_STATUS.get(exc.reason, 502), detail=exc.to_dict()) from exc
+        except RuntimeError as exc:
+            # The model backends raise RuntimeError only for a missing API key; the message
+            # names the server's environment, which callers do not need.
+            raise HTTPException(status_code=502, detail={"reason": "model_not_configured"}) from exc
 
     return app
 
