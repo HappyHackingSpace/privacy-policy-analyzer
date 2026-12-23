@@ -194,8 +194,11 @@ def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
         ReplyTruncatedError: If the reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
     """
     if model.lower().startswith("gemini"):
-        return _complete_json_gemini(system, user, model)
-    return _complete_json_openai(system, user, model)
+        reply = _complete_json_gemini(system, user, model)
+    else:
+        reply = _complete_json_openai(system, user, model)
+    # JSON mode still lets some models return a bare list, string or number.
+    return reply if isinstance(reply, dict) else None
 
 
 def analyze_chunk_json(

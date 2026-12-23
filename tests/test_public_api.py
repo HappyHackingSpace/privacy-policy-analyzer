@@ -232,3 +232,21 @@ def test_analyze_rejects_non_positive_max_chunks(monkeypatch):
     for bad in (0, -3):
         with pytest.raises(ValueError, match="max_chunks"):
             analysis.analyze("https://example.com", model="m", max_chunks=bad)
+
+
+@pytest.mark.parametrize("reply", [[1, 2], "text", 3, None])
+def test_complete_json_drops_replies_that_are_not_objects(monkeypatch, reply):
+    from clause import analysis
+
+    monkeypatch.setattr(analysis, "_complete_json_openai", lambda system, user, model: reply)
+    assert analysis.complete_json("s", "u", "gpt-test") is None
+
+
+def test_analysis_survives_a_non_object_reply(monkeypatch):
+    from clause import analysis
+
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url + "/privacy", url))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": "We keep data. " * 50)
+    monkeypatch.setattr(analysis, "_complete_json_openai", lambda system, user, model: ["not", "an", "object"])
+    with pytest.raises(clause.AnalysisError):
+        analysis.analyze("https://example.com", model="gpt-test")
