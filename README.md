@@ -52,6 +52,10 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   known trackers, analytics, ads, and support widgets (Google, Meta, Hotjar, and about 30 more), and
   `third_parties.not_named` lists the ones the policy never mentions. Static HTML only, so services a tag
   manager injects later are not seen; `unrecognized_hosts` lists the other third-party hosts.
+- **Global Privacy Control** (privacy policies): `gpc.declared` says whether the site declares in
+  `/.well-known/gpc.json` that it honors the browser's "do not sell or share" signal, and
+  `gpc.mentioned_in_policy` whether the policy mentions it. The file is optional, so `false` alone does not
+  mean the signal is ignored.
 - **A-E letter grade**: each category the document addresses becomes a ToS;DR-style point (good ≥ 7,
   neutral ≥ 4, bad ≥ 2, blocker < 2) and the grade follows
   [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), so grades
