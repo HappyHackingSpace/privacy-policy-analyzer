@@ -9,6 +9,7 @@ import {
   errorMessage,
   gradeClass,
   quoteLink,
+  resultStore,
   siteFromUrl,
   verdictLabel,
   worstCategories,
@@ -79,6 +80,7 @@ function renderCard(docType, { report, error }) {
     ),
   );
   const facts = [`${report.red_flags?.length ?? 0} red flag(s)`];
+  if (report.cached) facts.push("text unchanged, earlier result reused");
   if (typeof report.disclosure_coverage === "number") {
     facts.push(`${Math.round(report.disclosure_coverage * 100)}% of GDPR disclosures found`);
   }
@@ -205,6 +207,7 @@ async function analyzeInExtension(site, settings, status) {
       analyzeDirect(site, dt, settings, {
         shared,
         loadPage,
+        cache: resultStore(ext.storage.local),
         onProgress: (text) => {
           progress[dt] = `${DOC_LABELS[dt]}: ${text}`;
           status.textContent = Object.values(progress).join(" ");

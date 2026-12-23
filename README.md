@@ -86,7 +86,8 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **Fast**: commands start in about a third of a second because the LLM SDKs and Selenium load only when a
   run needs them; discovery checks candidate links in parallel and fetches the homepage once per
   document, chunks are scored in parallel over one reused connection, `--doc-type both` analyzes the two
-  documents at the same time, and unchanged documents come from the cache with no model calls.
+  documents at the same time, and unchanged documents come from the cache with no model calls (in the
+  browser extension's direct mode too).
 
 ## Project Layout
 

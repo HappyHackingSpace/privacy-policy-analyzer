@@ -21,6 +21,15 @@ const MAX_PAGES = 8;
 const CONCURRENCY = 3;
 const RETRIES = 3;
 
+// Same text, model and prompt give the same scores, so a repeat analysis comes from
+// storage instead of costing a minute and the model's tokens (like the Python cache).
+async function resultKey(docType, text, settings, shared) {
+  const canonical = text.normalize("NFKC").replace(/\s+/g, " ").trim();
+  const material = JSON.stringify([docType, settings.llmBase, settings.model, shared, canonical]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
+  return `result:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Same rule as thirdparty.registrable_domain (its country second levels come from shared.json). */
 export function registrableDomain(host, shared) {
   const labels = String(host).toLowerCase().replace(/\.$/, "").split(".");
@@ -133,20 +142,27 @@ export async function analyzeDirect(site, docType, settings, deps) {
   onProgress("Finding the document…");
   const doc = await findDocument(site, profile, shared, loadPage);
   if (!doc) return { error: "Could not find or fetch the document on this site." };
+  const key = deps.cache && (await resultKey(docType, doc.text, settings, shared));
+  // Like the Python cache, only the model's replies are stored: the report is rebuilt
+  // from them, so it carries this site's document URL and today's checks.
+  const stored = key && (await deps.cache.get(key));
   const { chunk_size, chunk_overlap, max_chunks } = shared.analysis;
   const chunks = capChunks(splitIntoChunks(doc.text, chunk_size, chunk_overlap), max_chunks);
   let done = 0;
-  let replies;
-  try {
-    replies = await mapLimited(chunks, CONCURRENCY, async (chunk) => {
-      const reply = await callModel(settings, shared.system_prompt, buildUserPrompt(chunk, docType, shared), shared, deps.fetch, deps.sleep);
-      onProgress(`Analyzed ${++done} of ${chunks.length} part(s)…`);
-      return reply;
-    });
-  } catch (err) {
-    return { error: err.message };
+  let replies = stored?.replies;
+  if (!replies) {
+    try {
+      replies = await mapLimited(chunks, CONCURRENCY, async (chunk) => {
+        const reply = await callModel(settings, shared.system_prompt, buildUserPrompt(chunk, docType, shared), shared, deps.fetch, deps.sleep);
+        onProgress(`Analyzed ${++done} of ${chunks.length} part(s)…`);
+        return reply;
+      });
+    } catch (err) {
+      return { error: err.message };
+    }
   }
-  const valid = replies.filter((r) => r && r !== TRUNCATED);
+  // An empty object counts as no reply, as in Python, where {} is falsy.
+  const valid = replies.filter((r) => r && r !== TRUNCATED && Object.keys(r).length);
   if (!valid.length) {
     if (replies.includes(TRUNCATED)) {
       return {
@@ -155,18 +171,19 @@ export async function analyzeDirect(site, docType, settings, deps) {
     }
     return { error: "The model returned no usable scores." };
   }
-  const report = buildReport(valid, doc.text, docType, shared);
-  return {
-    report: {
-      doc_type: docType,
-      url: site,
-      resolved_url: doc.url,
-      model: settings.model,
-      num_chunks: chunks.length,
-      valid_chunks: valid.length,
-      ...report,
-    },
+  const report = {
+    doc_type: docType,
+    url: site,
+    resolved_url: doc.url,
+    model: settings.model,
+    num_chunks: chunks.length,
+    valid_chunks: valid.length,
+    ...buildReport(valid, doc.text, docType, shared),
+    cached: Boolean(stored),
   };
+  // Only complete runs are stored: a partial one would pin a degraded score.
+  if (key && !stored && valid.length === chunks.length) await deps.cache.set(key, { replies: valid });
+  return { report };
 }
 
 /**

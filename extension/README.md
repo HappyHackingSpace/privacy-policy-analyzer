@@ -42,7 +42,11 @@ site's domain (and its subdomains, where policies often live).
 - Discovery follows the CLI's rules: the page's links ranked by the same patterns and anchor keywords,
   then common paths. Unlike the CLI it does not read sitemaps or render JavaScript, and its text
   extraction is simpler, so a few sites resolve differently.
-- Results are not cached and there is no change tracking or ToS;DR lookup; use the server for those.
+- The model's replies are stored in local extension storage, keyed by the document text, model, and
+  prompt: while the text is unchanged, **Analyze** rebuilds the report from them at once, without
+  calling the model. Only complete runs are stored, the 50 most recently stored are kept, and **Forget
+  stored results** in the options clears them.
+- There is no change tracking or ToS;DR lookup; use the server for those.
 
 ## Develop
 
