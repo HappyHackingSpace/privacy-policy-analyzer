@@ -87,7 +87,7 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
     from privacy_policy_analyzer import analysis
 
     monkeypatch.setattr(
-        analysis, "resolve_privacy_url", lambda url: (url + "/privacy", url)
+        analysis, "resolve_document_url", lambda url, doc_type: (url + "/privacy", url)
     )
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": "policy text " * 100
@@ -97,7 +97,7 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model: {"scores": dict(scores), "rationales": dict(rationales), "red_flags": [], "notes": []},
+        lambda chunk, model, doc_type: {"scores": dict(scores), "rationales": dict(rationales), "red_flags": [], "notes": []},
     )
 
     events: list[str] = []
@@ -118,7 +118,7 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
 def test_analyze_fetch_failure_raises(monkeypatch):
     from privacy_policy_analyzer import analysis
 
-    monkeypatch.setattr(analysis, "resolve_privacy_url", lambda url: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": None)
 
     try:
@@ -128,3 +128,38 @@ def test_analyze_fetch_failure_raises(monkeypatch):
         assert exc.to_dict()["status"] == "error"
     else:
         raise AssertionError("expected FetchError")
+
+
+def test_analyze_terms_uses_terms_rubric(monkeypatch):
+    from privacy_policy_analyzer import analysis
+
+    seen: dict[str, str] = {}
+
+    def fake_resolve(url, doc_type):
+        seen["resolve"] = doc_type
+        return url + "/terms", url
+
+    def fake_chunk(chunk, model, doc_type):
+        seen["chunk"] = doc_type
+        return {
+            "scores": {k: 6 for k in ppa.TERMS_SCORING_WEIGHTS},
+            "rationales": {k: "ok" for k in ppa.TERMS_SCORING_WEIGHTS},
+        }
+
+    monkeypatch.setattr(analysis, "resolve_document_url", fake_resolve)
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": "terms text " * 100)
+    monkeypatch.setattr(analysis, "analyze_chunk_json", fake_chunk)
+
+    result = analysis.analyze("https://example.com", doc_type="terms", model="fake-model")
+    assert seen == {"resolve": "terms", "chunk": "terms"}
+    assert result.doc_type == "terms"
+    assert result.overall_score == 60.0
+    assert set(result.category_scores) == set(ppa.TERMS_SCORING_WEIGHTS)
+    assert result.to_dict()["doc_type"] == "terms"
+
+
+def test_analyze_rejects_unknown_doc_type():
+    import pytest
+
+    with pytest.raises(ValueError):
+        ppa.analyze("https://example.com", doc_type="cookies")

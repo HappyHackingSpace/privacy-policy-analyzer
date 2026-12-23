@@ -1,8 +1,9 @@
-"""Click CLI for the privacy policy analyzer (thin wrapper over the library).
+"""Click CLI for the policy analyzer (thin wrapper over the library).
 
 Installed as the ``ppa`` console script::
 
     ppa https://example.com --report detailed
+    ppa https://example.com --doc-type both
 """
 
 import json
@@ -12,12 +13,14 @@ from typing import Any
 import click
 
 from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.discovery import DOC_TYPES
 from privacy_policy_analyzer.models import AnalyzerError
 
 
 @click.command()
 @click.argument("url", required=False)
 @click.option("--url", "url_option", default=None, hidden=True, help="Site or policy URL to analyze (legacy spelling; prefer the positional argument).")
+@click.option("--doc-type", type=click.Choice([*DOC_TYPES, "both"]), default="privacy", help="Document to analyze: privacy policy, terms of service, or both.")
 @click.option("--model", default=lambda: os.getenv("OPENAI_MODEL", "gpt-4o"), help="LLM model name.")
 @click.option("--chunk-size", default=10000, type=int, help="Character-based chunk size.")
 @click.option("--chunk-overlap", default=350, type=int, help="Overlap between chunks.")
@@ -29,6 +32,7 @@ from privacy_policy_analyzer.models import AnalyzerError
 def main(
     url: str | None,
     url_option: str | None,
+    doc_type: str,
     model: str,
     chunk_size: int,
     chunk_overlap: int,
@@ -38,19 +42,23 @@ def main(
     no_discover: bool,
     json_output: bool,
 ) -> None:
-    """Privacy Policy Analyzer – auto-discovery + JSON scoring.
+    """Policy Analyzer – privacy policy and terms of service scoring.
 
-    URL is the site homepage or a direct privacy policy URL.
+    URL is the site homepage or a direct privacy policy / terms URL.
     """
     url = url or url_option
     if not url:
-        url = click.prompt("Enter a site (or privacy policy) URL")
+        url = click.prompt("Enter a site (or policy) URL")
+
+    doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
+    current = {"doc_type": doc_types[0]}
 
     def on_progress(event: str, payload: dict[str, Any]) -> None:
         if json_output:
             return
         if event == "resolve_start":
-            click.secho("\n[1/3] Resolving Privacy URL...", fg="cyan")
+            label = "Privacy Policy" if current["doc_type"] == "privacy" else "Terms of Service"
+            click.secho(f"\n[1/3] Resolving {label} URL...", fg="cyan")
         elif event == "resolved":
             click.echo(
                 f"      Resolved to: {click.style(payload['resolved_url'], fg='green')}"
@@ -75,39 +83,59 @@ def main(
         "no_valid_scores": "Error: No valid scores returned by model.",
     }
 
-    try:
-        result = analyze(
-            url,
-            model=model,
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap,
-            max_chunks=max_chunks,
-            fetch_method=fetch_method,
-            discover=not no_discover,
-            on_progress=on_progress,
-        )
-    except AnalyzerError as exc:
-        click.secho(error_messages.get(exc.reason, f"Error: {exc.reason}."), fg="red", err=True)
-        click.echo(json.dumps(exc.to_dict()))
-        raise SystemExit(1)
+    results = {}
+    errors: dict[str, AnalyzerError] = {}
+    for dt in doc_types:
+        current["doc_type"] = dt
+        try:
+            results[dt] = analyze(
+                url,
+                doc_type=dt,
+                model=model,
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+                max_chunks=max_chunks,
+                fetch_method=fetch_method,
+                discover=not no_discover,
+                on_progress=on_progress,
+            )
+        except AnalyzerError as exc:
+            click.secho(error_messages.get(exc.reason, f"Error: {exc.reason}."), fg="red", err=True)
+            errors[dt] = exc
 
-    click.echo(json.dumps(result.to_dict(report=report), ensure_ascii=False, indent=2))
+    if len(doc_types) == 1:
+        if errors:
+            click.echo(json.dumps(errors[doc_type].to_dict()))
+            raise SystemExit(1)
+        result = results[doc_type]
+        click.echo(json.dumps(result.to_dict(report=report), ensure_ascii=False, indent=2))
+    else:
+        # Partial success is still useful output; only fail when nothing was analyzed.
+        status = "error" if not results else "partial" if errors else "ok"
+        documents = {
+            dt: results[dt].to_dict(report=report) if dt in results else errors[dt].to_dict()
+            for dt in doc_types
+        }
+        click.echo(json.dumps({"status": status, "url": url, "documents": documents}, ensure_ascii=False, indent=2))
+        if not results:
+            raise SystemExit(1)
 
     if json_output:
         return
 
     # --- Performance summary (stderr, won't pollute JSON stdout) ---
-    t = result.timings
-    click.secho("\n" + "=" * 40, fg="yellow", err=True)
-    click.secho("Performance Summary", bold=True, err=True)
-    click.secho("-" * 40, fg="yellow", err=True)
-    click.echo(f"  Discovery:    {t['discovery']:>6.2f}s", err=True)
-    click.echo(f"  Fetching:     {t['fetch']:>6.2f}s", err=True)
-    click.echo(f"  LLM Analysis: {t['analysis']:>6.2f}s", err=True)
-    click.echo(f"  Total:        {t['total']:>6.2f}s", err=True)
-    if result.num_chunks:
-        click.echo(f"  Per chunk:    {(t['analysis'] / result.num_chunks):>6.2f}s", err=True)
-    click.secho("=" * 40 + "\n", fg="yellow", err=True)
+    for dt, result in results.items():
+        t = result.timings
+        click.secho("\n" + "=" * 40, fg="yellow", err=True)
+        click.secho(f"Performance Summary ({dt})", bold=True, err=True)
+        click.secho("-" * 40, fg="yellow", err=True)
+        click.echo(f"  Discovery:    {t['discovery']:>6.2f}s", err=True)
+        click.echo(f"  Fetching:     {t['fetch']:>6.2f}s", err=True)
+        click.echo(f"  LLM Analysis: {t['analysis']:>6.2f}s", err=True)
+        click.echo(f"  Total:        {t['total']:>6.2f}s", err=True)
+        if result.num_chunks:
+            click.echo(f"  Per chunk:    {(t['analysis'] / result.num_chunks):>6.2f}s", err=True)
+        click.secho("=" * 40 + "\n", fg="yellow", err=True)
 
 
 if __name__ == "__main__":

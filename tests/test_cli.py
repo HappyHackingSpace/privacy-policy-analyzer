@@ -92,3 +92,46 @@ def test_fetch_error_prints_error_json_and_exits_1(monkeypatch):
         "url": "https://example.com",
         "resolved_url": "https://example.com/privacy",
     }
+
+
+def test_doc_type_both_reports_each_document(monkeypatch):
+    import privacy_policy_analyzer.cli as cli_mod
+
+    def fake_analyze(url, doc_type, **kwargs):
+        if doc_type == "terms":
+            raise FetchError("fetch_failed", url, url + "/terms")
+        return _fake_result()
+
+    monkeypatch.setattr(cli_mod, "analyze", fake_analyze)
+    result = CliRunner().invoke(main, ["https://example.com", "--doc-type", "both", "--json"])
+    assert result.exit_code == 0
+    out = json.loads(result.stdout)
+    assert out["status"] == "partial"
+    assert out["documents"]["privacy"]["overall_score"] == 70.0
+    assert out["documents"]["terms"]["reason"] == "fetch_failed"
+
+
+def test_doc_type_both_exits_1_when_all_fail(monkeypatch):
+    import privacy_policy_analyzer.cli as cli_mod
+
+    def fake_analyze(url, doc_type, **kwargs):
+        raise FetchError("fetch_failed", url, None)
+
+    monkeypatch.setattr(cli_mod, "analyze", fake_analyze)
+    result = CliRunner().invoke(main, ["https://example.com", "--doc-type", "both", "--json"])
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["status"] == "error"
+
+
+def test_doc_type_terms_is_passed_through(monkeypatch):
+    import privacy_policy_analyzer.cli as cli_mod
+
+    seen: list[str] = []
+
+    def fake_analyze(url, doc_type, **kwargs):
+        seen.append(doc_type)
+        return _fake_result()
+
+    monkeypatch.setattr(cli_mod, "analyze", fake_analyze)
+    assert CliRunner().invoke(main, ["https://example.com", "--doc-type", "terms", "--json"]).exit_code == 0
+    assert seen == ["terms"]

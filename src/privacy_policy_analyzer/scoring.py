@@ -1,6 +1,6 @@
 from typing import Any
 
-__all__ = ["SCORING_WEIGHTS", "aggregate_chunk_results"]
+__all__ = ["SCORING_WEIGHTS", "TERMS_SCORING_WEIGHTS", "WEIGHTS_BY_DOC_TYPE", "aggregate_chunk_results"]
 
 SCORING_WEIGHTS: dict[str, int] = {
     "lawful_basis_and_purpose": 12,
@@ -15,7 +15,25 @@ SCORING_WEIGHTS: dict[str, int] = {
     "sensitive_children_ads_profiling": 8,
 }
 
-_REQUIRED_KEYS = set(SCORING_WEIGHTS.keys())
+# Dispute resolution, liability and content licensing weigh most: they are the
+# clauses ToS;DR rates as blockers and CLAUDETTE flags as potentially unfair.
+TERMS_SCORING_WEIGHTS: dict[str, int] = {
+    "changes_and_notice": 12,
+    "termination_and_suspension": 10,
+    "dispute_resolution": 14,
+    "jurisdiction_and_governing_law": 6,
+    "liability_and_indemnity": 12,
+    "content_ownership_and_license": 12,
+    "content_moderation_and_removal": 8,
+    "billing_renewal_and_refunds": 10,
+    "consent_and_contract_formation": 6,
+    "clarity_and_readability": 10,
+}
+
+WEIGHTS_BY_DOC_TYPE: dict[str, dict[str, int]] = {
+    "privacy": SCORING_WEIGHTS,
+    "terms": TERMS_SCORING_WEIGHTS,
+}
 
 
 def _avg(nums: list[float]) -> float:
@@ -40,7 +58,10 @@ def _get_score_ascending(kv: tuple[str, float]) -> float:
     return kv[1]
 
 
-def aggregate_chunk_results(chunk_json_list: list[dict[str, Any]]) -> dict[str, Any]:
+def aggregate_chunk_results(
+    chunk_json_list: list[dict[str, Any]],
+    weights: dict[str, int] | None = None,
+) -> dict[str, Any]:
     """Aggregates per-chunk JSON results into a weighted overall report.
 
     Args:
@@ -48,26 +69,31 @@ def aggregate_chunk_results(chunk_json_list: list[dict[str, Any]]) -> dict[str, 
             "scores" (dict mapping category keys to int 0..10), "rationales" (dict mapping
             category keys to string explanations), optional "red_flags" (list of strings),
             and optional "notes" (list of strings).
+        weights: Category weights to score against. Defaults to ``SCORING_WEIGHTS``
+            (privacy); pass ``TERMS_SCORING_WEIGHTS`` for terms of service.
 
     Returns:
         A aggregated report dictionary with overall score, confidence, category scores,
         top strengths, top risks, red flags, and recommendations.
     """
-    per_cat: dict[str, list[float]] = {k: [] for k in _REQUIRED_KEYS}
-    rationales: dict[str, list[str]] = {k: [] for k in _REQUIRED_KEYS}
+    weights = SCORING_WEIGHTS if weights is None else weights
+    required_keys = set(weights)
+    per_cat: dict[str, list[float]] = {k: [] for k in required_keys}
+    rationales: dict[str, list[str]] = {k: [] for k in required_keys}
     all_red_flags: list[str] = []
     all_notes: list[str] = []
 
     for item in chunk_json_list:
         scores = item.get("scores", {})
         rats = item.get("rationales", {})
-        for k in _REQUIRED_KEYS:
+        for k in required_keys:
             v = scores.get(k)
+            # A rationale only explains a chunk that scored the category (else it says "not addressed").
             if isinstance(v, int) and 0 <= v <= 10:
                 per_cat[k].append(float(v))
-            r = rats.get(k)
-            if isinstance(r, str) and r:
-                rationales[k].append(r)
+                r = rats.get(k)
+                if isinstance(r, str) and r:
+                    rationales[k].append(r)
         if isinstance(item.get("red_flags"), list):
             all_red_flags.extend(x for x in item["red_flags"] if isinstance(x, str))
         if isinstance(item.get("notes"), list):
@@ -77,7 +103,12 @@ def aggregate_chunk_results(chunk_json_list: list[dict[str, Any]]) -> dict[str, 
     weighted_sum = 0.0
     total_weight = 0
 
-    for cat, weight in SCORING_WEIGHTS.items():
+    for cat, weight in weights.items():
+        if not per_cat[cat]:
+            # A category the document never addresses is neither good nor bad: an absent
+            # arbitration clause must not drag a terms score down to zero.
+            category_scores[cat] = {"score": None, "weight": weight, "rationale": ""}
+            continue
         s10 = round(_avg(per_cat[cat]), 2)
         category_scores[cat] = {
             "score": s10,
@@ -90,17 +121,12 @@ def aggregate_chunk_results(chunk_json_list: list[dict[str, Any]]) -> dict[str, 
     overall_score = (
         round((weighted_sum / total_weight) * 100.0, 2) if total_weight else 0.0
     )
-    coverage = sum(1 for v in per_cat.values() if v) / len(_REQUIRED_KEYS)
+    coverage = sum(1 for v in per_cat.values() if v) / len(required_keys)
     confidence = round(coverage, 2)
 
-    strengths: list[tuple[str, float]] = sorted(
-        ((k, v["score"]) for k, v in category_scores.items()),
-        key=_get_score_descending,
-    )[:3]
-    risks: list[tuple[str, float]] = sorted(
-        ((k, v["score"]) for k, v in category_scores.items()),
-        key=_get_score_ascending,
-    )[:3]
+    addressed = [(k, v["score"]) for k, v in category_scores.items() if v["score"] is not None]
+    strengths: list[tuple[str, float]] = sorted(addressed, key=_get_score_descending)[:3]
+    risks: list[tuple[str, float]] = sorted(addressed, key=_get_score_ascending)[:3]
 
     return {
         "overall_score": overall_score,

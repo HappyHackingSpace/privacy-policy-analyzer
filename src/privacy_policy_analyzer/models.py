@@ -40,11 +40,11 @@ class AnalysisError(AnalyzerError):
 
 @dataclass
 class AnalysisResult:
-    """Aggregated result of analyzing one privacy policy.
+    """Aggregated result of analyzing one legal document.
 
     Attributes:
         url: The URL the user asked to analyze.
-        resolved_url: The privacy policy URL that was actually analyzed.
+        resolved_url: The document URL that was actually analyzed.
         model: The LLM model name used for scoring.
         num_chunks: Number of text chunks sent to the LLM.
         valid_chunks: Number of chunks that returned a valid score.
@@ -54,6 +54,7 @@ class AnalysisResult:
         chunk_results: Raw per-chunk JSON results from the LLM.
         timings: Wall-clock seconds per phase (discovery, fetch, analysis, total).
         status: Always ``"ok"`` for a returned result; failures raise instead.
+        doc_type: ``"privacy"`` (privacy policy) or ``"terms"`` (terms of service).
     """
 
     url: str
@@ -65,6 +66,7 @@ class AnalysisResult:
     chunk_results: list[dict[str, Any]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     status: str = "ok"
+    doc_type: str = "privacy"
 
     @property
     def overall_score(self) -> float:
@@ -113,6 +115,7 @@ class AnalysisResult:
         """
         base_info = {
             "status": self.status,
+            "doc_type": self.doc_type,
             "url": self.url,
             "resolved_url": self.resolved_url,
             "model": self.model,

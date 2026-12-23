@@ -11,7 +11,7 @@
 
 English · [Kurmancî](README.kmr.md)
 
-Analyze a website's privacy policy end-to-end: **auto-discover** the policy URL, **fetch** clean text
+Analyze a website's privacy policy and terms of service end-to-end: **auto-discover** the document URL, **fetch** clean text
 (HTTP first, Selenium fallback), **chunk** the content, **evaluate** it via an LLM with a structured rubric,
 and **aggregate** category scores into an overall score with strengths, risks, red flags, and recommendations.
 
@@ -25,7 +25,11 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 ## Features
 
 - **Multi-LLM Provider Engine**: Seamlessly switch between **Google Gemini** (using official `google-genai` SDK) and **OpenAI GPT** models based on model name prefix.
-- **Auto-discovery**: Common paths → robots.txt/sitemaps → footer links.
+- **Privacy policies and terms of service**: `--doc-type privacy|terms|both`. Terms are scored on a
+  separate rubric (unilateral changes, termination, arbitration and class-action waivers, jurisdiction,
+  liability, content license, moderation, billing and auto-renewal, consent by use, clarity), drawing on
+  the CLAUDETTE unfair-clause categories, ToS;DR topics, and the EU Unfair Contract Terms Directive.
+- **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type.
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.
 - **Configurable chunking**: Paragraph-aware recursive splitting; `--max-chunks` hard cap to control cost/latency.
@@ -149,9 +153,11 @@ else:
     print(result.overall_score)          # 0-100 weighted score
     print(result.top_risks)              # lowest-scoring categories
     print(result.to_dict(report="detailed"))  # same JSON the CLI prints
+
+terms = analyze("https://www.example.com/", doc_type="terms")  # terms of service rubric
 ```
 
-Lower-level building blocks are exported too: `resolve_privacy_url(url)`,
+Lower-level building blocks are exported too: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
 `fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
 `analyze_chunk_json(chunk, model)`, and `aggregate_chunk_results(results)`.
 
@@ -183,6 +189,17 @@ uv run ppa https://www.example.com/ --fetch http --report detailed
 uv run ppa https://www.example.com/ --fetch selenium --report detailed
 ```
 
+### Terms of service, or both documents
+
+```bash
+uv run ppa https://www.example.com/ --doc-type terms --report detailed
+uv run ppa https://www.example.com/ --doc-type both --json
+```
+
+With `--doc-type both` the output is `{"status": "ok" | "partial" | "error", "url": ..., "documents":
+{"privacy": {...}, "terms": {...}}}`; a document that fails carries its error payload, and the
+exit code is 1 only when every document failed.
+
 ### Skip auto-discovery (analyze a known policy URL as-is)
 
 ```bash
@@ -198,8 +215,9 @@ uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunk
 
 ## CLI Options (summary)
 
-- `URL` **(positional)**: Site homepage or direct privacy policy URL
+- `URL` **(positional)**: Site homepage or direct privacy policy / terms URL
   (prompted interactively if omitted; the legacy `--url` spelling still works).
+- `--doc-type` *(default: `privacy`)*: `privacy` | `terms` | `both`.
 - `--model` *(default: env `OPENAI_MODEL` or `gpt-4o`)*: OpenAI chat model name.
 - `--fetch` *(default: `auto`)*: `auto` | `http` | `selenium`.
 - `--no-discover`: Analyze the given URL without discovery.
