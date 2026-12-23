@@ -129,6 +129,11 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
         f"{round(doc.get('overall_score') or 0)}/100</h2>",
         f'<p class="muted">{_link(url, str(url or ""))}</p>',
     ]
+    reading = doc.get("reading") or {}
+    if reading.get("words"):
+        parts.append(
+            f'<p class="muted">{int(reading["minutes"])}-minute read ({int(reading["words"])} words)</p>'
+        )
     changes = doc.get("changes") or {}
     if changes.get("changed"):
         parts.append(

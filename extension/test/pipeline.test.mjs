@@ -19,6 +19,7 @@ import {
   rankCandidates,
   rankPassages,
   splitIntoChunks,
+  readingTime,
 } from "../pipeline.js";
 import { registrableDomain } from "../direct.js";
 
@@ -118,4 +119,10 @@ test("question answering matches Python: terms, passage ranking, answer checks, 
   const [tieChunks, tieQuestion, tieExpected] = ask.tie;
   assert.deepEqual(rankPassages(tieChunks, tieQuestion, 2, shared), tieExpected);
   assert.equal(buildAskPrompt(ask.prompt.question, ask.prompt.passages, shared), ask.prompt.output);
+});
+
+test("reading time matches Python", () => {
+  for (const [text, expected] of golden.reading) {
+    assert.deepEqual(readingTime(text, shared), expected, JSON.stringify(text));
+  }
 });

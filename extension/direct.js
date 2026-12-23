@@ -9,6 +9,7 @@ import {
   buildUserPrompt,
   capChunks,
   checkAnswer,
+  readingTime,
   isDocumentLike,
   rankCandidates,
   selectPassages,
@@ -179,6 +180,7 @@ export async function analyzeDirect(site, docType, settings, deps) {
     num_chunks: chunks.length,
     valid_chunks: valid.length,
     ...buildReport(valid, doc.text, docType, shared),
+    reading: readingTime(doc.text, shared),
     cached: Boolean(stored),
   };
   // Only complete runs are stored: a partial one would pin a degraded score.

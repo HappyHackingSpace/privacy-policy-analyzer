@@ -224,3 +224,10 @@ test("a stored result keeps each site's own document URL and stores only the mod
   const [entry] = cache.store.values();
   assert.ok(!JSON.stringify(entry).includes("example.com"));
 });
+
+test("direct-mode reports say how long the document takes to read", async () => {
+  const good = reply({ scores: Object.fromEntries(Object.keys(shared.weights.privacy).map((k) => [k, 8])) });
+  const { report } = await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: modelReplying(good).fetchImpl });
+  const words = POLICY.split(/\s+/).filter(Boolean).length;
+  assert.deepEqual(report.reading, { words, minutes: Math.max(1, Math.round(words / shared.reading.words_per_minute)) });
+});

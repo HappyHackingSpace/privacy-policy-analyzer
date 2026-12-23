@@ -82,6 +82,8 @@ flowchart TD
   `/.well-known/gpc.json` that it honors the browser's "do not sell or share" signal, and
   `gpc.mentioned_in_policy` whether the policy mentions it. The file is optional, so `false` alone does not
   mean the signal is ignored.
+- **Reading time**: `reading` gives the document's word count and the minutes it takes to read at an
+  average adult pace, so a 40-minute policy is visible as such.
 - **A-E letter grade**: each category the document addresses becomes a ToS;DR-style point (good ≥ 7,
   neutral ≥ 4, bad ≥ 2, blocker < 2) and the grade follows
   [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), so grades
@@ -130,6 +132,7 @@ clause/
 │   ├── gpc.py                     # Global Privacy Control
 │   ├── changes.py                 # Differences between two versions
 │   ├── cache.py                   # On-disk cache (URLs, chunk scores, last versions)
+│   ├── reading.py                 # Reading time
 │   ├── questions.py               # `clause ask`
 │   ├── compare.py                 # `clause compare`
 │   ├── watch.py                   # `clause watch`
