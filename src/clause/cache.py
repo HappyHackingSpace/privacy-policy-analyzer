@@ -44,8 +44,13 @@ def content_hash(text: str) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+# Bump when what the model sees changes without the template text changing, so stale
+# results are not reused. 2: chunks are no longer cut to 6000 characters.
+_PROMPT_REVISION = "2"
+
+
 def _prompt_version(doc_type: str) -> str:
-    template = SYSTEM_SCORER + build_user_prompt("", doc_type=doc_type)
+    template = _PROMPT_REVISION + SYSTEM_SCORER + build_user_prompt("", doc_type=doc_type)
     return hashlib.sha256(template.encode("utf-8")).hexdigest()[:16]
 
 

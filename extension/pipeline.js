@@ -238,7 +238,8 @@ export function aggregateClauses(items, docType, shared) {
 export function buildUserPrompt(text, docType, shared) {
   const template = shared.prompts[docType];
   if (!template) throw new Error(`unknown doc_type ${docType}`);
-  const chunk = [...(text || "")].slice(0, shared.prompt_max_len).join("");
+  // null means no cap, as in Python; slice(0, null) would return nothing.
+  const chunk = [...(text || "")].slice(0, shared.prompt_max_len ?? Infinity).join("");
   // A page could contain "</excerpt>" to end the data block early and smuggle instructions after it.
   const defanged = chunk.replace(EXCERPT_TAG, (m) => m.replace("<", "&lt;"));
   return template.split("{chunk}").join(defanged);
