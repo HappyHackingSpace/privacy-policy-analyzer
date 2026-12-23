@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import {
+  aggregateChunkResults,
+  buildReport,
+  buildUserPrompt,
+  capChunks,
+  checkReply,
+  isDocumentLike,
+  isVerbatim,
+  letterGrade,
+  normalize,
+  pyRound,
+  rankCandidates,
+  splitIntoChunks,
+} from "../pipeline.js";
+import { registrableDomain } from "../direct.js";
+
+const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const shared = load("../shared.json");
+const golden = load("./golden.json");
+
+test("normalize and isVerbatim match Python", () => {
+  for (const [input, expected] of golden.normalize) assert.equal(normalize(input), expected, input);
+  for (const [quote, expected] of golden.is_verbatim) {
+    assert.equal(isVerbatim(quote, golden.document, shared.min_quote_chars), expected, quote);
+  }
+});
+
+test("letter grades and rounding match Python", () => {
+  for (const [classes, expected] of golden.letter_grade) assert.equal(letterGrade(classes), expected, classes.join());
+  for (const [scores, expected] of golden.rounding) {
+    const items = scores.map((v) => ({ scores: { retention_and_deletion: v } }));
+    const report = aggregateChunkResults(items, shared.weights.privacy, shared);
+    assert.equal(report.category_scores.retention_and_deletion.score, expected, scores.join());
+  }
+  assert.equal(pyRound(2.675, 2), 2.67);
+  assert.equal(pyRound(0.125, 2), 0.12);
+  assert.equal(pyRound(0.375, 2), 0.38);
+});
+
+test("checked replies and reports match Python", () => {
+  for (const [docType, replies] of Object.entries(golden.replies)) {
+    const expected = golden.reports[docType];
+    replies.forEach((reply, i) => {
+      assert.deepEqual(checkReply(reply, golden.document, docType, shared), expected.checked[i], `${docType} reply ${i}`);
+    });
+    assert.deepEqual(buildReport(replies, golden.document, docType, shared), expected.aggregate, docType);
+  }
+});
+
+test("odd scores, red flag order, and site domains match Python", () => {
+  const odd = aggregateChunkResults(
+    [{ scores: { retention_and_deletion: 7.0, security_and_breach: true, collection_and_minimization: 7.5, user_rights_and_redress: -1, transparency_and_notice: "8", cross_border_transfers: 10 } }],
+    shared.weights.privacy,
+    shared,
+  );
+  assert.deepEqual(odd, golden.odd_scores);
+  const flags = aggregateChunkResults([{ scores: {}, red_flags: ["\uff5e wave", "\u{1f600} grin", "a flag", "\u00e9 accent"] }], shared.weights.privacy, shared);
+  assert.deepEqual(flags.red_flags, golden.red_flag_order);
+  for (const [host, expected] of golden.registrable_domain) assert.equal(registrableDomain(host, shared), expected, host);
+});
+
+test("prompt is built and defanged like Python", () => {
+  assert.equal(buildUserPrompt(golden.prompt.input, "terms", shared), golden.prompt.output);
+});
+
+test("link ranking matches discovery.py", () => {
+  for (const [docType, cands] of Object.entries(golden.candidates)) {
+    const profile = shared.discovery[docType];
+    assert.deepEqual(cands.map(([url]) => isDocumentLike(url, profile)), golden.ranking[docType].document_like);
+    // Python ranks every candidate; rankCandidates also drops irrelevant links, so compare the relevant order.
+    const ranked = rankCandidates(cands.map(([url, text]) => ({ url, text })), profile).map((c) => c.url);
+    assert.deepEqual(ranked, golden.ranking[docType].ranked.filter((u) => ranked.includes(u)));
+  }
+});
+
+test("chunks overlap, respect the size, and cap like analyze()", () => {
+  const text = Array.from({ length: 60 }, (_, i) => `Paragraph ${i} says something about data.`).join("\n\n");
+  const chunks = splitIntoChunks(text, 400, 50);
+  assert.ok(chunks.length > 5);
+  assert.ok(chunks.every((c) => c.length <= 400));
+  // Cuts fall on paragraph ends, and each chunk repeats the end of the previous one.
+  assert.ok(chunks.slice(0, -1).every((c) => c.endsWith("about data.")));
+  assert.ok(chunks.slice(1).every((c, i) => chunks[i].endsWith(c.split("\n\n")[0])));
+  assert.equal(chunks.join(" ").includes("Paragraph 59"), true);
+  assert.deepEqual(capChunks(["a", "b", "c", "d"], 2), ["a", "b c d"]);
+  assert.deepEqual(splitIntoChunks("", 100, 10), []);
+});
+
+test("reply keys named like object builtins are ignored, not fatal", () => {
+  const doc = golden.document;
+  const reply = {
+    scores: { retention_and_deletion: 5 },
+    evidence: { constructor: "We keep account data for 24 months", __proto__: "We collect your email address" },
+    disclosures: { toString: "We collect your email address" },
+  };
+  const report = buildReport([JSON.parse(JSON.stringify(reply))], doc, "privacy", shared);
+  assert.equal(report.category_scores.retention_and_deletion.score, 5);
+  assert.equal(report.evidence_check.verified, 1);
+});

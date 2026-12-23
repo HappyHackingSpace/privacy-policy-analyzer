@@ -2,7 +2,7 @@ from typing import Any
 
 from privacy_policy_analyzer.grading import classify, letter_grade
 
-__all__ = ["SCORING_WEIGHTS", "TERMS_SCORING_WEIGHTS", "WEIGHTS_BY_DOC_TYPE", "aggregate_chunk_results"]
+__all__ = ["SCORING_WEIGHTS", "TERMS_SCORING_WEIGHTS", "WEIGHTS_BY_DOC_TYPE", "aggregate_chunk_results", "is_score"]
 
 SCORING_WEIGHTS: dict[str, int] = {
     "lawful_basis_and_purpose": 12,
@@ -36,6 +36,12 @@ WEIGHTS_BY_DOC_TYPE: dict[str, dict[str, int]] = {
     "privacy": SCORING_WEIGHTS,
     "terms": TERMS_SCORING_WEIGHTS,
 }
+
+
+def is_score(value: Any) -> bool:
+    """A whole number from 0 to 10. JSON booleans are not scores, and 7.0 counts as 7
+    (JavaScript cannot tell them apart, and the extension must score like this)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and float(value).is_integer() and 0 <= value <= 10
 
 
 def _avg(nums: list[float]) -> float:
@@ -95,7 +101,7 @@ def aggregate_chunk_results(
         for k in required_keys:
             v = scores.get(k)
             # A rationale only explains a chunk that scored the category (else it says "not addressed").
-            if isinstance(v, int) and 0 <= v <= 10:
+            if is_score(v):
                 per_cat[k].append(float(v))
                 r = rats.get(k)
                 if isinstance(r, str) and r:

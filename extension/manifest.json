@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Policy Analyzer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Grades the privacy policy and terms of service of the site you are on, with verified quotes.",
   "action": {
     "default_title": "Policy Analyzer",

@@ -282,8 +282,9 @@ JSON webhook. Run it from cron; unchanged documents are served from the cache. S
 ## Browser extension
 
 [`extension/`](extension/README.md) is a Manifest V3 extension (Chrome, Edge, Brave, Firefox) that shows
-the grades, weakest categories with verified quotes, and ToS;DR grade for the site you are on, using a
-running `ppa-server`. Load it unpacked; see its README.
+the grades and weakest categories with verified quotes for the site you are on. It either asks a running
+`ppa-server`, or works on its own with your OpenAI-compatible endpoint (OpenAI, Ollama, ...), running the
+same prompts, quote checks, and grading in the browser. Load it unpacked; see its README.
 
 ## CLI Options (summary)
 

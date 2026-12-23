@@ -11,6 +11,8 @@ import {
   siteFromUrl,
   worstCategories,
 } from "./lib.js";
+import { loadPage } from "./browser.js";
+import { DEFAULT_DIRECT, analyzeDirect, directOrigins } from "./direct.js";
 
 const ext = globalThis.browser ?? globalThis.chrome;
 
@@ -98,16 +100,63 @@ function renderTosdr(info) {
   );
 }
 
-async function analyze(site) {
+// Loaded before the button is enabled: the click handler needs it synchronously for the permission request.
+let shared;
+async function loadShared() {
+  const resp = await fetch(new URL("./shared.json", import.meta.url));
+  return resp.json();
+}
+
+async function analyzeInExtension(site, settings, status) {
+  const progress = {};
+  return Promise.all(
+    DOC_TYPES.map((dt) =>
+      analyzeDirect(site, dt, settings, {
+        shared,
+        loadPage,
+        onProgress: (text) => {
+          progress[dt] = `${DOC_LABELS[dt]}: ${text}`;
+          status.textContent = Object.values(progress).join(" ");
+        },
+      }),
+    ),
+  );
+}
+
+async function analyze(site, settings) {
   const docs = document.getElementById("docs");
   const button = document.getElementById("analyze");
   button.disabled = true;
-  docs.replaceChildren(el("p", { className: "muted", textContent: "Analyzing… the first run for a site can take a minute." }));
-  const base = await apiBase();
-  const results = await Promise.all(DOC_TYPES.map((dt, i) => fetchReport(base, site, dt, i === 0)));
-  docs.replaceChildren(...results.map((r, i) => renderCard(DOC_TYPES[i], r)));
-  renderTosdr(results[0].report?.tosdr);
-  button.disabled = false;
+  const status = el("p", { className: "muted", textContent: "Analyzing… the first run for a site can take a minute." });
+  docs.replaceChildren(status);
+  try {
+    const results =
+      settings.mode === "direct"
+        ? await analyzeInExtension(site, settings, status)
+        : await Promise.all(DOC_TYPES.map(async (dt, i) => fetchReport(await apiBase(), site, dt, i === 0)));
+    docs.replaceChildren(...results.map((r, i) => renderCard(DOC_TYPES[i], r)));
+    renderTosdr(results[0].report?.tosdr);
+  } catch (err) {
+    docs.replaceChildren(el("p", { className: "error", textContent: `Analysis failed: ${err.message}` }));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function start(site, settings) {
+  if (settings.mode !== "direct") return analyze(site, settings);
+  // permissions.request must run straight from the click, before any await.
+  let origins;
+  try {
+    origins = directOrigins(site, settings.llmBase, shared);
+  } catch {
+    document.getElementById("docs").replaceChildren(el("p", { className: "error", textContent: "Set a valid model endpoint in the settings." }));
+    return;
+  }
+  ext.permissions.request({ origins }).then((granted) => {
+    if (granted) return analyze(site, settings);
+    document.getElementById("docs").replaceChildren(el("p", { className: "error", textContent: "Direct mode needs access to this site and to the model endpoint." }));
+  });
 }
 
 async function main() {
@@ -125,8 +174,11 @@ async function main() {
     return;
   }
   siteLine.textContent = site;
-  // Explicit click only: each uncached analysis costs LLM tokens on the API side.
-  button.addEventListener("click", () => analyze(site));
+  const { direct } = await ext.storage.local.get({ direct: DEFAULT_DIRECT });
+  const settings = { ...DEFAULT_DIRECT, ...direct };
+  shared = await loadShared();
+  // Explicit click only: each uncached analysis costs LLM tokens.
+  button.addEventListener("click", () => start(site, settings));
 }
 
 main();

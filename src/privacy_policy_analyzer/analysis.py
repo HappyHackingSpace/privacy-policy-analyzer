@@ -28,7 +28,7 @@ from privacy_policy_analyzer.thirdparty import check_third_parties
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
 from privacy_policy_analyzer.grading import classify
 from privacy_policy_analyzer.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt
-from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
+from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
 logger = logging.getLogger(__name__)
 
@@ -431,7 +431,7 @@ def _drop_rubric_echoes(result: dict[str, Any], rubric: str, doc_type: str = "pr
     backed_bad = {
         k
         for k, quotes in (result.get("verified_evidence") or {}).items()
-        if quotes and isinstance(scores.get(k), int) and classify(scores[k]) in ("bad", "blocker")
+        if quotes and is_score(scores.get(k)) and classify(scores[k]) in ("bad", "blocker")
     }
     lines = _rubric_lines(rubric, doc_type)
 

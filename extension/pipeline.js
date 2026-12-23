@@ -1,0 +1,338 @@
+// Browser port of the analysis rules: quote verification, rubric-echo filtering,
+// scoring, the A-E grade, prompts, chunking, and link ranking. The rules and texts
+// come from shared.json (generated from the Python package), and test/golden.json
+// pins this port to Python's outputs, so the two cannot drift apart silently.
+
+const TRANSLATE = {
+  "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u2032": "'",
+  "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2033": '"',
+  "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
+  "\u00a0": " ", "\u200b": "",
+};
+const TRANSLATE_RE = new RegExp(`[${Object.keys(TRANSLATE).join("")}]`, "g");
+// Python's \s and str.strip() whitespace: unlike JavaScript's, it includes U+001C-001F and
+// U+0085 and excludes U+FEFF. Quote matching must agree with the Python verifier exactly.
+const PY_WS = "[\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+const WS_RUN = new RegExp(`${PY_WS}+`, "g");
+const TRIM = new RegExp(`^${PY_WS}+|${PY_WS}+$`, "g");
+const BULLET = new RegExp(`(?:^|(?<=${PY_WS}))[-*\\u2022\\u00b7](?=${PY_WS})`, "g");
+const ELLIPSIS = new RegExp(`${PY_WS}*(?:\\.\\.\\.|\\u2026|\\[\\.\\.\\.\\]|\\[\\u2026\\])${PY_WS}*`);
+const EXCERPT_TAG = /<\s*\/?\s*excerpt\b/gi;
+const GUIDANCE_LINE = /^- (\w+): (.+)$/gm;
+
+const codePoints = (s) => [...s].length;
+
+// Python's str.casefold for the letters it folds differently from toLowerCase.
+function casefold(s) {
+  return s.toLowerCase().replaceAll("ß", "ss").replaceAll("ς", "σ").replaceAll("ſ", "s");
+}
+
+export function normalize(text) {
+  const t = String(text ?? "").normalize("NFKC").replace(TRANSLATE_RE, (c) => TRANSLATE[c]);
+  return casefold(t.replace(BULLET, " ").replace(WS_RUN, " ").replace(TRIM, ""));
+}
+
+const normalizedSources = new Map();
+function normalizedSource(source) {
+  // One document is checked against dozens of quotes; normalize it once.
+  if (!normalizedSources.has(source)) {
+    if (normalizedSources.size >= 4) normalizedSources.delete(normalizedSources.keys().next().value);
+    normalizedSources.set(source, normalize(source));
+  }
+  return normalizedSources.get(source);
+}
+
+export function isVerbatim(quote, source, minChars) {
+  const q = normalize(quote).replace(/^["' ]+|["' ]+$/g, "");
+  if (!q) return false;
+  const fragments = q
+    .split(ELLIPSIS)
+    .map((f) => f.replace(/^[ .,;:]+|[ .,;:]+$/g, ""))
+    .filter(Boolean);
+  if (!fragments.length || fragments.reduce((n, f) => n + codePoints(f), 0) < minChars) return false;
+  const src = normalizedSource(source);
+  let pos = 0;
+  for (const frag of fragments) {
+    const found = src.indexOf(frag, pos);
+    if (found < 0) return false;
+    pos = found + frag.length;
+  }
+  return true;
+}
+
+export function verifyEvidence(result, source, shared, field = "evidence") {
+  // Keys come from the model (and so from the page): "constructor" or "__proto__" must be plain keys.
+  const verified = Object.create(null);
+  const rejected = Object.create(null);
+  const evidence = result[field];
+  if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) return { verified: {}, rejected: {} };
+  for (const [category, value] of Object.entries(evidence)) {
+    const quotes = typeof value === "string" ? [value] : value;
+    if (!Array.isArray(quotes)) continue;
+    for (const quote of quotes) {
+      if (typeof quote !== "string" || !quote.trim()) continue;
+      const bucket = isVerbatim(quote, source, shared.min_quote_chars) ? verified : rejected;
+      (bucket[category] ??= []).push(quote.trim());
+    }
+  }
+  return { verified: { ...verified }, rejected: { ...rejected } };
+}
+
+export function classify(score, shared) {
+  const t = shared.grade_thresholds;
+  if (score >= t.good) return "good";
+  if (score >= t.neutral) return "neutral";
+  if (score >= t.bad) return "bad";
+  return "blocker";
+}
+
+/** ToS;DR's rules: see grading.py. */
+export function letterGrade(classes) {
+  if (!classes.length) return "N/A";
+  const n = (c) => classes.filter((x) => x === c).length;
+  const [good, bad, blocker] = [n("good"), n("bad"), n("blocker")];
+  const balance = good - bad - 3 * blocker;
+  if (balance <= -10 || blocker > good) return "E";
+  if (blocker >= 3 || bad > good) return "D";
+  if (balance < 5) return "C";
+  if (bad || blocker) return "B";
+  return "A";
+}
+
+/** Python's round(x, digits): exact decimal value, ties to even. */
+export function pyRound(x, digits) {
+  const exact = x.toFixed(Math.min(100, digits + 30));
+  const [intPart, frac = ""] = exact.replace("-", "").split(".");
+  const kept = BigInt(intPart + frac.slice(0, digits));
+  const rest = frac.slice(digits).replace(/0+$/, "");
+  const half = rest === "5";
+  const up = rest > "5" || (half && kept % 2n === 1n);
+  const magnitude = Number(up ? kept + 1n : kept) / 10 ** digits;
+  return x < 0 ? -magnitude : magnitude;
+}
+
+// Same rule as scoring.is_score: whole numbers 0-10, never booleans or strings.
+const isScore = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10;
+
+/** Python's sorted() order for strings: by code point, not by UTF-16 unit. */
+export function byCodePoint(a, b) {
+  const x = [...a];
+  const y = [...b];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const d = x[i].codePointAt(0) - y[i].codePointAt(0);
+    if (d) return d;
+  }
+  return x.length - y.length;
+}
+
+export function aggregateChunkResults(items, weights, shared) {
+  const keys = Object.keys(weights);
+  const perCat = Object.fromEntries(keys.map((k) => [k, []]));
+  const rationales = Object.fromEntries(keys.map((k) => [k, []]));
+  const quotes = Object.fromEntries(keys.map((k) => [k, []]));
+  let verifiedCount = 0;
+  let rejectedCount = 0;
+  let echoCount = 0;
+  const redFlags = [];
+  const notes = [];
+
+  for (const item of items) {
+    const scores = item.scores || {};
+    const rats = item.rationales || {};
+    for (const k of keys) {
+      if (!isScore(scores[k])) continue;
+      perCat[k].push(scores[k]);
+      if (typeof rats[k] === "string" && rats[k]) rationales[k].push(rats[k]);
+    }
+    for (const [k, qs] of Object.entries(item.verified_evidence || {})) {
+      verifiedCount += qs.length;
+      if (Object.hasOwn(quotes, k)) for (const q of qs) if (!quotes[k].includes(q)) quotes[k].push(q);
+    }
+    for (const qs of Object.values(item.rejected_evidence || {})) rejectedCount += qs.length;
+    echoCount += Number(item.rubric_echoes || 0);
+    if (Array.isArray(item.red_flags)) redFlags.push(...item.red_flags.filter((x) => typeof x === "string"));
+    if (Array.isArray(item.notes)) notes.push(...item.notes.filter((x) => typeof x === "string"));
+  }
+
+  const categoryScores = {};
+  const pointClasses = [];
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const [cat, weight] of Object.entries(weights)) {
+    if (!perCat[cat].length) {
+      categoryScores[cat] = { score: null, class: "not_addressed", weight, rationale: "", evidence: [] };
+      continue;
+    }
+    const s10 = pyRound(perCat[cat].reduce((a, b) => a + b, 0) / perCat[cat].length, 2);
+    pointClasses.push(classify(s10, shared));
+    categoryScores[cat] = {
+      score: s10,
+      class: pointClasses.at(-1),
+      weight,
+      rationale: rationales[cat][0] || "",
+      evidence: quotes[cat].slice(0, 3),
+    };
+    weightedSum += (s10 / 10) * weight;
+    totalWeight += weight;
+  }
+  const addressed = Object.entries(categoryScores)
+    .filter(([, v]) => v.score !== null)
+    .map(([k, v]) => [k, v.score]);
+  return {
+    overall_score: totalWeight ? pyRound((weightedSum / totalWeight) * 100, 2) : 0,
+    grade: letterGrade(pointClasses),
+    confidence: pyRound(keys.filter((k) => perCat[k].length).length / keys.length, 2),
+    category_scores: categoryScores,
+    top_strengths: [...addressed].sort((a, b) => b[1] - a[1]).slice(0, 3),
+    top_risks: [...addressed].sort((a, b) => a[1] - b[1]).slice(0, 3),
+    red_flags: [...new Set(redFlags)].sort(byCodePoint),
+    recommendations: notes.slice(0, 10),
+    evidence_check: { verified: verifiedCount, rejected: rejectedCount, rubric_echoes: echoCount },
+  };
+}
+
+export function aggregateDisclosures(items, shared) {
+  const found = Object.create(null);
+  for (const item of items) {
+    for (const [key, qs] of Object.entries(item.verified_disclosures || {})) {
+      if (Object.hasOwn(shared.gdpr_disclosures, key) && qs.length && !(key in found)) found[key] = qs[0];
+    }
+  }
+  const disclosures = Object.fromEntries(
+    Object.entries(shared.gdpr_disclosures).map(([key, [ref]]) => [
+      key,
+      { status: key in found ? "found" : "not_found", reference: `GDPR ${ref}`, evidence: found[key] ?? null },
+    ]),
+  );
+  const total = Object.keys(shared.gdpr_disclosures).length;
+  return { disclosures, disclosure_coverage: pyRound(Object.keys(found).length / total, 2) };
+}
+
+export function buildUserPrompt(text, docType, shared) {
+  const template = shared.prompts[docType];
+  if (!template) throw new Error(`unknown doc_type ${docType}`);
+  const chunk = [...(text || "")].slice(0, shared.prompt_max_len).join("");
+  // A page could contain "</excerpt>" to end the data block early and smuggle instructions after it.
+  const defanged = chunk.replace(EXCERPT_TAG, (m) => m.replace("<", "&lt;"));
+  return template.split("{chunk}").join(defanged);
+}
+
+function rubricLines(rubric, docType, shared) {
+  const guidance = [...rubric.matchAll(GUIDANCE_LINE)].map((m) => [m[2], [m[1]]]);
+  return [...(shared.red_flags[docType] || []), ...guidance];
+}
+
+/** Drop red flags and notes that only repeat the prompt; see analysis._drop_rubric_echoes. */
+export function dropRubricEchoes(result, rubric, docType, shared) {
+  const scores = result.scores || {};
+  const backedBad = new Set(
+    Object.entries(result.verified_evidence || {})
+      .filter(([k, qs]) => qs.length && isScore(scores[k]) && ["bad", "blocker"].includes(classify(scores[k], shared)))
+      .map(([k]) => k),
+  );
+  const lines = rubricLines(rubric, docType, shared);
+  const min = shared.min_quote_chars;
+  const isEcho = (item) => {
+    if (typeof item !== "string" || !isVerbatim(item, rubric, min)) return false;
+    const about = lines.filter(([text]) => isVerbatim(item, text, min)).flatMap(([, cats]) => cats);
+    return !about.some((c) => backedBad.has(c));
+  };
+  let dropped = 0;
+  for (const key of ["red_flags", "notes"]) {
+    if (!Array.isArray(result[key])) continue;
+    const kept = result[key].filter((x) => !isEcho(x));
+    dropped += result[key].length - kept.length;
+    result[key] = kept;
+  }
+  return dropped;
+}
+
+/** Verify a model reply against the document text and drop rubric echoes. */
+export function checkReply(reply, documentText, docType, shared) {
+  const res = structuredClone(reply);
+  const { verified, rejected } = verifyEvidence(res, documentText, shared);
+  res.verified_evidence = verified;
+  res.rejected_evidence = rejected;
+  if (docType === "privacy") res.verified_disclosures = verifyEvidence(res, documentText, shared, "disclosures").verified;
+  res.rubric_echoes = dropRubricEchoes(res, buildUserPrompt("", docType, shared), docType, shared);
+  return res;
+}
+
+/** Full report from model replies, in the HTTP API's "detailed" shape. */
+export function buildReport(replies, documentText, docType, shared) {
+  const checked = replies.map((r) => checkReply(r, documentText, docType, shared));
+  const report = aggregateChunkResults(checked, shared.weights[docType], shared);
+  if (docType === "privacy") Object.assign(report, aggregateDisclosures(checked, shared));
+  return report;
+}
+
+/** Paragraph-first splitter with overlap (close to, not identical with, the Python one). */
+export function splitIntoChunks(text, size, overlap) {
+  const chunks = [];
+  const t = String(text || "").trim();
+  let start = 0;
+  while (start < t.length) {
+    let end = Math.min(start + size, t.length);
+    if (end < t.length) {
+      const window = t.slice(start, end);
+      const cut = Math.max(window.lastIndexOf("\n\n"), window.lastIndexOf("\n"), window.lastIndexOf(". ") + 1);
+      if (cut > size / 2) end = start + cut;
+    }
+    chunks.push(t.slice(start, end).trim());
+    if (end >= t.length) break;
+    start = Math.max(end - overlap, start + 1);
+  }
+  return chunks.filter(Boolean);
+}
+
+/** Cap the chunk count like analyze(): overflow merges into the last slot. */
+export function capChunks(chunks, maxChunks) {
+  if (chunks.length <= maxChunks) return chunks;
+  return [...chunks.slice(0, maxChunks - 1), chunks.slice(maxChunks - 1).join(" ")];
+}
+
+// --- Discovery: same patterns, cues, and keywords as discovery.py ---
+
+const NO_MATCH = 999;
+const compiled = new WeakMap();
+function patterns(profile) {
+  if (!compiled.has(profile)) compiled.set(profile, profile.patterns.map((p) => new RegExp(p, "i")));
+  return compiled.get(profile);
+}
+
+export function isDocumentLike(s, profile) {
+  const lower = String(s || "").toLowerCase();
+  return profile.cues.some((cue) => lower.includes(cue));
+}
+
+export function urlPriority(url, profile) {
+  const idx = patterns(profile).findIndex((re) => re.test(url));
+  return idx < 0 ? NO_MATCH : idx;
+}
+
+export function scoreCandidate(url, anchor, profile) {
+  const a = String(anchor || "").toLowerCase();
+  const bonus = profile.keywords.includes(a.trim()) ? -2 : profile.keywords.some((k) => a.includes(k)) ? -1 : 0;
+  return [urlPriority(url, profile), bonus];
+}
+
+/** Relevant links of a page, best first. ``links`` are {url, text} with absolute http(s) URLs. */
+export function rankCandidates(links, profile) {
+  const best = new Map();
+  for (const { url, text } of links) {
+    const anchor = String(text || "").toLowerCase();
+    const relevant =
+      isDocumentLike(url, profile) ||
+      isDocumentLike(anchor, profile) ||
+      urlPriority(url, profile) < NO_MATCH ||
+      urlPriority(anchor, profile) < NO_MATCH;
+    if (!relevant) continue;
+    const existing = best.get(url);
+    const hasKw = (s) => profile.keywords.some((k) => s.includes(k));
+    if (existing === undefined || (hasKw(anchor) && !hasKw(existing))) best.set(url, anchor);
+  }
+  return [...best.entries()]
+    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile) }))
+    .sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1])
+    .map(({ url, text }) => ({ url, text }));
+}
