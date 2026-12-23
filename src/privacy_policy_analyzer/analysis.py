@@ -1,6 +1,7 @@
 """Chunking, LLM scoring backends, and the high-level analyze() orchestrator."""
 
 import json
+import logging
 import os
 import time
 from datetime import datetime, timezone
@@ -18,11 +19,18 @@ from tenacity import retry, stop_after_attempt, wait_random_exponential
 from privacy_policy_analyzer.cache import AnalysisCache, content_hash
 from privacy_policy_analyzer.changes import diff_texts
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
+from privacy_policy_analyzer.disclosures import aggregate_disclosures
 from privacy_policy_analyzer.evidence import verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
 from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
 from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
+
+logger = logging.getLogger(__name__)
+
+# A full reply (10 scores, rationales and quotes, plus 14 GDPR disclosure quotes for
+# privacy) can pass 2000 tokens; 4096 is the output cap of the smallest common models.
+_MAX_REPLY_TOKENS = 4096
 
 load_dotenv()
 
@@ -126,10 +134,15 @@ def _analyze_chunk_openai(
             {"role": "user", "content": build_user_prompt(text_chunk, doc_type=doc_type)},
         ],
         temperature=0,
-        max_tokens=2000,
+        max_tokens=_MAX_REPLY_TOKENS,
         response_format={"type": "json_object"},
     )
-    content = (resp.choices[0].message.content or "").strip()
+    choice = resp.choices[0]
+    if choice.finish_reason == "length":
+        # Cut-off JSON cannot be parsed; say why the chunk is lost instead of dropping it silently.
+        logger.warning("model %s hit the %d-token reply limit; chunk skipped", model, _MAX_REPLY_TOKENS)
+        return None
+    content = (choice.message.content or "").strip()
     try:
         return json.loads(content)  # type: ignore[no-any-return]
     except Exception:
@@ -288,6 +301,8 @@ def analyze(
                 checked = verify_evidence(res, chunk)
                 res["verified_evidence"] = checked["verified"]
                 res["rejected_evidence"] = checked["rejected"]
+                if doc_type == "privacy":
+                    res["verified_disclosures"] = verify_evidence(res, chunk, "disclosures")["verified"]
                 results.append(res)
 
     # Only cache complete runs; a partial one would pin a degraded score.
@@ -302,6 +317,8 @@ def analyze(
         raise AnalysisError("no_valid_scores", url, resolved_url)
 
     agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
+    if doc_type == "privacy":
+        agg.update(aggregate_disclosures(results))
     changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg) if cache else None
     if changes is not None:
         _emit("changes", changes)
