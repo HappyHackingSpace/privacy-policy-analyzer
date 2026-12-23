@@ -70,3 +70,26 @@ export function changeSummary(changes) {
   const since = (changes.since || "").slice(0, 10);
   return `Changed since ${since}: +${changes.added_count} / -${changes.removed_count} sentences (was ${changes.previous_grade ?? "?"}).`;
 }
+
+// Text fragments match whole words; a start and end anchor survive small
+// differences in the middle of long quotes better than the full sentence does.
+const FRAGMENT_WORDS = 5;
+
+function fragmentPart(words) {
+  // "-", "," and "&" are text-fragment syntax, so they must be percent-encoded.
+  return encodeURIComponent(words.join(" ")).replace(/[-,&]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/** Link that opens the document scrolled to the quote and highlighted, or null. */
+export function quoteLink(docUrl, quote) {
+  if (!siteFromUrl(docUrl)) return null;
+  const words = String(quote || "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  const url = new URL(docUrl);
+  const text =
+    words.length <= FRAGMENT_WORDS * 2
+      ? fragmentPart(words)
+      : `${fragmentPart(words.slice(0, FRAGMENT_WORDS))},${fragmentPart(words.slice(-FRAGMENT_WORDS))}`;
+  url.hash = "";
+  return `${url.toString()}#:~:text=${text}`;
+}
