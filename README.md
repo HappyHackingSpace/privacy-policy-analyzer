@@ -111,31 +111,47 @@ flowchart TD
 
 ```
 clause/
-├── src/
-│   └── clause/                    # Importable core library
-│       ├── __init__.py            # Public API (analyze, AnalysisResult, ...)
-│       ├── discovery.py           # Privacy policy URL discovery
-│       ├── fetching.py            # HTTP/trafilatura/Selenium text extraction
-│       ├── analysis.py            # Chunking + LLM scoring + analyze()
-│       ├── models.py              # AnalysisResult dataclass and errors
-│       ├── prompts.py             # LLM prompts for analysis
-│       ├── scoring.py             # Scoring weights and aggregation
-│       └── cli.py                 # `clause` click CLI
-├── docs/                          # Documentation
-│   ├── index.md
-│   ├── user-guide.md
-│   ├── api.md
-│   ├── contributing.md
-│   └── changelog.md
-├── .github/
-│   └── workflows/                 # CI/CD pipelines
-│       ├── ci.yaml
-│       └── release.yml
+├── src/clause/                    # Importable library and the `clause` command
+│   ├── __init__.py                # Public API (analyze, ask, AnalysisResult, ...)
+│   ├── __main__.py                # `python -m clause`
+│   ├── cli.py                     # `clause` and its subcommands
+│   ├── analysis.py                # analyze(): load, chunk, score with the LLM, aggregate
+│   ├── discovery.py               # Finding the policy or terms URL (links, sitemaps, paths)
+│   ├── fetching.py                # HTTP and Selenium text extraction
+│   ├── netguard.py                # Refusing non-public addresses (SSRF protection)
+│   ├── ota.py                     # Open Terms Archive as a document source
+│   ├── prompts.py                 # LLM prompts and rubrics
+│   ├── scoring.py                 # Category weights and aggregation
+│   ├── grading.py                 # A to E grade
+│   ├── evidence.py                # Checking quotes against the document
+│   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
+│   ├── disclosures.py             # GDPR and CCPA checklists
+│   ├── thirdparty.py              # Trackers the policy does not name
+│   ├── gpc.py                     # Global Privacy Control
+│   ├── changes.py                 # Differences between two versions
+│   ├── cache.py                   # On-disk cache (URLs, chunk scores, last versions)
+│   ├── questions.py               # `clause ask`
+│   ├── compare.py                 # `clause compare`
+│   ├── watch.py                   # `clause watch`
+│   ├── server.py                  # `clause serve` (HTTP API)
+│   ├── mcp_server.py              # `clause mcp` (MCP server)
+│   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
+│   ├── tosdr.py                   # ToS;DR grade lookup
+│   ├── tosdr_audit.py             # `clause tosdr-audit`
+│   ├── htmlreport.py              # Self-contained HTML reports
+│   ├── badge.py                   # SVG grade badges
+│   ├── parallel.py                # Running per-site work a few at a time
+│   └── models.py                  # Result and error types
+├── extension/                     # Browser extension (Chrome and Firefox)
+├── benchmarks/                    # Site lists for `clause bench`
+├── scripts/                       # Extension data export and icon drawing
+├── tests/                         # pytest suite (no network or LLM needed)
+├── docs/                          # MkDocs site: user guide, API reference, changelog
+├── .github/workflows/             # CI, docs, release, Dependabot
 ├── pyproject.toml                 # Project configuration
 ├── requirements.txt               # Legacy requirements
 ├── .env.example                   # Environment template
 ├── RESULTS.md                     # Benchmarks & real-world scores (GitHub, TikTok, Meta)
-├── .gitignore
 ├── LICENSE
 └── README.md
 ```
