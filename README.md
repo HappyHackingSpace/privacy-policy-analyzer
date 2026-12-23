@@ -32,6 +32,10 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **Verified evidence**: every category asks the model for a verbatim supporting quote, and each quote is
   matched against the exact text the model saw (case, whitespace, curly quotes, dashes, and `...` gaps are
   normalized). Invented or paraphrased quotes are dropped and counted in `evidence_check`.
+- **A-E letter grade**: each category the document addresses becomes a ToS;DR-style point (good ≥ 7,
+  neutral ≥ 4, bad ≥ 2, blocker < 2) and the grade follows
+  [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), so grades
+  are comparable with theirs. Categories the text never mentions are left out, not counted against it.
 - **Content-hash cache**: per-chunk LLM results are cached by a hash of the normalized policy text plus
   model, rubric, prompt version, and chunking, so re-running an unchanged policy costs nothing and any
   policy or prompt change re-scores automatically. Discovered document URLs are remembered for 30 days
@@ -239,8 +243,8 @@ uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunk
 
 - Every report carries `doc_type`, `content_sha256` (hash of the normalized text, usable as a version id),
   and `cached`.
-- **summary**: overall score, confidence, top strengths/risks, red-flags count.
-- **detailed**: adds per-category scores (0–10), rationales, verified evidence quotes (up to 3 per
+- **summary**: overall score, grade, confidence, top strengths/risks, red-flags count.
+- **detailed**: adds per-category scores (0–10) with their point class, rationales, verified evidence quotes (up to 3 per
   category), deduped red flags, recommendations, and `evidence_check` (`verified` / `rejected` quote counts).
 - **full**: includes all per-chunk JSON items along with the aggregated report.
 

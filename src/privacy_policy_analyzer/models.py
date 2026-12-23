@@ -79,6 +79,11 @@ class AnalysisResult:
         return float(self.aggregate.get("overall_score", 0.0))
 
     @property
+    def grade(self) -> str:
+        """A-E letter grade (ToS;DR rating rules), or "N/A"."""
+        return str(self.aggregate.get("grade", "N/A"))
+
+    @property
     def confidence(self) -> float:
         """Category coverage confidence, 0-1."""
         return float(self.aggregate.get("confidence", 0.0))
@@ -133,6 +138,7 @@ class AnalysisResult:
             return {
                 **base_info,
                 "overall_score": self.aggregate["overall_score"],
+                "grade": self.grade,
                 "confidence": self.aggregate["confidence"],
                 "top_strengths": self.aggregate["top_strengths"],
                 "top_risks": self.aggregate["top_risks"],
