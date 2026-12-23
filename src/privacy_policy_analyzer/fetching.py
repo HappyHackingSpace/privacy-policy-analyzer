@@ -9,20 +9,6 @@ from bs4 import BeautifulSoup
 
 from privacy_policy_analyzer.netguard import ensure_public_url
 
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
-import chromedriver_autoinstaller
-
-try:
-    import trafilatura
-
-    _HAS_TRAFILATURA = True
-except Exception:
-    trafilatura = None  # type: ignore[assignment]
-    _HAS_TRAFILATURA = False
 
 # Selenium timeouts (seconds)
 _SELENIUM_PAGE_LOAD_TIMEOUT = 10
@@ -172,7 +158,8 @@ def _extract_text_http(url: str) -> str | None:
     r = _http_get(url)
     if not r:
         return None
-    if _HAS_TRAFILATURA:
+    trafilatura = _trafilatura()
+    if trafilatura:
         try:
             text = trafilatura.extract(_TIME_TAG.sub(b"", r.content), include_formatting=False) or ""
             t = text.strip()
@@ -191,10 +178,27 @@ def _extract_text_http(url: str) -> str | None:
     return t if len(t) >= _MIN_TEXT_LENGTH_POLICY else None
 
 
+def _trafilatura():
+    # Imported on first fetch: it costs about 0.25 s, which commands that never fetch should not pay.
+    try:
+        import trafilatura
+    except ImportError:
+        return None
+    return trafilatura
+
+
 def fetch_content_with_selenium(url: str) -> str | None:
     """Return visible text using headless Chrome; robust for dynamic pages."""
     if _public_only:
         return None
+    # Imported here: Selenium is a fallback and costs about 0.3 s to import.
+    import chromedriver_autoinstaller
+    from selenium import webdriver
+    from selenium.webdriver.chrome.options import Options
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.support import expected_conditions as EC
+    from selenium.webdriver.support.ui import WebDriverWait
+
     chromedriver_autoinstaller.install()
     opts = Options()
     opts.add_argument("--headless=new")
