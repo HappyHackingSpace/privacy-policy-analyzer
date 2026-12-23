@@ -40,8 +40,8 @@ else:
 ```
 
 `analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
-fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None)` returns an
-`AnalysisResult`. It raises `FetchError` (`fetch_failed`) or `AnalysisError` (`no_chunks`,
+fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site")` returns an
+`AnalysisResult`. It raises `FetchError` (`fetch_failed`, or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
 `no_valid_scores`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
@@ -73,6 +73,9 @@ python -m privacy_policy_analyzer [OPTIONS] [URL]
   Output verbosity level.
 - `--fetch {auto|http|selenium}` (default: `auto`)
   Extraction method. `auto` tries HTTP first and falls back to Selenium.
+- `--source {site|ota|auto}` (default: `site`)
+  Where the document text comes from: the site itself, [Open Terms Archive](#open-terms-archive), or
+  Open Terms Archive with the site as fallback.
 - `--no-discover`
   Analyze the given URL as-is (skip auto-discovery).
 - `--no-cache`, `--cache-dir DIR`
@@ -248,6 +251,26 @@ interests, recipients, international transfers, retention period, data subject r
 consent, complaint to a supervisory authority, whether data is required, automated decision-making,
 categories of data, and source of data). An item counts as `found` only when its quote is verified
 against the text. This is a checklist of what the policy says, not legal advice.
+
+## Open Terms Archive
+
+With `--source ota` or `--source auto`, the document text comes from
+[Open Terms Archive](https://opentermsarchive.org) (OTA) instead of the site. OTA records the terms of
+over 400 services with a declared page section, so its text has no navigation or cookie banners, and it
+works for sites that block scrapers. The site's registrable domain is matched against the declared URLs
+of the `contrib`, `pga`, and `genai-contrib` collections, in that order; a domain with several services
+uses the one named like the domain, or none if that is ambiguous. The report then has a `source` field:
+
+```json
+"source": {"name": "Open Terms Archive", "collection": "contrib", "service": "GitHub",
+           "terms_type": "Privacy Policy", "declared_url": "https://docs.github.com/...",
+           "version_url": "https://github.com/OpenTermsArchive/contrib-versions/blob/main/GitHub/Privacy%20Policy.md",
+           "history_url": "https://github.com/OpenTermsArchive/contrib-versions/commits/main/GitHub/Privacy%20Policy.md",
+           "attribution": "Open Terms Archive, Open Data Commons Attribution License (ODC-By 1.0)"}
+```
+
+OTA data is licensed under ODC-By 1.0: keep the attribution when you republish results. The declarations
+index (a few hundred KB per collection) is downloaded from GitHub on first use and refreshed daily.
 
 ## ToS;DR Cross-check
 

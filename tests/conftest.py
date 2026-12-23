@@ -22,3 +22,12 @@ def _no_homepage_fetch(monkeypatch):
     from privacy_policy_analyzer import thirdparty
 
     monkeypatch.setattr(thirdparty, "_http_get", lambda url, timeout=5: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_ota_fetch(monkeypatch):
+    """Open Terms Archive lookups go to GitHub; tests opt in by patching ota._http_get."""
+    from privacy_policy_analyzer import ota
+
+    monkeypatch.setattr(ota, "_http_get", lambda url, timeout=5: None)
+    monkeypatch.setattr(ota, "_index_cache", {})

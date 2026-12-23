@@ -23,6 +23,7 @@ from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
 from privacy_policy_analyzer.disclosures import aggregate_disclosures
 from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
+from privacy_policy_analyzer.ota import find_ota_document
 from privacy_policy_analyzer.thirdparty import check_third_parties
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
 from privacy_policy_analyzer.grading import classify
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 # A full reply (10 scores, rationales and quotes, plus 14 GDPR disclosure quotes for
 # privacy) can pass 2000 tokens; 4096 is the output cap of the smallest common models.
 _MAX_REPLY_TOKENS = 4096
+
+# Where the document text comes from (see analyze()).
+SOURCES = ("site", "ota", "auto")
 
 load_dotenv()
 
@@ -187,6 +191,7 @@ def analyze(
     max_workers: int = 5,
     on_progress: ProgressCallback | None = None,
     cache: AnalysisCache | None = None,
+    source: str = "site",
 ) -> AnalysisResult:
     """Analyze a site's privacy policy or terms of service end to end.
 
@@ -210,6 +215,9 @@ def analyze(
         cache: Optional ``AnalysisCache``. When given, the discovered document
             URL and the per-chunk LLM results are reused for unchanged text, and
             the result reports what changed since the previous run.
+        source: ``"site"`` discovers and fetches the document on the site;
+            ``"ota"`` reads the latest Open Terms Archive version instead;
+            ``"auto"`` tries Open Terms Archive first and falls back to the site.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
@@ -217,7 +225,8 @@ def analyze(
 
     Raises:
         ValueError: If ``doc_type`` is unknown.
-        FetchError: If the policy content could not be fetched (``fetch_failed``).
+        FetchError: If the policy content could not be fetched (``fetch_failed``),
+            or with ``source="ota"``, Open Terms Archive does not track it (``not_in_ota``).
         AnalysisError: If no chunks were produced (``no_chunks``) or the model
             returned no valid scores (``no_valid_scores``).
     """
@@ -226,6 +235,8 @@ def analyze(
             on_progress(event, payload)
 
     get_profile(doc_type)  # fail fast on an unknown doc_type, before any network call
+    if source not in SOURCES:
+        raise ValueError(f"unknown source {source!r}; expected one of {', '.join(SOURCES)}")
     if model is None:
         model = os.getenv("OPENAI_MODEL", "gpt-4o")
 
@@ -234,8 +245,13 @@ def analyze(
     # --- Phase 1: Resolve URL ---
     _emit("resolve_start", {"url": url})
     start_discovery = time.time()
-    remembered_url = cache.get_resolved_url(url, doc_type) if cache and discover else None
-    if remembered_url:
+    ota_doc = find_ota_document(url, doc_type) if source != "site" else None
+    if source == "ota" and ota_doc is None:
+        raise FetchError("not_in_ota", url, None)
+    remembered_url = cache.get_resolved_url(url, doc_type) if cache and discover and not ota_doc else None
+    if ota_doc:
+        resolved_url = ota_doc["source"]["declared_url"]
+    elif remembered_url:
         resolved_url = remembered_url
     elif discover:
         resolved_url, origin = resolve_document_url(url, doc_type)
@@ -249,7 +265,7 @@ def analyze(
     # --- Phase 2: Fetch content ---
     _emit("fetch_start", {"resolved_url": resolved_url})
     start_fetch = time.time()
-    content = fetch_policy_text(resolved_url, prefer=fetch_method)
+    content = ota_doc["text"] if ota_doc else fetch_policy_text(resolved_url, prefer=fetch_method)
     if not content and remembered_url and cache:
         # The site moved its policy since we remembered it: discover again once.
         cache.forget_resolved_url(url, doc_type)
@@ -325,6 +341,8 @@ def analyze(
         agg.update(aggregate_disclosures(results))
         if (third_parties := check_third_parties(url, content)) is not None:
             agg["third_parties"] = third_parties
+    if ota_doc:
+        agg["source"] = ota_doc["source"]
     changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg) if cache else None
     if changes is not None:
         _emit("changes", changes)

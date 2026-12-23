@@ -39,6 +39,9 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with
   a verified quote; `not_found` means no such passage was seen, not a legal finding. `disclosure_coverage`
   is the found share.
+- **Open Terms Archive as a source** (`--source ota|auto`): read the cleaned, versioned copy
+  [Open Terms Archive](https://opentermsarchive.org) keeps for over 400 services instead of scraping the
+  site; the report links the version and its history, with attribution.
 - **Third parties the policy does not name** (privacy policies): the site's homepage HTML is checked for
   known trackers, analytics, ads, and support widgets (Google, Meta, Hotjar, and about 30 more), and
   `third_parties.not_named` lists the ones the policy never mentions. Static HTML only, so services a tag
@@ -289,6 +292,8 @@ running `ppa-server`. Load it unpacked; see its README.
 - `--doc-type` *(default: `privacy`)*: `privacy` | `terms` | `both`.
 - `--model` *(default: env `OPENAI_MODEL` or `gpt-4o`)*: OpenAI chat model name.
 - `--fetch` *(default: `auto`)*: `auto` | `http` | `selenium`.
+- `--source` *(default: `site`)*: `site` | `ota` (read the [Open Terms Archive](https://opentermsarchive.org)
+  version) | `auto` (Open Terms Archive first, the site as fallback).
 - `--no-discover`: Analyze the given URL without discovery.
 - `--chunk-size` *(default: 10000)* and `--chunk-overlap` *(default: 350)*.
 - `--json`: Print only the JSON report (for scripting/piping).

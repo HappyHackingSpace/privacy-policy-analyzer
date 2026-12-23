@@ -12,7 +12,7 @@ from typing import Any
 
 import click
 
-from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.analysis import SOURCES, analyze
 from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.discovery import DOC_TYPES
 from privacy_policy_analyzer.models import AnalyzerError
@@ -29,6 +29,7 @@ from privacy_policy_analyzer.tosdr import lookup_tosdr
 @click.option("--max-chunks", default=30, type=int, help="Hard cap for analyzed chunks.")
 @click.option("--report", type=click.Choice(["summary", "detailed", "full"]), default="summary", help="Report detail level.")
 @click.option("--fetch", "fetch_method", type=click.Choice(["auto", "http", "selenium"]), default="auto", help="Fetch method preference.")
+@click.option("--source", type=click.Choice(SOURCES), default="site", help="Document text from the site, from Open Terms Archive (ota), or OTA with the site as fallback (auto).")
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
 @click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $PPA_CACHE_DIR or ~/.cache/privacy-policy-analyzer).")
@@ -44,6 +45,7 @@ def main(
     max_chunks: int,
     report: str,
     fetch_method: str,
+    source: str,
     no_discover: bool,
     no_cache: bool,
     cache_dir: str | None,
@@ -105,6 +107,7 @@ def main(
     error_messages = {
         "fetch_failed": "Error: Failed to fetch policy content.",
         "no_chunks": "Error: No text chunks produced.",
+        "not_in_ota": "Error: Open Terms Archive does not track this document (try --source auto).",
         "no_valid_scores": "Error: No valid scores returned by model.",
     }
 
@@ -125,6 +128,7 @@ def main(
                 discover=not no_discover,
                 on_progress=on_progress,
                 cache=cache,
+                source=source,
             )
         except AnalyzerError as exc:
             click.secho(error_messages.get(exc.reason, f"Error: {exc.reason}."), fg="red", err=True)

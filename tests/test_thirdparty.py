@@ -86,7 +86,7 @@ def test_malformed_resource_urls_are_skipped():
 
 
 def test_site_domain_handles_short_names_under_country_tlds():
-    key = thirdparty._site_key
+    key = thirdparty.registrable_domain
     assert key("www.gmx.de") == key("img.gmx.de") == "gmx.de"
     assert key("assets.dev.to") == "dev.to"
     assert key("img.shop.co.uk") == key("www.shop.co.uk") == "shop.co.uk"
