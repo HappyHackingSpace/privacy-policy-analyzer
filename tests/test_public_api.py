@@ -189,7 +189,7 @@ def test_analyze_verifies_evidence_against_chunk_text(monkeypatch):
 
     result = analysis.analyze("https://example.com", model="fake-model")
     assert result.num_chunks == 1
-    assert result.aggregate["evidence_check"] == {"verified": 1, "rejected": 1}
+    assert result.aggregate["evidence_check"] == {"verified": 1, "rejected": 1, "rubric_echoes": 0}
     assert result.category_scores["retention_and_deletion"]["evidence"] == [
         "We delete inactive accounts after two years."
     ]

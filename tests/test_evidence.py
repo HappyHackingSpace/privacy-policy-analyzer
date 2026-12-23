@@ -71,7 +71,7 @@ def test_aggregate_keeps_only_verified_quotes():
     }
     agg = aggregate_chunk_results([item, dict(item)])
     assert agg["category_scores"]["retention_and_deletion"]["evidence"] == ["for 30 days after deletion."]
-    assert agg["evidence_check"] == {"verified": 2, "rejected": 2}
+    assert agg["evidence_check"] == {"verified": 2, "rejected": 2, "rubric_echoes": 0}
 
 
 def test_quote_without_list_bullets_matches_bulleted_source():
@@ -87,3 +87,54 @@ def test_quote_without_list_bullets_matches_bulleted_source():
     )
     assert is_verbatim(quote, source)
     assert not is_verbatim("We can suspend your account if we feel like it.", source)
+
+
+def test_rubric_echoes_are_dropped_from_flags_and_notes(monkeypatch):
+    import privacy_policy_analyzer as ppa
+    from privacy_policy_analyzer import analysis
+
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": SOURCE * 5)
+    monkeypatch.setattr(
+        analysis,
+        "analyze_chunk_json",
+        lambda chunk, model, doc_type: {
+            "scores": {k: 5 for k in ppa.SCORING_WEIGHTS},
+            "rationales": {},
+            # first two are copied from the rubric (seen from llama3.2 in practice)
+            "red_flags": [
+                "No actionable rights instructions or contacts.",
+                "Unspecified third-party sharing; selling/sharing for targeted ads without clear choice/basis.",
+                "Disputes must go to binding arbitration with a class-action waiver.",
+            ],
+            "notes": ["Contradictory or misleading statements vs. described practices.", "Retention is 30 days."],
+        },
+    )
+    result = analysis.analyze("https://example.com", model="m")
+    assert result.red_flags == ["Disputes must go to binding arbitration with a class-action waiver."]
+    assert result.recommendations == ["Retention is 30 days."]
+    assert result.aggregate["evidence_check"]["rubric_echoes"] == 3
+
+
+def test_rubric_worded_flag_stands_when_a_verified_bad_score_backs_it():
+    from privacy_policy_analyzer import analysis
+    from privacy_policy_analyzer.prompts import build_user_prompt
+
+    rubric = build_user_prompt("", doc_type="terms")
+    flag = "Mandatory arbitration combined with a class-action waiver."
+    backed = {
+        "scores": {"dispute_resolution": 1, "clarity_and_readability": 8},
+        "verified_evidence": {"dispute_resolution": ["You and we agree to resolve disputes by binding arbitration."]},
+        "red_flags": [flag, "Auto-renewal without clear, easy cancellation."],
+        "notes": [],
+    }
+    assert analysis._drop_rubric_echoes(backed, rubric, "terms") == 1
+    assert backed["red_flags"] == [flag]
+
+    # The same words with no bad, verified score behind them are only an echo.
+    for unbacked in (
+        {"scores": {"dispute_resolution": 1}, "verified_evidence": {}, "red_flags": [flag]},
+        {"scores": {"dispute_resolution": 8}, "verified_evidence": {"dispute_resolution": ["Disputes go to small claims court."]}, "red_flags": [flag]},
+    ):
+        assert analysis._drop_rubric_echoes(unbacked, rubric, "terms") == 1
+        assert unbacked["red_flags"] == []
