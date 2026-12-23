@@ -28,6 +28,7 @@ dependencies = [
 ppa = "privacy_policy_analyzer.cli:main"
 ppa-server = "privacy_policy_analyzer.server:main"
 ppa-bench = "privacy_policy_analyzer.bench:main"
+ppa-watch = "privacy_policy_analyzer.watch:main"
 
 [project.optional-dependencies]
 server = [

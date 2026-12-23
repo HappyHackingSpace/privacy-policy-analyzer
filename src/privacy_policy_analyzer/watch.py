@@ -1,0 +1,214 @@
+"""Re-check a list of sites and announce policy changes as an Atom feed and/or a webhook.
+
+Run it from cron: each run analyzes every site with the cache on, so unchanged
+documents cost no LLM calls, and only documents whose text changed since the
+previous run produce an entry.
+
+    ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa
+"""
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree as ET
+
+import click
+import requests
+
+from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.cache import AnalysisCache
+from privacy_policy_analyzer.discovery import DOC_TYPES
+from privacy_policy_analyzer.models import AnalyzerError
+
+__all__ = ["change_entry", "render_atom", "watch_sites"]
+
+# Enough history for a feed reader that polls daily; older entries fall off.
+MAX_FEED_ENTRIES = 100
+OUTBOX_NAME = "watch-webhook-outbox.json"
+# Characters XML 1.0 forbids; ElementTree escapes markup but writes these through.
+_XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _xml_safe(text: str) -> str:
+    return _XML_INVALID.sub("", text)
+
+
+_LISTED = 5
+
+
+def change_entry(site: str, result_dict: dict[str, Any]) -> dict[str, Any] | None:
+    """Feed entry for a detailed report, or None unless its text changed since the last run."""
+    changes = result_dict.get("changes") or {}
+    if not changes.get("changed"):
+        return None
+    return {
+        "site": site,
+        "doc_type": result_dict["doc_type"],
+        "document_url": result_dict["resolved_url"],
+        "grade": result_dict.get("grade"),
+        "previous_grade": changes.get("previous_grade"),
+        "added_count": changes.get("added_count", 0),
+        "removed_count": changes.get("removed_count", 0),
+        "added": changes.get("added", [])[:_LISTED],
+        "removed": changes.get("removed", [])[:_LISTED],
+        "seen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
+def _title(entry: dict[str, Any]) -> str:
+    grade = entry["grade"] or "?"
+    if entry["previous_grade"] and entry["previous_grade"] != grade:
+        grade = f"{entry['previous_grade']} to {grade}"
+    return f"{entry['site']} {entry['doc_type']} changed (grade {grade}): +{entry['added_count']} / -{entry['removed_count']} sentences"
+
+
+def render_atom(entries: list[dict[str, Any]]) -> str:
+    """Atom feed, newest first. Built with ElementTree so policy text is always escaped."""
+    ns = "http://www.w3.org/2005/Atom"
+    feed = ET.Element("feed", xmlns=ns)
+    ET.SubElement(feed, "title").text = "Policy changes"
+    ET.SubElement(feed, "id").text = "urn:ppa:watch"
+    ET.SubElement(feed, "updated").text = (
+        entries[0]["seen_at"]
+        if entries
+        else datetime.now(timezone.utc).isoformat(timespec="seconds")
+    )
+    for e in entries:
+        node = ET.SubElement(feed, "entry")
+        ET.SubElement(node, "title").text = _xml_safe(_title(e))
+        ET.SubElement(node, "id").text = _xml_safe(
+            f"urn:ppa:{e['doc_type']}:{e['document_url']}:{e['seen_at']}"
+        )
+        ET.SubElement(node, "updated").text = e["seen_at"]
+        ET.SubElement(node, "link", href=_xml_safe(e["document_url"]))
+        lines = [f"+ {s}" for s in e["added"]] + [f"- {s}" for s in e["removed"]]
+        ET.SubElement(node, "summary").text = _xml_safe("\n".join(lines))
+    return ET.tostring(feed, encoding="unicode", xml_declaration=True)
+
+
+def _update_feed(path: Path, new: list[dict[str, Any]]) -> None:
+    # Entries live in a JSON sidecar so the feed can be re-rendered without parsing XML.
+    store = path.with_suffix(path.suffix + ".json")
+    old = json.loads(store.read_text()) if store.exists() else []
+    entries = (list(reversed(new)) + old)[:MAX_FEED_ENTRIES]
+    store.write_text(json.dumps(entries, ensure_ascii=False, indent=1))
+    path.write_text(render_atom(entries))
+
+
+def watch_sites(
+    sites: list[str],
+    doc_types: list[str],
+    *,
+    model: str | None = None,
+    cache: AnalysisCache,
+) -> tuple[list[dict], list[dict]]:
+    """Analyze every site and document type; return (change entries, errors)."""
+    entries: list[dict] = []
+    errors: list[dict] = []
+    for site in sites:
+        for doc_type in doc_types:
+            try:
+                result = analyze(site, doc_type=doc_type, model=model, cache=cache)
+            except AnalyzerError as exc:
+                errors.append({"site": site, "doc_type": doc_type, **exc.to_dict()})
+                continue
+            except Exception as exc:  # noqa: BLE001
+                # One site's model or network failure must not abort the run: the sites
+                # before it already stored their new versions, so their changes would be lost.
+                reason = f"{type(exc).__name__}: {exc}"
+                errors.append(
+                    {
+                        "site": site,
+                        "doc_type": doc_type,
+                        "status": "error",
+                        "reason": reason,
+                    }
+                )
+                continue
+            if entry := change_entry(site, result.to_dict(report="detailed")):
+                entries.append(entry)
+    return entries, errors
+
+
+@click.command()
+@click.argument("sites_file", type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--doc-type",
+    type=click.Choice([*DOC_TYPES, "both"]),
+    default="both",
+    help="Documents to watch.",
+)
+@click.option(
+    "--model", default=None, help="LLM model name (default: $OPENAI_MODEL or gpt-4o)."
+)
+@click.option(
+    "--feed",
+    type=click.Path(dir_okay=False),
+    default=None,
+    help="Atom feed file to prepend changes to.",
+)
+@click.option(
+    "--webhook",
+    default=None,
+    help="URL to POST each run's changes to as JSON (only when something changed).",
+)
+@click.option(
+    "--cache-dir",
+    type=click.Path(file_okay=False),
+    default=None,
+    help="Cache directory (holds the last-seen versions).",
+)
+def main(
+    sites_file: str,
+    doc_type: str,
+    model: str | None,
+    feed: str | None,
+    webhook: str | None,
+    cache_dir: str | None,
+) -> None:
+    """Re-check the sites in SITES_FILE (one per line, # comments) and report changed policies."""
+    sites = [
+        s
+        for line in Path(sites_file).read_text().splitlines()
+        if (s := line.split("#", 1)[0].strip())
+    ]
+    doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
+    cache = AnalysisCache(cache_dir)
+    entries, errors = watch_sites(sites, doc_types, model=model, cache=cache)
+    if feed:
+        _update_feed(Path(feed), entries)
+    webhook_error = (
+        _deliver(webhook, entries, cache.directory / OUTBOX_NAME) if webhook else None
+    )
+    out = {"changes": entries, "errors": errors}
+    if webhook_error:
+        out["webhook_error"] = webhook_error
+    click.echo(json.dumps(out, ensure_ascii=False, indent=2))
+    if webhook_error:
+        raise SystemExit(1)
+
+
+def _deliver(webhook: str, entries: list[dict], outbox: Path) -> str | None:
+    """POST pending and new changes; on failure keep them for the next run.
+
+    The new versions are already stored, so a change the webhook missed would
+    otherwise never be reported again.
+    """
+    pending = json.loads(outbox.read_text()) if outbox.exists() else []
+    changes = pending + entries
+    if not changes:
+        return None
+    try:
+        requests.post(webhook, json={"changes": changes}, timeout=15).raise_for_status()
+    except requests.RequestException as exc:
+        outbox.parent.mkdir(parents=True, exist_ok=True)
+        outbox.write_text(json.dumps(changes, ensure_ascii=False))
+        return f"{type(exc).__name__}: {exc}; {len(changes)} change(s) kept for the next run"
+    outbox.unlink(missing_ok=True)
+    return None
+
+
+if __name__ == "__main__":
+    main()

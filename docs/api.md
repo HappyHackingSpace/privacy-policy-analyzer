@@ -287,6 +287,24 @@ ToS;DR queries are spaced by `--pause` seconds (default 2) and retried with back
 Results are cached like any other run, so re-running after a model or prompt change only re-analyzes
 what changed.
 
+## Watching for changes
+
+`ppa-watch` re-checks a list of sites (one per line, `#` comments) and reports the documents whose text
+changed since its previous run:
+
+```bash
+uv run ppa-watch sites.txt                                   # prints {"changes": [...], "errors": [...]}
+uv run ppa-watch sites.txt --doc-type terms --feed changes.xml --webhook https://hooks.example.com/ppa
+```
+
+Each change entry has `site`, `doc_type`, `document_url`, `grade`, `previous_grade`, `added_count`,
+`removed_count`, up to five `added` and `removed` sentences, and `seen_at`. The first run for a document
+only records it. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
+sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything changed. If the webhook
+fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
+with status 1. A site that fails (fetch, model, or key errors) is listed under `errors` without stopping
+the others. The last-seen versions live in the cache, so keep `--cache-dir` the same between runs.
+
 ## HTTP API
 
 Install the optional extra and start the server:
