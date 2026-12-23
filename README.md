@@ -36,6 +36,8 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   neutral ≥ 4, bad ≥ 2, blocker < 2) and the grade follows
   [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), so grades
   are comparable with theirs. Categories the text never mentions are left out, not counted against it.
+- **ToS;DR second opinion**: `--tosdr` adds the site's community grade from [ToS;DR](https://tosdr.org)
+  (CC BY-SA 3.0, attributed and linked in the output) next to ours. Only the domain is sent.
 - **Content-hash cache**: per-chunk LLM results are cached by a hash of the normalized policy text plus
   model, rubric, prompt version, and chunking, so re-running an unchanged policy costs nothing and any
   policy or prompt change re-scores automatically. Discovered document URLs are remembered for 30 days
@@ -238,6 +240,7 @@ uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunk
 - `--no-discover`: Analyze the given URL without discovery.
 - `--chunk-size` *(default: 10000)* and `--chunk-overlap` *(default: 350)*.
 - `--json`: Print only the JSON report (for scripting/piping).
+- `--tosdr`: Add `"tosdr": {"service", "grade", "comprehensively_reviewed", "url", "attribution"}` (or `null`).
 - `--no-cache`: Ignore and do not update the cache. `--cache-dir DIR` picks another cache location.
 - `--max-chunks` *(default: 30)*: Hard cap; tail chunks are merged to keep requests bounded.
 - `--report` *(default: `summary`)*: `summary` | `detailed` | `full`.
