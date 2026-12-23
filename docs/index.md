@@ -15,7 +15,7 @@ every finding.
 - **Change Tracking**: Reports which sentences changed since the last run, with the previous grade
 - **Named Clauses**: Specific practices such as selling data, training AI on your content, or forced
   arbitration, each reported only with a verified quote and the GDPR, CCPA, or unfair-terms provision it
-  touches
+  touches. The terms clauses cover all eight CLAUDETTE unfair-clause categories
 - **GDPR, CCPA and LGPD Checklists**: Checks a privacy policy for the information GDPR Articles 13 and 14, the
   CCPA/CPRA, and (opt-in with `--law`) Brazil's LGPD require
 - **Third Parties and GPC**: Lists trackers the homepage loads that the policy never names, and whether the

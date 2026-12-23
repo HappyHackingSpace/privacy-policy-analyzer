@@ -292,13 +292,23 @@ or grade.
 | `does_not_sell_data` | good | `no_refunds` | bad |
 | `account_and_data_deletion` | good | `user_keeps_ownership` | good |
 | `breach_notification` | good | `notice_before_changes` | good |
+| | | `limits_liability` | bad |
+| | | `removes_content_without_reason` | bad |
+| | | `distant_court` | bad |
+| | | `foreign_governing_law` | neutral |
+| | | `agreement_by_use` | neutral |
+
+The terms clauses cover all eight unfair-clause categories of CLAUDETTE (the LexGLUE UNFAIR-ToS labels):
+arbitration, unilateral change, content removal, jurisdiction, choice of law, limitation of liability,
+unilateral termination, and contract by using.
 
 Each clause also carries `law`, the provision it touches, where there is a clear one. For privacy
 policies that is a GDPR article or a CCPA section (for example `sells_personal_data`: Civ. Code §
 1798.120, the right to opt out of sale; `keeps_data_indefinitely`: GDPR Art. 5(1)(e), storage
 limitation). For terms it is the point of the EU Unfair Terms Directive 93/13/EEC Annex that lists the
-clause as possibly unfair: 1(q) for `binding_arbitration` and `class_action_waiver`, 1(j) for
-`changes_without_notice`, 1(g) for `terminate_without_reason`, and 1(h) for `auto_renewal`. The Annex is
+clause as possibly unfair: 1(q) for `binding_arbitration`, `class_action_waiver` and `distant_court`, 1(b) for
+`limits_liability`, 1(j) for `changes_without_notice`, 1(g) for `terminate_without_reason`, and 1(h)
+for `auto_renewal`. The Annex is
 an indicative list, so a listed clause may be unfair, depending on the contract and country. Clauses with
 no single obvious provision, such as AI training, have `law: null`. The full mapping is `CLAUSE_LAW` in
 `clauses.py`; it is a pointer for readers, not legal advice.

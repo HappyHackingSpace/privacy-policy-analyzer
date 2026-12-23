@@ -33,8 +33,8 @@ _POINT_EDIT = "https://edit.tosdr.org/points/{id}"
 _CASE_PAGE = "https://edit.tosdr.org/cases/{id}"
 
 # Named clauses that say the same as a ToS;DR case. Clauses without a clear counterpart
-# (selling data, indefinite retention, breach notice, broad license, auto-renewal) are left
-# out: a loose match would send curators wrong suggestions.
+# (selling data, indefinite retention, breach notice, broad license, auto-renewal, governing
+# law, agreement by use) are left out: a loose match would send curators wrong suggestions.
 TOSDR_CASES: dict[str, dict[str, int]] = {
     "privacy": {
         "shares_for_targeted_ads": 220,  # Your personal data is used to employ targeted third-party advertising
@@ -54,6 +54,9 @@ TOSDR_CASES: dict[str, dict[str, int]] = {
         "no_refunds": 398,  # This service has a no refund policy with some exceptions
         "user_keeps_ownership": 183,  # You maintain ownership of your content
         "notice_before_changes": 122,  # The terms may be changed at any time, but you will receive notification of the changes
+        "limits_liability": 293,  # The service assumes no liability for any damages the user incurs
+        "removes_content_without_reason": 202,  # Specific content can be deleted without reason and may be removed without prior notice
+        "distant_court": 163,  # The court of law governing the terms is in location X
     },
 }
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.;:!?)])")

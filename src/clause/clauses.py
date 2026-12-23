@@ -38,6 +38,11 @@ CLAUSES: Final[dict[str, dict[str, tuple[str, str, str]]]] = {
         "no_refunds": ("bad", "No refunds", "payments are non-refundable"),
         "user_keeps_ownership": ("good", "You keep ownership of your content", "users keep ownership of the content they create or upload"),
         "notice_before_changes": ("good", "Gives notice before changes", "users get advance notice of material changes to the terms"),
+        "limits_liability": ("bad", "Limits its liability to you", "the provider excludes or caps its liability for losses, damages, or failing to deliver the service"),
+        "removes_content_without_reason": ("bad", "Can remove your content without reason", "the provider may delete or remove user content at its discretion or without reason"),
+        "distant_court": ("bad", "Disputes go to a court of its choosing", "disputes must be brought in specific courts chosen by the provider rather than where the user lives"),
+        "foreign_governing_law": ("neutral", "Picks the law that governs", "the terms are governed by the law of a named country or state"),
+        "agreement_by_use": ("neutral", "Using the service means agreeing", "simply accessing or using the service counts as accepting the terms"),
     },
 }
 
@@ -64,6 +69,8 @@ CLAUSE_LAW: Final[dict[str, dict[str, str]]] = {
         "changes_without_notice": _UNFAIR_TERMS.format("j"),
         "terminate_without_reason": _UNFAIR_TERMS.format("g"),
         "auto_renewal": _UNFAIR_TERMS.format("h"),
+        "limits_liability": _UNFAIR_TERMS.format("b"),
+        "distant_court": _UNFAIR_TERMS.format("q"),
     },
 }
 
