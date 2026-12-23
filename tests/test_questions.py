@@ -193,3 +193,26 @@ def test_a_cut_off_reply_is_a_reply_limit_error(monkeypatch, site):
         questions.main, ["example.com", "Do they sell my data?", "--model", "m"]
     )
     assert out.exit_code == 1 and json.loads(out.stdout)["reason"] == "reply_limit"
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "sell your personal information to anyone",
+        "we never rent it to data brokers",
+        "rent it to data brokers.",
+    ],
+)
+def test_quotes_cut_from_a_negated_sentence_are_rejected(site, quote):
+    site({"addressed": True, "verdict": "yes", "answer": "They sell it.", "quotes": [quote]})
+    result = questions.ask("https://example.com", "Do they sell my data?", model="m")
+    if "never" in quote:
+        assert result["found"] is True
+    else:
+        assert result["found"] is False and result["rejected_quotes"] == 1
+
+
+def test_a_partial_quote_from_a_plain_sentence_is_kept(site):
+    site({"addressed": True, "verdict": "yes", "answer": "24 months.", "quotes": ["keep account data for 24 months"]})
+    result = questions.ask("https://example.com", "How long do they keep my data?", model="m")
+    assert result["found"] is True and result["quotes"] == ["keep account data for 24 months"]

@@ -17,7 +17,7 @@ import click
 from privacy_policy_analyzer import analysis
 from privacy_policy_analyzer.cache import AnalysisCache
 from privacy_policy_analyzer.discovery import DOC_TYPES, get_profile
-from privacy_policy_analyzer.evidence import is_verbatim
+from privacy_policy_analyzer.evidence import _normalized_source, is_verbatim, normalize
 from privacy_policy_analyzer.models import AnalysisError, AnalyzerError
 from privacy_policy_analyzer.prompts import _EXCERPT_TAG
 
@@ -26,6 +26,10 @@ __all__ = ["ask", "select_passages", "VERDICTS"]
 VERDICTS = ("yes", "no", "partly")
 
 _ELLIPSIS = re.compile(r"\.\.\.|\u2026")
+# Matched against normalized (casefolded, apostrophe-folded) text.
+NEGATION_PATTERN = r"\b(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|without|cannot)\b|n't"
+_NEGATION = re.compile(NEGATION_PATTERN)
+_SENTENCE_END = re.compile(r"[.!?;]")
 _WORD = re.compile(r"[^\W\d_]{3,}")
 # Common words that say nothing about which passage answers the question.
 _STOP = frozenset(
@@ -104,6 +108,28 @@ def _fenced(passage: str) -> str:
     )
 
 
+def _drops_negation(quote: str, text: str) -> bool:
+    """True if every place ``quote`` occurs, its sentence has a negation the quote leaves out.
+
+    "sell your personal information" verifies against "We do not sell your personal
+    information", and would back a "yes"; a whole-sentence rule would instead reject
+    good quotes wherever a heading runs into the sentence after it.
+    """
+    q = normalize(quote).strip("\"' ").rstrip(" .!?;:,")
+    if not q or _NEGATION.search(q):
+        return False
+    src = _normalized_source(text)
+    start = src.find(q)
+    while start >= 0:
+        end = start + len(q)
+        left = max(src.rfind(c, 0, start) for c in ".!?;") + 1
+        stop = _SENTENCE_END.search(src, end)
+        if not _NEGATION.search(src[left:start] + " " + src[end : stop.start() if stop else len(src)]):
+            return False
+        start = src.find(q, start + 1)
+    return True
+
+
 def ask(
     url: str,
     question: str,
@@ -167,10 +193,12 @@ def ask(
         else []
     )
     quotes = [q.strip() for q in quotes if isinstance(q, str) and q.strip()]
-    # A gap can drop a "not" and still match, which would flip a yes/no answer: whole sentences only.
+    # A gap, or cutting the sentence short, can drop a "not" and flip a yes/no answer.
     verified = list(
         dict.fromkeys(
-            q for q in quotes if not _ELLIPSIS.search(q) and is_verbatim(q, text)
+            q
+            for q in quotes
+            if not _ELLIPSIS.search(q) and is_verbatim(q, text) and not _drops_negation(q, text)
         )
     )
     found = reply.get("addressed") is True and bool(verified)

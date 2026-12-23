@@ -447,8 +447,9 @@ answer = ask("signal.org", "How long do they keep my messages?")
 
 It finds the document like `ppa` does, picks the passages that share the most words with the question
 (TF-IDF, no extra model or index), and asks the model to answer from those passages with verbatim quotes.
-Each quote must be a whole sentence (a quote shortened with `...` is rejected, since a gap could
-skip a "not") and is checked against the whole document, like [evidence](#evidence-verification). The output is
+Each quote must be one unbroken passage: a quote shortened with `...` is rejected, since a gap could skip
+a "not", and so is a quote cut from a sentence whose negation ("not", "never", "without", ...) it leaves
+out. Quotes are checked against the whole document, like [evidence](#evidence-verification). The output is
 `{"status", "question", "doc_type", "url", "resolved_url", "model", "found", "verdict", "answer",
 "quotes", "rejected_quotes"}`:
 
