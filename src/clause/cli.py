@@ -34,7 +34,7 @@ from clause.tosdr import lookup_tosdr
 @click.option("--model", default=lambda: os.getenv("OPENAI_MODEL", "gpt-4o"), help="LLM model name.")
 @click.option("--chunk-size", default=10000, type=int, help="Character-based chunk size.")
 @click.option("--chunk-overlap", default=350, type=int, help="Overlap between chunks.")
-@click.option("--max-chunks", default=30, type=int, help="Hard cap for analyzed chunks.")
+@click.option("--max-chunks", default=30, type=click.IntRange(min=1), help="Hard cap for analyzed chunks.")
 @click.option("--report", type=click.Choice(["summary", "detailed", "full"]), default="summary", help="Report detail level.")
 @click.option("--fetch", "fetch_method", type=click.Choice(["auto", "http", "selenium"]), default="auto", help="Fetch method preference.")
 @click.option("--source", type=click.Choice(SOURCES), default="site", help="Document text from the site, from Open Terms Archive (ota), or OTA with the site as fallback (auto).")
