@@ -1,4 +1,5 @@
-"""On-disk cache for discovered document URLs and per-chunk LLM results.
+"""On-disk cache for discovered document URLs, per-chunk LLM results, and the
+last-seen version of each document.
 
 Policies change rarely, so re-scoring identical text wastes money and time.
 LLM results are keyed by a hash of the normalized document text together with
@@ -109,3 +110,12 @@ class AnalysisCache:
 
     def set_results(self, key: str, results: list[dict[str, Any]]) -> None:
         self._cache.set(key, results)
+
+    # --- last-seen document version, for change tracking ---
+
+    def get_snapshot(self, document_url: str, doc_type: str) -> dict[str, Any] | None:
+        value = self._cache.get(f"snapshot:{doc_type}:{_site_key(document_url)}")
+        return value if isinstance(value, dict) else None
+
+    def set_snapshot(self, document_url: str, doc_type: str, snapshot: dict[str, Any]) -> None:
+        self._cache.set(f"snapshot:{doc_type}:{_site_key(document_url)}", snapshot)

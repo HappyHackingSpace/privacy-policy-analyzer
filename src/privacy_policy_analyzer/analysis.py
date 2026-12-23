@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from datetime import datetime, timezone
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -15,6 +16,7 @@ from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_random_exponential
 
 from privacy_policy_analyzer.cache import AnalysisCache, content_hash
+from privacy_policy_analyzer.changes import diff_texts
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
 from privacy_policy_analyzer.evidence import verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
@@ -190,7 +192,8 @@ def analyze(
             ``resolve_start``, ``resolved``, ``fetch_start``, ``fetched``,
             ``analyze_start``, ``analyzed``.
         cache: Optional ``AnalysisCache``. When given, the discovered document
-            URL and the per-chunk LLM results are reused for unchanged text.
+            URL and the per-chunk LLM results are reused for unchanged text, and
+            the result reports what changed since the previous run.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
@@ -299,6 +302,9 @@ def analyze(
         raise AnalysisError("no_valid_scores", url, resolved_url)
 
     agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
+    changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg) if cache else None
+    if changes is not None:
+        _emit("changes", changes)
     return AnalysisResult(
         url=url,
         resolved_url=resolved_url,
@@ -310,6 +316,7 @@ def analyze(
         valid_chunks=len(results),
         aggregate=agg,
         chunk_results=results,
+        changes=changes,
         timings={
             "discovery": discovery_time,
             "fetch": fetch_time,
@@ -317,3 +324,44 @@ def analyze(
             "total": total_time,
         },
     )
+
+
+def _track_changes(
+    cache: AnalysisCache,
+    document_url: str,
+    doc_type: str,
+    text: str,
+    digest: str,
+    aggregate: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Compare with the last-seen version of this document and remember this one.
+
+    Returns None on the first run for a document, otherwise a dict with
+    ``changed``, ``since`` (when the previous version was seen), and, when the
+    text changed, the previous score/grade plus added and removed sentences.
+    """
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    previous = cache.get_snapshot(document_url, doc_type)
+    if previous and previous.get("sha256") == digest:
+        return {"changed": False, "since": previous.get("seen_at")}
+    cache.set_snapshot(
+        document_url,
+        doc_type,
+        {
+            "sha256": digest,
+            "text": text,
+            "seen_at": now,
+            "overall_score": aggregate.get("overall_score"),
+            "grade": aggregate.get("grade"),
+        },
+    )
+    if not previous:
+        return None
+    return {
+        "changed": True,
+        "since": previous.get("seen_at"),
+        "previous_sha256": previous.get("sha256"),
+        "previous_overall_score": previous.get("overall_score"),
+        "previous_grade": previous.get("grade"),
+        **diff_texts(previous.get("text", ""), text),
+    }

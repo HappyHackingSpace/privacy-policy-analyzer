@@ -41,6 +41,9 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   policy or prompt change re-scores automatically. Discovered document URLs are remembered for 30 days
   (and rediscovered if they stop working). Stored as JSON under `~/.cache/privacy-policy-analyzer`
   (override with `PPA_CACHE_DIR` or `--cache-dir`; disable with `--no-cache`).
+- **Change tracking**: with the cache on, each run compares the document with the version seen last time.
+  When the text changed, the report's `changes` lists the added and removed sentences (whitespace and
+  re-wrapping ignored) with the previous score and grade, so you see *what* changed and whether it got worse.
 - **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type.
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.
@@ -242,7 +245,9 @@ uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunk
 ## Output
 
 - Every report carries `doc_type`, `content_sha256` (hash of the normalized text, usable as a version id),
-  and `cached`.
+  and `cached`. From the second cached run on, it also carries `changes`: `changed`, `since`, and for a
+  changed document `previous_overall_score`, `previous_grade`, `added_count`, `removed_count` (plus the
+  `added` / `removed` sentences in `detailed` and `full`).
 - **summary**: overall score, grade, confidence, top strengths/risks, red-flags count.
 - **detailed**: adds per-category scores (0–10) with their point class, rationales, verified evidence quotes (up to 3 per
   category), deduped red flags, recommendations, and `evidence_check` (`verified` / `rejected` quote counts).

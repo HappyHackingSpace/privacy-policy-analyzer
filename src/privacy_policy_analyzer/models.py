@@ -58,6 +58,9 @@ class AnalysisResult:
         content_sha256: Hash of the normalized document text; changes when the
             policy changes, so it doubles as a version identifier.
         cached: True when the LLM results came from the cache.
+        changes: None on the first cached run of a document; otherwise whether
+            the text changed since the previous run and, if so, the previous
+            score/grade and the added/removed sentences.
     """
 
     url: str
@@ -72,6 +75,7 @@ class AnalysisResult:
     doc_type: str = "privacy"
     content_sha256: str = ""
     cached: bool = False
+    changes: dict[str, Any] | None = None
 
     @property
     def overall_score(self) -> float:
@@ -134,6 +138,12 @@ class AnalysisResult:
             "chunks": self.num_chunks,
             "valid_chunks": self.valid_chunks,
         }
+        if self.changes is not None:
+            base_info["changes"] = (
+                {k: v for k, v in self.changes.items() if k not in ("added", "removed")}
+                if report == "summary"
+                else self.changes
+            )
         if report == "summary":
             return {
                 **base_info,
