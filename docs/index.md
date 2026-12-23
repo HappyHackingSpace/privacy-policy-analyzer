@@ -1,6 +1,6 @@
-# Privacy Policy Analyzer
+# Clause
 
-Welcome to the **Privacy Policy Analyzer** - an AI-powered tool designed to help you understand
+Welcome to the **Clause** - an AI-powered tool designed to help you understand
 and analyze privacy policies and terms of service with ease.
 
 ## 🚀 Features
@@ -15,11 +15,11 @@ and analyze privacy policies and terms of service with ease.
 - **Change Tracking**: Reports which sentences changed since the last run, with the previous grade
 - **GDPR Checklist**: Checks a privacy policy for the information GDPR Articles 13 and 14 require
 - **ToS;DR Cross-check**: Shows the community ToS;DR grade next to the analyzer's own
-- **HTTP API and Browser Extension**: `ppa-server` with SSRF protection, and a Manifest V3 extension on top
+- **HTTP API and Browser Extension**: `clause serve` with SSRF protection, and a Manifest V3 extension on top
 
 ## 🎯 What It Does
 
-The Privacy Policy Analyzer helps you:
+The Clause helps you:
 
 - **Extract Key Information**: Automatically identify data collection practices, sharing policies,
   and user rights
@@ -33,8 +33,8 @@ The Privacy Policy Analyzer helps you:
 
 ```bash
 # Clone the repository
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 
 # Using uv (recommended)
 uv sync
@@ -47,18 +47,18 @@ pip install -e .
 
 ```bash
 # Analyze a homepage URL: auto-discovery will attempt to resolve a policy page
-uv run ppa https://example.com
+uv run clause https://example.com
 
 # Terms of service, or both documents
-uv run ppa https://example.com --doc-type terms
-uv run ppa https://example.com --doc-type both --json
+uv run clause https://example.com --doc-type terms
+uv run clause https://example.com --doc-type both --json
 
 # Analyze a known policy URL directly
-uv run ppa https://example.com/privacy-policy --no-discover
+uv run clause https://example.com/privacy-policy --no-discover
 ```
 
 ```python
-from privacy_policy_analyzer import analyze
+from clause import analyze
 
 result = analyze("https://example.com", doc_type="terms")
 print(result.grade, result.overall_score)
@@ -88,7 +88,7 @@ Each dimension is scored on a **0–10 scale**, then combined with weights to pr
 - **Multiple Report Levels**: Select `summary`, `detailed`, or `full` output.  
 - **Model Override**: Use `--model` or the `OPENAI_MODEL` environment variable to select your OpenAI model.  
 - **Second Opinion**: Add `--tosdr` to compare with the site's ToS;DR grade.  
-- **HTTP API**: `uv sync --extra server && uv run ppa-server`; see the [API reference](api.md#http-api).  
+- **HTTP API**: `uv sync --extra server && uv run clause serve`; see the [API reference](api.md#http-api).  
 
 ## 📚 Documentation
 
@@ -106,8 +106,8 @@ This project is licensed under the MIT License - see the [LICENSE](../LICENSE) f
 
 ## 🆘 Support
 
-- **Issues**: Report bugs or request features on [GitHub Issues](https://github.com/HappyHackingSpace/privacy-policy-analyzer/issues)
-- **Discussions**: Join our community discussions on [GitHub Discussions](https://github.com/HappyHackingSpace/privacy-policy-analyzer/discussions)
+- **Issues**: Report bugs or request features on [GitHub Issues](https://github.com/HappyHackingSpace/clause/issues)
+- **Discussions**: Join our community discussions on [GitHub Discussions](https://github.com/HappyHackingSpace/clause/discussions)
 - **Discord**: Join our [Happy Hacking Space Discord](https://discord.gg/happyhackingspace)
 
 ---

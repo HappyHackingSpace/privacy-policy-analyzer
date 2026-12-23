@@ -1,6 +1,6 @@
 """MCP server: lets AI assistants check a site's privacy policy or terms as a tool.
 
-Installed as ``ppa-mcp`` (``pip install "privacy-policy-analyzer[mcp]"``, Python 3.11+) and
+Run as ``clause mcp`` (needs the ``mcp`` extra and Python 3.11+) and
 spoken to over stdio. The URL comes from a model that may have read hostile text, so
 by default only public addresses are fetched, as in the HTTP API.
 """
@@ -13,14 +13,14 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from privacy_policy_analyzer import __version__
-from privacy_policy_analyzer.analysis import analyze
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.fetching import set_public_only
-from privacy_policy_analyzer.models import AnalyzerError
-from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
-from privacy_policy_analyzer.questions import ask
-from privacy_policy_analyzer.tosdr import lookup_tosdr
+from clause import __version__
+from clause.analysis import analyze
+from clause.cache import AnalysisCache
+from clause.fetching import set_public_only
+from clause.models import AnalyzerError
+from clause.netguard import UnsafeURLError, ensure_public_url
+from clause.questions import ask
+from clause.tosdr import lookup_tosdr
 
 __all__ = ["create_server", "main"]
 
@@ -37,7 +37,7 @@ _ERRORS = {
     "no_chunks": "The document had no analyzable text.",
     "not_in_ota": "Open Terms Archive does not track this document.",
     "no_valid_scores": "The model returned no usable scores.",
-    "reply_limit": "Every model reply hit the token limit; the server needs a higher PPA_MAX_REPLY_TOKENS.",
+    "reply_limit": "Every model reply hit the token limit; the server needs a higher CLAUSE_MAX_REPLY_TOKENS.",
 }
 
 
@@ -121,7 +121,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
 @click.option(
     "--allow-private",
     is_flag=True,
-    default=lambda: os.getenv("PPA_ALLOW_PRIVATE") == "1",
+    default=lambda: os.getenv("CLAUSE_ALLOW_PRIVATE") == "1",
     help="Also fetch private and local addresses (only for trusted, local use).",
 )
 def main(allow_private: bool) -> None:

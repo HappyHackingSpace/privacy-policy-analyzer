@@ -2,14 +2,14 @@
 
 import pytest
 
-from privacy_policy_analyzer import TERMS_SCORING_WEIGHTS, aggregate_chunk_results
-from privacy_policy_analyzer.discovery import (
+from clause import TERMS_SCORING_WEIGHTS, aggregate_chunk_results
+from clause.discovery import (
     _collect_link_candidates,
     _pick_best_verified_candidate,
     get_profile,
     resolve_document_url,
 )
-from privacy_policy_analyzer.prompts import build_user_prompt
+from clause.prompts import build_user_prompt
 
 FOOTER = """
 <footer>
@@ -77,14 +77,14 @@ def test_terms_aggregation_ignores_unaddressed_categories():
     ],
 )
 def test_terms_patterns_accept_unhyphenated_urls(url):
-    from privacy_policy_analyzer.discovery import _get_url_priority
+    from clause.discovery import _get_url_priority
 
     assert _get_url_priority(url, get_profile("terms")) <= 1
 
 
 def test_netflix_footer_picks_terms_of_use_over_privacy(monkeypatch):
-    from privacy_policy_analyzer import discovery
-    from privacy_policy_analyzer.discovery import _pick_best_verified_candidate
+    from clause import discovery
+    from clause.discovery import _pick_best_verified_candidate
 
     monkeypatch.setattr(discovery, "_light_verify", lambda url: False)
 
@@ -119,7 +119,7 @@ def test_unaddressed_terms_categories_do_not_count_as_zero():
 
 
 def test_wikipedia_footer_picks_the_privacy_policy_not_the_donor_policy(monkeypatch):
-    from privacy_policy_analyzer import discovery
+    from clause import discovery
 
     monkeypatch.setattr(discovery, "_light_verify", lambda url: False)
     base = "https://foundation.wikimedia.org/wiki/Special:MyLanguage/Policy:"
@@ -134,6 +134,6 @@ def test_wikipedia_footer_picks_the_privacy_policy_not_the_donor_policy(monkeypa
 
 @pytest.mark.parametrize("url", ["https://w.example/wiki/Policy:Privacy_policy", "https://x.example/data_protection"])
 def test_privacy_patterns_accept_underscores(url):
-    from privacy_policy_analyzer.discovery import _get_url_priority
+    from clause.discovery import _get_url_priority
 
     assert _get_url_priority(url, get_profile("privacy")) <= 3

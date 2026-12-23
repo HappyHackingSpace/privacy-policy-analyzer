@@ -15,20 +15,20 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_random_exponential
 
-from privacy_policy_analyzer.cache import AnalysisCache, content_hash
-from privacy_policy_analyzer.changes import diff_texts
-from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
-from privacy_policy_analyzer.clauses import aggregate_clauses
-from privacy_policy_analyzer.disclosures import aggregate_disclosures
-from privacy_policy_analyzer.gpc import check_gpc
-from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
-from privacy_policy_analyzer.fetching import fetch_policy_text
-from privacy_policy_analyzer.ota import find_ota_document
-from privacy_policy_analyzer.thirdparty import check_third_parties
-from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
-from privacy_policy_analyzer.grading import classify
-from privacy_policy_analyzer.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric
-from privacy_policy_analyzer.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
+from clause.cache import AnalysisCache, content_hash
+from clause.changes import diff_texts
+from clause.discovery import get_profile, resolve_document_url
+from clause.clauses import aggregate_clauses
+from clause.disclosures import aggregate_disclosures
+from clause.gpc import check_gpc
+from clause.evidence import is_verbatim, verify_evidence
+from clause.fetching import fetch_policy_text
+from clause.ota import find_ota_document
+from clause.thirdparty import check_third_parties
+from clause.models import AnalysisError, AnalysisResult, FetchError
+from clause.grading import classify
+from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric
+from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ _GEMINI_MAX_REPLY_TOKENS = 8192
 def _max_reply_tokens(default: int = _MAX_REPLY_TOKENS) -> int:
     # Reasoning models (qwen3, deepseek-r1, gpt-oss on Ollama) spend this budget on hidden
     # thinking before the JSON starts, so they need a larger one.
-    raw = os.getenv("PPA_MAX_REPLY_TOKENS")
+    raw = os.getenv("CLAUSE_MAX_REPLY_TOKENS")
     if not raw:
         return default
     try:
@@ -58,7 +58,7 @@ def _max_reply_tokens(default: int = _MAX_REPLY_TOKENS) -> int:
         value = 0
     if value <= 0:
         # A typo such as "16k" must not fail every chunk (and be retried five times first).
-        logger.warning("PPA_MAX_REPLY_TOKENS=%r is not a positive integer; using %d", raw, default)
+        logger.warning("CLAUSE_MAX_REPLY_TOKENS=%r is not a positive integer; using %d", raw, default)
         return default
     return value
 
@@ -188,7 +188,7 @@ def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
     """One JSON object from the model: Gemini for ``gemini*`` names, else the OpenAI-compatible API.
 
     Raises:
-        ReplyTruncatedError: If the reply hit ``PPA_MAX_REPLY_TOKENS``.
+        ReplyTruncatedError: If the reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
     """
     if model.lower().startswith("gemini"):
         return _complete_json_gemini(system, user, model)
@@ -213,7 +213,7 @@ def analyze_chunk_json(
         The scored and analyzed dictionary if successful, None otherwise.
 
     Raises:
-        ReplyTruncatedError: If the reply hit ``PPA_MAX_REPLY_TOKENS``.
+        ReplyTruncatedError: If the reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
     """
     return complete_json(SYSTEM_SCORER, build_user_prompt(text_chunk, doc_type=doc_type), model)
 

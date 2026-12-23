@@ -1,9 +1,9 @@
 """GDPR Art. 13/14 disclosure checklist (LLM stubbed)."""
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import analysis
-from privacy_policy_analyzer.disclosures import GDPR_DISCLOSURES, aggregate_disclosures
-from privacy_policy_analyzer.prompts import build_user_prompt
+import clause
+from clause import analysis
+from clause.disclosures import GDPR_DISCLOSURES, aggregate_disclosures
+from clause.prompts import build_user_prompt
 
 POLICY = (
     "Example Ltd is the controller; contact us at privacy@example.com. "
@@ -43,7 +43,7 @@ def test_analyze_only_counts_verified_disclosures(monkeypatch):
     _stub(
         monkeypatch,
         {
-            "scores": {k: 7 for k in ppa.SCORING_WEIGHTS},
+            "scores": {k: 7 for k in clause.SCORING_WEIGHTS},
             "rationales": {},
             "disclosures": {
                 "controller_identity_and_contact": "Example Ltd is the controller; contact us at privacy@example.com.",
@@ -64,13 +64,13 @@ def test_analyze_only_counts_verified_disclosures(monkeypatch):
 
 
 def test_terms_analysis_has_no_gdpr_checklist(monkeypatch):
-    _stub(monkeypatch, {"scores": {k: 7 for k in ppa.TERMS_SCORING_WEIGHTS}, "rationales": {}})
+    _stub(monkeypatch, {"scores": {k: 7 for k in clause.TERMS_SCORING_WEIGHTS}, "rationales": {}})
     result = analysis.analyze("https://example.com", model="m", doc_type="terms")
     assert "disclosures" not in result.aggregate
 
 
 def test_summary_carries_coverage_when_checklist_exists():
-    from privacy_policy_analyzer import AnalysisResult
+    from clause import AnalysisResult
 
     agg = {"overall_score": 1.0, "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": []}
     plain = AnalysisResult("u", "r", "m", 1, 1, dict(agg))
@@ -80,7 +80,7 @@ def test_summary_carries_coverage_when_checklist_exists():
 
 
 def test_ccpa_checklist_is_reported_next_to_gdpr():
-    from privacy_policy_analyzer.disclosures import CCPA_DISCLOSURES
+    from clause.disclosures import CCPA_DISCLOSURES
 
     prompt = build_user_prompt("x", doc_type="privacy")
     for key, (ref, _) in CCPA_DISCLOSURES.items():

@@ -2,9 +2,9 @@
 
 import pytest
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import AnalysisCache, analysis
-from privacy_policy_analyzer.changes import diff_texts, split_sentences
+import clause
+from clause import AnalysisCache, analysis
+from clause.changes import diff_texts, split_sentences
 
 V1 = "We collect your email address. We keep data for 30 days.\n\nYou can delete your account at any time."
 V2 = "We collect your email address.  We keep data for 2 years.\n\nYou can delete your account at any time. We may sell data to partners."
@@ -41,7 +41,7 @@ def _stub(monkeypatch, text):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type: {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}},
+        lambda chunk, model, doc_type: {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}},
     )
 
 
@@ -77,7 +77,7 @@ def test_no_change_tracking_without_cache(monkeypatch):
 def test_cli_prints_change_summary(monkeypatch, tmp_path):
     from click.testing import CliRunner
 
-    from privacy_policy_analyzer.cli import main
+    from clause.cli import main
 
     args = ["https://example.com", "--model", "m", "--cache-dir", str(tmp_path)]
     _stub(monkeypatch, V1)

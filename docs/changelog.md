@@ -1,11 +1,19 @@
 # Changelog
 
-All notable changes to the Privacy Policy Analyzer project will be documented in this file.
+All notable changes to the Clause project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+- Renamed the project to Clause: the package is `clause`, and one `clause` command replaces the `ppa-*`
+  commands (`clause <url>`, `clause ask`, `clause serve`, ...).
+- Environment variables are now `CLAUSE_*` (for example `CLAUSE_CACHE_DIR`, `CLAUSE_MAX_REPLY_TOKENS`);
+  `PPA_*` ones are no longer read.
+- The cache moved to `~/.cache/clause`; the old `~/.cache/privacy-policy-analyzer` can be deleted.
+- The HTTP API's client header is now `X-Clause-Client`, so update the extension and server together.
 
 ### Added
 - Auto-discovery of likely privacy policy URLs (common paths, robots/sitemaps, in-page links)

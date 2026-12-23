@@ -1,15 +1,18 @@
-# Privacy Policy Analyzer
+# Clause
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10.11+](https://img.shields.io/badge/python-3.10.11+-blue.svg)](https://www.python.org/downloads/)
-[![GitHub stars](https://img.shields.io/github/stars/HappyHackingSpace/privacy-policy-analyzer.svg)](
-  https://github.com/HappyHackingSpace/privacy-policy-analyzer/stargazers
+[![GitHub stars](https://img.shields.io/github/stars/HappyHackingSpace/clause.svg)](
+  https://github.com/HappyHackingSpace/clause/stargazers
 )
-[![GitHub forks](https://img.shields.io/github/forks/HappyHackingSpace/privacy-policy-analyzer.svg)](
-  https://github.com/HappyHackingSpace/privacy-policy-analyzer/network
+[![GitHub forks](https://img.shields.io/github/forks/HappyHackingSpace/clause.svg)](
+  https://github.com/HappyHackingSpace/clause/network
 )
 
 English · [Kurmancî](README.kmr.md)
+
+**Clause** reads a website's privacy policy and terms of service and grades them, quoting the text behind every
+finding.
 
 Analyze a website's privacy policy and terms of service end-to-end: **auto-discover** the document URL, **fetch** clean text
 (HTTP first, Selenium fallback), **chunk** the content, **evaluate** it via an LLM with a structured rubric,
@@ -20,7 +23,7 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 
 ## Architecture & How It Works
 
-![Privacy Policy Analyzer System Workflow](docs/workflow.svg)
+![Clause System Workflow](docs/workflow.svg)
 
 ## Features
 
@@ -70,8 +73,8 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **Content-hash cache**: per-chunk LLM results are cached by a hash of the normalized policy text plus
   model, rubric, prompt version, and chunking, so re-running an unchanged policy costs nothing and any
   policy or prompt change re-scores automatically. Discovered document URLs are remembered for 30 days
-  (and rediscovered if they stop working). Stored as JSON under `~/.cache/privacy-policy-analyzer`
-  (override with `PPA_CACHE_DIR` or `--cache-dir`; disable with `--no-cache`).
+  (and rediscovered if they stop working). Stored as JSON under `~/.cache/clause`
+  (override with `CLAUSE_CACHE_DIR` or `--cache-dir`; disable with `--no-cache`).
 - **Change tracking**: with the cache on, each run compares the document with the version seen last time.
   When the text changed, the report's `changes` lists the added and removed sentences (whitespace and
   re-wrapping ignored) with the previous score and grade, so you see *what* changed and whether it got worse.
@@ -79,14 +82,17 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.
 - **Configurable chunking**: Paragraph-aware recursive splitting; `--max-chunks` hard cap to control cost/latency.
-- **Simple CLI**: Choose `summary`, `detailed`, or `full` reports.
+- **Simple CLI**: one `clause` command; choose `summary`, `detailed`, or `full` reports.
+- **Fast**: commands start in about a third of a second because the LLM SDKs and Selenium load only when a
+  run needs them; chunks are scored in parallel over one reused connection, and unchanged documents come
+  from the cache with no model calls.
 
 ## Project Layout
 
 ```
-privacy-policy-analyzer/
+clause/
 ├── src/
-│   └── privacy_policy_analyzer/   # Importable core library
+│   └── clause/                    # Importable core library
 │       ├── __init__.py            # Public API (analyze, AnalysisResult, ...)
 │       ├── discovery.py           # Privacy policy URL discovery
 │       ├── fetching.py            # HTTP/trafilatura/Selenium text extraction
@@ -94,7 +100,7 @@ privacy-policy-analyzer/
 │       ├── models.py              # AnalysisResult dataclass and errors
 │       ├── prompts.py             # LLM prompts for analysis
 │       ├── scoring.py             # Scoring weights and aggregation
-│       └── cli.py                 # `ppa` click CLI
+│       └── cli.py                 # `clause` click CLI
 ├── docs/                          # Documentation
 │   ├── index.md
 │   ├── user-guide.md
@@ -126,8 +132,8 @@ privacy-policy-analyzer/
 
 ```bash
 # Clone the repository
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 
 # Install dependencies
 uv sync
@@ -142,8 +148,8 @@ source .venv/bin/activate  # On macOS/Linux
 
 ```bash
 # Clone the repository
-git clone https://github.com/HappyHackingSpace/privacy-policy-analyzer.git
-cd privacy-policy-analyzer
+git clone https://github.com/HappyHackingSpace/clause.git
+cd clause
 
 # Create virtual environment
 python -m venv venv
@@ -171,25 +177,47 @@ GEMINI_API_KEY=AIzaSy*********************
 
 ### CLI quick start (auto-discovery, summary report)
 
-The package installs a `ppa` command:
+The package installs a `clause` command. To use it anywhere without cloning:
+
+```bash
+uv tool install git+https://github.com/HappyHackingSpace/clause
+clause github.com
+```
+
+From a clone:
 
 ```bash
 # Using uv
-uv run ppa https://www.example.com/ --report summary
+uv run clause https://www.example.com/ --report summary
 
 # In an activated environment (uv sync or pip install -e .)
-ppa https://www.example.com/ --report summary
+clause https://www.example.com/ --report summary
 
 # python -m also works
-python -m privacy_policy_analyzer https://www.example.com/
+python -m clause https://www.example.com/
 ```
+
+### Commands
+
+`clause <url>` grades a document; everything else is a subcommand. `clause <command> --help` lists its options.
+
+| Command | What it does |
+| --- | --- |
+| `clause <url>` | Grade a site's privacy policy or terms (`--doc-type privacy\|terms\|both`) |
+| `clause ask <site> "<question>"` | Answer a question from the document, quoting the sentences behind the answer |
+| `clause compare <site> <site> ...` | Line up several sites' grades and named clauses |
+| `clause watch <sites.txt>` | Re-check sites and report changed documents as an Atom feed or webhook |
+| `clause serve` | Run the HTTP API (needs `uv sync --extra server`) |
+| `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`, Python 3.11+) |
+| `clause bench <sites.txt>` | Measure how often our grade agrees with ToS;DR's reviewed grades |
+| `clause tosdr-audit <site>` | Check a site's ToS;DR points against its current text |
 
 ### Library usage
 
 Everything the CLI does is available as an importable API:
 
 ```python
-from privacy_policy_analyzer import analyze, FetchError
+from clause import analyze, FetchError
 
 try:
     result = analyze("https://www.example.com/")  # model defaults to env OPENAI_MODEL or gpt-4o
@@ -210,7 +238,7 @@ Lower-level building blocks are exported too: `resolve_document_url(url, doc_typ
 ### Machine-readable output
 
 ```bash
-ppa https://www.example.com/ --json > report.json
+clause https://www.example.com/ --json > report.json
 ```
 
 `--json` prints only the JSON report (no progress banner or performance summary).
@@ -218,7 +246,7 @@ ppa https://www.example.com/ --json > report.json
 ### Shareable HTML report
 
 ```bash
-ppa https://www.example.com/ --doc-type both --html report.html
+clause https://www.example.com/ --doc-type both --html report.html
 ```
 
 One self-contained page (no scripts, nothing loaded from the network) with the named clauses, categories
@@ -227,7 +255,7 @@ weakest first, and every quote linked to its passage in the document.
 ### Detailed JSON (category scores, rationales, red flags)
 
 ```bash
-uv run ppa https://www.example.com/ --report detailed
+uv run clause https://www.example.com/ --report detailed
 ```
 
 ### Force a specific fetch method
@@ -235,20 +263,20 @@ uv run ppa https://www.example.com/ --report detailed
 - HTTP only (faster/cleaner when available):
 
 ```bash
-uv run ppa https://www.example.com/ --fetch http --report detailed
+uv run clause https://www.example.com/ --fetch http --report detailed
 ```
 
 - Selenium only (for heavily dynamic pages):
 
 ```bash
-uv run ppa https://www.example.com/ --fetch selenium --report detailed
+uv run clause https://www.example.com/ --fetch selenium --report detailed
 ```
 
 ### Terms of service, or both documents
 
 ```bash
-uv run ppa https://www.example.com/ --doc-type terms --report detailed
-uv run ppa https://www.example.com/ --doc-type both --json
+uv run clause https://www.example.com/ --doc-type terms --report detailed
+uv run clause https://www.example.com/ --doc-type both --json
 ```
 
 With `--doc-type both` the output is `{"status": "ok" | "partial" | "error", "url": ..., "documents":
@@ -258,14 +286,14 @@ exit code is 1 only when every document failed.
 ### Skip auto-discovery (analyze a known policy URL as-is)
 
 ```bash
-uv run ppa https://www.example.com/legal/privacy --no-discover --report detailed
+uv run clause https://www.example.com/legal/privacy --no-discover --report detailed
 ```
 
 ### Tuning chunking and cost/latency
 
 ```bash
 # Larger chunks = fewer requests (cheaper/faster), but slightly coarser analysis
-uv run ppa https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunks 30 --report summary
+uv run clause https://example.com --chunk-size 3500 --chunk-overlap 350 --max-chunks 30 --report summary
 ```
 
 ## HTTP API
@@ -274,56 +302,56 @@ For the browser extension and other clients (needs the `server` extra):
 
 ```bash
 uv sync --extra server
-uv run ppa-server --host 127.0.0.1 --port 8000
-curl -H 'X-PPA-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms&report=detailed&tosdr=true"
+uv run clause serve --host 127.0.0.1 --port 8000
+curl -H 'X-Clause-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms&report=detailed&tosdr=true"
 ```
 
 - `GET /v1/analyze?url=&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false` returns the same JSON
-  as the CLI. It needs an `X-PPA-Client` header (any value) so other web pages cannot use a local server.
-  Errors come back as `400` (URL not allowed), `403` (no `X-PPA-Client` header), `422` (bad parameters),
+  as the CLI. It needs an `X-Clause-Client` header (any value) so other web pages cannot use a local server.
+  Errors come back as `400` (URL not allowed), `403` (no `X-Clause-Client` header), `422` (bad parameters),
   `429` (rate limit), or `502` (`detail` holds the usual error payload).
 - `GET /v1/badge.svg?url=&doc_type=privacy|terms` returns an SVG grade badge for READMEs and status pages,
   such as `![privacy policy grade](https://your-server/v1/badge.svg?url=example.com)`. It shows the grade
-  from the site's last analysis started from its homepage (by the API, the CLI, or `ppa-watch` with the
+  from the site's last analysis started from its homepage (by the API, the CLI, or `clause watch` with the
   same cache directory), so a page someone controls on a shared host cannot set the host's badge. It
   never starts an analysis, so it needs no header; a site not analyzed yet shows "not graded".
 - `GET /healthz` returns the status and version.
 - Results come from the content-hash cache when the policy is unchanged. Uncached analyses are limited
-  per client IP (`PPA_RATE_LIMIT`, default 20 per hour; behind a reverse proxy that is the proxy's IP), and
+  per client IP (`CLAUSE_RATE_LIMIT`, default 20 per hour; behind a reverse proxy that is the proxy's IP), and
   all requests share a limit five times higher.
 - Every fetch, including each redirect hop, must resolve to a public address (no loopback, private,
   link-local, or metadata endpoints), and the Selenium fallback is off. DNS is resolved separately for
   the check and the request, so also run an exposed server behind an egress firewall.
-- CORS allows browser-extension origins only. Configure with `PPA_HOST`, `PPA_PORT`, `PPA_CACHE_DIR`.
+- CORS allows browser-extension origins only. Configure with `CLAUSE_HOST`, `CLAUSE_PORT`, `CLAUSE_CACHE_DIR`.
 
 ## Benchmark
 
-`uv run ppa-bench benchmarks/tosdr_sites.txt` compares the analyzer's grades with ToS;DR's
+`uv run clause bench benchmarks/tosdr_sites.txt` compares the analyzer's grades with ToS;DR's
 human-reviewed grades and prints the agreement. See the [API reference](docs/api.md#benchmark).
 
 ## Stale ToS;DR points
 
-`uv run ppa-tosdr-audit duckduckgo.com --csv` lists the site's ToS;DR points whose quotes no longer appear
+`uv run clause tosdr-audit duckduckgo.com --csv` lists the site's ToS;DR points whose quotes no longer appear
 in the live document, with links for curators to fix them. No model is needed. `--suggest` also analyzes
 the site and proposes ToS;DR cases its verified clauses support that have no point yet. See the
 [API reference](docs/api.md#stale-tosdr-points).
 
 ## Comparing sites
 
-`uv run ppa-compare signal.org whatsapp.com --html compare.html` puts the sites' privacy policies (or
+`uv run clause compare signal.org whatsapp.com --html compare.html` puts the sites' privacy policies (or
 `--doc-type terms`) side by side: grades, and which named clauses each one contains, with the verified
 quote, or "not seen". See the [API reference](docs/api.md#comparing-sites).
 
 ## Asking a question
 
-`uv run ppa-ask signal.org "Do they sell my data?"` answers one question from the privacy policy (or
+`uv run clause ask signal.org "Do they sell my data?"` answers one question from the privacy policy (or
 `--doc-type terms`) with the sentences that support the answer, each checked against the document. When
 no quote checks out, it says the document does not answer the question instead of guessing. See the
 [API reference](docs/api.md#asking-a-question).
 
 ## Watching for changes
 
-`uv run ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa` re-checks every
+`uv run clause watch sites.txt --feed changes.xml --webhook https://hooks.example.com/clause` re-checks every
 site and reports only documents whose text changed since the previous run, as an Atom feed and/or a
 JSON webhook. Run it from cron; unchanged documents are served from the cache, and edits that only change a
 "Last updated" style line are skipped. See the
@@ -331,13 +359,13 @@ JSON webhook. Run it from cron; unchanged documents are served from the cache, a
 
 ## Use from AI assistants (MCP)
 
-`ppa-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants such as
+`clause mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants such as
 Claude can check a site's policy or terms while answering you. It needs Python 3.11+ and the `mcp`
 extra. For Claude Code:
 
 ```bash
 claude mcp add policy-analyzer -e OPENAI_API_KEY=your-key -- \
-  uvx --from "privacy-policy-analyzer[mcp] @ git+https://github.com/HappyHackingSpace/privacy-policy-analyzer" ppa-mcp
+  uvx --from "clause[mcp] @ git+https://github.com/HappyHackingSpace/clause" clause mcp
 ```
 
 See the [API reference](docs/api.md#mcp-server) for the tools and other clients.
@@ -346,7 +374,7 @@ See the [API reference](docs/api.md#mcp-server) for the tools and other clients.
 
 [`extension/`](extension/README.md) is a Manifest V3 extension (Chrome, Edge, Brave, Firefox) that shows
 the grades and weakest categories with verified quotes for the site you are on. It either asks a running
-`ppa-server`, or works on its own with your OpenAI-compatible endpoint (OpenAI, Ollama, ...), running the
+`clause serve`, or works on its own with your OpenAI-compatible endpoint (OpenAI, Ollama, ...), running the
 same prompts, quote checks, and grading in the browser. Load it unpacked; see its README.
 
 ## CLI Options (summary)
@@ -401,7 +429,7 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
   serve different content per region/session. Small local models (3B) also score harshly and often skip
   the named clauses; use at least a mid-size model for grades you rely on.
 - **"Every model reply hit the token limit"** (`reply_limit`)
-  Reasoning models spend the reply budget on hidden thinking. Set `PPA_MAX_REPLY_TOKENS` higher (for
+  Reasoning models spend the reply budget on hidden thinking. Set `CLAUSE_MAX_REPLY_TOKENS` higher (for
   example 16000), or pick a model without a thinking phase.
 
 ## Security & Ethics
@@ -412,13 +440,13 @@ counsel for compliance-critical use cases.
 
 ## Documentation
 
-- 📖 **[Full Documentation](https://happyhackingspace.github.io/privacy-policy-analyzer/)** - Complete user
+- 📖 **[Full Documentation](https://happyhackingspace.github.io/clause/)** - Complete user
   guide and API reference
-- 🚀 **[Quick Start Guide](https://happyhackingspace.github.io/privacy-policy-analyzer/user-guide/)** - Get
+- 🚀 **[Quick Start Guide](https://happyhackingspace.github.io/clause/user-guide/)** - Get
   up and running quickly
-- 🔧 **[API Reference](https://happyhackingspace.github.io/privacy-policy-analyzer/api/)** - Detailed API
+- 🔧 **[API Reference](https://happyhackingspace.github.io/clause/api/)** - Detailed API
   documentation
-- 🤝 **[Contributing](https://happyhackingspace.github.io/privacy-policy-analyzer/contributing/)** - How to
+- 🤝 **[Contributing](https://happyhackingspace.github.io/clause/contributing/)** - How to
   contribute to the project
 
 ## About Happy Hacking Space
@@ -441,7 +469,7 @@ community-driven organization focused on:
 ## Contributing
 
 We welcome contributions! Please see our
-[Contributing Guide](https://happyhackingspace.github.io/privacy-policy-analyzer/contributing/) for details.
+[Contributing Guide](https://happyhackingspace.github.io/clause/contributing/) for details.
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
@@ -451,13 +479,13 @@ We welcome contributions! Please see our
 
 ## Support
 
-- 🐛 **Bug Reports**: [GitHub Issues](https://github.com/HappyHackingSpace/privacy-policy-analyzer/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/HappyHackingSpace/privacy-policy-analyzer/discussions)
+- 🐛 **Bug Reports**: [GitHub Issues](https://github.com/HappyHackingSpace/clause/issues)
+- 💬 **Discussions**: [GitHub Discussions](https://github.com/HappyHackingSpace/clause/discussions)
 - 📧 **Contact**: [Happy Hacking Space](https://github.com/HappyHackingSpace)
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=HappyHackingSpace/privacy-policy-analyzer&type=Date)](https://star-history.com/#HappyHackingSpace/privacy-policy-analyzer&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=HappyHackingSpace/clause&type=Date)](https://star-history.com/#HappyHackingSpace/clause&Date)
 
 ## License
 

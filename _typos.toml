@@ -1,3 +1,8 @@
 [files]
-# golden.json is generated test data with stemmed words such as "delet".
-extend-exclude = ["README.kmr.md", "extension/test/golden.json"]
+# golden.json is generated test data with stemmed words such as "delet"; the
+# workflow diagram embeds encoded data that reads as misspellings.
+extend-exclude = ["README.kmr.md", "extension/test/golden.json", "docs/workflow.svg"]
+
+[default.extend-words]
+# A deliberate typo: the CLI test checks that it gets a "did you mean" hint.
+comapre = "comapre"

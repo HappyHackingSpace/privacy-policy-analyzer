@@ -1,8 +1,8 @@
-"""Policy Analyzer: privacy policy and terms of service scoring library.
+"""Clause: privacy policy and terms of service scoring library.
 
 Typical usage:
 
-    from privacy_policy_analyzer import analyze
+    from clause import analyze
 
     result = analyze("https://example.com")
     print(result.overall_score, result.top_risks)
@@ -11,25 +11,25 @@ Typical usage:
     terms = analyze("https://example.com", doc_type="terms")
 """
 
-from privacy_policy_analyzer.analysis import (
+from clause.analysis import (
     analyze,
     ReplyTruncatedError,
     analyze_chunk_json,
     split_text_into_chunks,
 )
-from privacy_policy_analyzer.cache import AnalysisCache, content_hash
-from privacy_policy_analyzer.discovery import DOC_TYPES, resolve_document_url, resolve_privacy_url
-from privacy_policy_analyzer.fetching import fetch_content_with_selenium, fetch_policy_text
-from privacy_policy_analyzer.models import (
+from clause.cache import AnalysisCache, content_hash
+from clause.discovery import DOC_TYPES, resolve_document_url, resolve_privacy_url
+from clause.fetching import fetch_content_with_selenium, fetch_policy_text
+from clause.models import (
     AnalysisError,
     AnalysisResult,
     AnalyzerError,
     FetchError,
 )
-from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
-from privacy_policy_analyzer.questions import ask
-from privacy_policy_analyzer.tosdr import lookup_tosdr
-from privacy_policy_analyzer.scoring import (
+from clause.prompts import SYSTEM_SCORER, build_user_prompt
+from clause.questions import ask
+from clause.tosdr import lookup_tosdr
+from clause.scoring import (
     SCORING_WEIGHTS,
     TERMS_SCORING_WEIGHTS,
     aggregate_chunk_results,

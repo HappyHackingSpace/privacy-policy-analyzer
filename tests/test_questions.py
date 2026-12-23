@@ -5,7 +5,7 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from privacy_policy_analyzer import analysis, questions
+from clause import analysis, questions
 
 FILLER = (
     "This section describes our general approach to running the service for everyone. "

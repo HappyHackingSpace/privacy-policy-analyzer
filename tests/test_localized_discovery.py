@@ -2,8 +2,8 @@
 
 import pytest
 
-from privacy_policy_analyzer import discovery
-from privacy_policy_analyzer.discovery import (
+from clause import discovery
+from clause.discovery import (
     _get_url_priority,
     _pick_best_verified_candidate,
     get_profile,

@@ -1,6 +1,6 @@
 # API Reference
 
-The analyzer is an importable Python library with a thin `ppa` command-line interface on top.
+The analyzer is an importable Python library with a thin `clause` command-line interface on top.
 Both analyze a site's **privacy policy**, its **terms of service**, or both, and return the same JSON.
 
 ## 📋 Table of Contents
@@ -33,7 +33,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 ## Library
 
 ```python
-from privacy_policy_analyzer import AnalysisCache, AnalyzerError, analyze
+from clause import AnalysisCache, AnalyzerError, analyze
 
 try:
     with AnalysisCache() as cache:  # optional; omit for no on-disk side effects
@@ -48,20 +48,20 @@ else:
 `analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
 fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site")` returns an
 `AnalysisResult`. It raises `FetchError` (`fetch_failed`, or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
-`no_valid_scores`, or `reply_limit` when every reply hit `PPA_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
+`no_valid_scores`, or `reply_limit` when every reply hit `CLAUSE_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
 `fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
 `analyze_chunk_json(chunk, model, doc_type)` (returns `None` for an unusable reply and raises
-`ReplyTruncatedError` when the reply hit `PPA_MAX_REPLY_TOKENS`), `aggregate_chunk_results(results, weights)`,
+`ReplyTruncatedError` when the reply hit `CLAUSE_MAX_REPLY_TOKENS`), `aggregate_chunk_results(results, weights)`,
 `content_hash(text)`, `SCORING_WEIGHTS`, `TERMS_SCORING_WEIGHTS`, `DOC_TYPES`.
 
 ## Command
 
 ```bash
-uv run ppa [OPTIONS] [URL]
+uv run clause [OPTIONS] [URL]
 # or
-python -m privacy_policy_analyzer [OPTIONS] [URL]
+python -m clause [OPTIONS] [URL]
 ```
 
 `URL` is a site homepage or a direct policy / terms URL. It is prompted for (on stderr) when omitted.
@@ -233,8 +233,8 @@ Per-chunk LLM results are cached by `content_sha256` plus doc type, model, promp
 parameters. An unchanged policy is not re-sent to the model; a changed policy or prompt misses the cache
 automatically. Only complete runs are cached, and the cache stores the model's raw replies: quote
 verification runs again on every read, so verifier fixes also apply to cached policies. Discovered document URLs are remembered for 30 days and
-rediscovered if they stop working. The cache is JSON (not pickle) in `$PPA_CACHE_DIR`, else
-`$XDG_CACHE_HOME/privacy-policy-analyzer`, else `~/.cache/privacy-policy-analyzer`. The library only
+rediscovered if they stop working. The cache is JSON (not pickle) in `$CLAUSE_CACHE_DIR`, else
+`$XDG_CACHE_HOME/clause`, else `~/.cache/clause`. The library only
 caches when you pass an `AnalysisCache`; the CLI caches by default.
 
 ## Change Tracking
@@ -354,12 +354,12 @@ and `{"error": "ToS;DR is unavailable (HTTP 429)", "attribution": …}` when ToS
 
 ### Stale ToS;DR points
 
-`ppa-tosdr-audit SITE` checks each approved ToS;DR point of the site's service against the live document,
+`clause tosdr-audit SITE` checks each approved ToS;DR point of the site's service against the live document,
 with the same quote verifier the analyzer uses, and lists the points whose quote is no longer there:
 
 ```bash
-uv run ppa-tosdr-audit duckduckgo.com          # JSON: checked, current, stale, unchecked
-uv run ppa-tosdr-audit duckduckgo.com --csv    # stale points only, for curators
+uv run clause tosdr-audit duckduckgo.com          # JSON: checked, current, stale, unchecked
+uv run clause tosdr-audit duckduckgo.com --csv    # stale points only, for curators
 ```
 
 Each stale point has `point_id`, `title`, `classification`, `document_url`, `quote`, and `edit_url` (the
@@ -378,11 +378,11 @@ are mapped (`TOSDR_CASES` in `tosdr_audit.py`).
 
 ## Benchmark
 
-`ppa-bench` measures how often the analyzer agrees with ToS;DR's human-reviewed grades:
+`clause bench` measures how often the analyzer agrees with ToS;DR's human-reviewed grades:
 
 ```bash
-uv run ppa-bench benchmarks/tosdr_sites.txt              # privacy policy + terms, merged
-uv run ppa-bench benchmarks/tosdr_sites.txt --doc-type terms --json
+uv run clause bench benchmarks/tosdr_sites.txt              # privacy policy + terms, merged
+uv run clause bench benchmarks/tosdr_sites.txt --doc-type terms --json
 ```
 
 For each listed site it looks up ToS;DR first and analyzes only sites ToS;DR marks as comprehensively
@@ -397,12 +397,12 @@ what changed.
 
 ## Watching for changes
 
-`ppa-watch` re-checks a list of sites (one per line, `#` comments) and reports the documents whose text
+`clause watch` re-checks a list of sites (one per line, `#` comments) and reports the documents whose text
 changed since its previous run:
 
 ```bash
-uv run ppa-watch sites.txt                                   # prints {"changes": [...], "errors": [...]}
-uv run ppa-watch sites.txt --doc-type terms --feed changes.xml --webhook https://hooks.example.com/ppa
+uv run clause watch sites.txt                                   # prints {"changes": [...], "errors": [...]}
+uv run clause watch sites.txt --doc-type terms --feed changes.xml --webhook https://hooks.example.com/clause
 ```
 
 Each change entry has `site`, `doc_type`, `document_url`, `grade`, `previous_grade`, `added_count`,
@@ -415,11 +415,11 @@ the others. The last-seen versions live in the cache, so keep `--cache-dir` the 
 
 ## Comparing sites
 
-`ppa-compare` analyzes the same document type for two or more sites and lines them up:
+`clause compare` analyzes the same document type for two or more sites and lines them up:
 
 ```bash
-uv run ppa-compare signal.org whatsapp.com telegram.org                  # privacy policies, JSON
-uv run ppa-compare github.com gitlab.com --doc-type terms --html compare.html
+uv run clause compare signal.org whatsapp.com telegram.org                  # privacy policies, JSON
+uv run clause compare github.com gitlab.com --doc-type terms --html compare.html
 ```
 
 The output is `{"doc_type", "sites", "clauses"}`. Each `sites` entry has `site`, `status`, `grade`,
@@ -427,25 +427,25 @@ The output is `{"doc_type", "sites", "clauses"}`. Each `sites` entry has `site`,
 `label`, `polarity`, `law`, and `found`: site to verified quote, or `null` when the clause was not seen in
 that site's text. Only clauses seen at one site or more are listed, worst first. A site that could not be
 analyzed has no entry in `found`, and the HTML page lists it under the table instead of as a column, since
-"not seen" would be a false claim there. Results are cached like `ppa`'s, so comparing again is free when
+"not seen" would be a false claim there. Results are cached like `clause`'s, so comparing again is free when
 the documents have not changed. The command exits with status 1 only when no site could be analyzed.
 
 ## Asking a question
 
-`ppa-ask` answers one question from a site's privacy policy or terms:
+`clause ask` answers one question from a site's privacy policy or terms:
 
 ```bash
-uv run ppa-ask signal.org "Do they sell my data?"
-uv run ppa-ask github.com "Can they close my account without a reason?" --doc-type terms
+uv run clause ask signal.org "Do they sell my data?"
+uv run clause ask github.com "Can they close my account without a reason?" --doc-type terms
 ```
 
 ```python
-from privacy_policy_analyzer import ask
+from clause import ask
 
 answer = ask("signal.org", "How long do they keep my messages?")
 ```
 
-It finds the document like `ppa` does, picks the passages that share the most words with the question
+It finds the document like `clause` does, picks the passages that share the most words with the question
 (TF-IDF, no extra model or index), and asks the model to answer from those passages with verbatim quotes.
 Each quote must be one unbroken passage: a quote shortened with `...` is rejected, since a gap could skip
 a "not", and so is a quote cut from a sentence whose negation ("not", "never", "without", ...) it leaves
@@ -465,13 +465,13 @@ be found or fetched, or the model's reply hit the token limit (`reply_limit`).
 
 ## MCP Server
 
-`ppa-mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
+`clause mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
 the `mcp` extra; Python 3.11+). Tools:
 
 - `analyze_document(url, doc_type="privacy", report="detailed", source="site")`: the same report as the
   CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not
   found, no usable scores) come back as tool errors with a readable message.
-- `ask_document(url, question, doc_type="privacy", source="site")`: the [`ppa-ask`](#asking-a-question)
+- `ask_document(url, question, doc_type="privacy", source="site")`: the [`clause ask`](#asking-a-question)
   answer, with verified quotes, or `found: false` when the document does not back an answer.
 - `tosdr_grade(url)`: the site's ToS;DR community grade (sends only the domain).
 
@@ -479,7 +479,7 @@ the `mcp` extra; Python 3.11+). Tools:
 tokens: clients that run read-only tools without asking will still ask before each call. `tosdr_grade` is read-only.
 
 The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
-the HTTP API. `--allow-private` (or `PPA_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model
+the HTTP API. `--allow-private` (or `CLAUSE_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model
 and cache follow the usual [environment variables](#environment-variables).
 
 Most clients take a JSON entry like this one (Claude Desktop, Cursor, and others):
@@ -489,7 +489,7 @@ Most clients take a JSON entry like this one (Claude Desktop, Cursor, and others
   "mcpServers": {
     "policy-analyzer": {
       "command": "uvx",
-      "args": ["--from", "privacy-policy-analyzer[mcp] @ git+https://github.com/HappyHackingSpace/privacy-policy-analyzer", "ppa-mcp"],
+      "args": ["--from", "clause[mcp] @ git+https://github.com/HappyHackingSpace/clause", "clause", "mcp"],
       "env": { "OPENAI_API_KEY": "your-key" }
     }
   }
@@ -502,27 +502,27 @@ Install the optional extra and start the server:
 
 ```bash
 uv sync --extra server
-uv run ppa-server            # http://127.0.0.1:8000, interactive docs at /docs
+uv run clause serve            # http://127.0.0.1:8000, interactive docs at /docs
 ```
 
 - `GET /healthz`: liveness check.
 - `GET /v1/badge.svg?url=…&doc_type=privacy|terms`: an SVG badge with the grade from the site's last
-  analysis in the cache (by the API, `ppa`, or `ppa-watch`), or "not graded". Only analyses started from
+  analysis in the cache (by the API, `clause`, or `clause watch`), or "not graded". Only analyses started from
   the site's homepage count, so analyzing a page on a shared host (a repository file, a user page) never
   changes the host's badge. It never starts an
-  analysis, so it needs no `X-PPA-Client` header and an `<img>` tag cannot spend model tokens. Cached
+  analysis, so it needs no `X-Clause-Client` header and an `<img>` tag cannot spend model tokens. Cached
   by clients for an hour.
 - `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false`:
-  returns the same JSON as the CLI. Send an `X-PPA-Client` header with any value.
+  returns the same JSON as the CLI. Send an `X-Clause-Client` header with any value.
 - `POST /v1/ask` with a JSON body `{"url": …, "q": …, "doc_type": "privacy" | "terms"}`: the
-  [`ppa-ask`](#asking-a-question) answer, with the same header, guards, and errors. The question goes in
+  [`clause ask`](#asking-a-question) answer, with the same header, guards, and errors. The question goes in
   the body rather than the URL because access logs record URLs. It is at most 500 characters, and every
   question counts toward the rate limit for uncached analyses, since each one is a model call. A server
   with no model API key configured answers 502 with `{"reason": "model_not_configured"}`.
 
 ```bash
-curl -H 'X-PPA-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
-curl -H 'X-PPA-Client: curl' -H 'Content-Type: application/json' \
+curl -H 'X-Clause-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
+curl -H 'X-Clause-Client: curl' -H 'Content-Type: application/json' \
   -d '{"url": "example.com", "q": "Do they sell my data?"}' http://127.0.0.1:8000/v1/ask
 ```
 
@@ -530,23 +530,23 @@ curl -H 'X-PPA-Client: curl' -H 'Content-Type: application/json' \
 The header stops other web pages from using a local server: a page cannot add it to an image or form
 request, and a script that adds it needs a CORS preflight that only browser extensions pass.
 
-Errors: `400` for URLs that are not public http(s) addresses, `403` without the `X-PPA-Client` header,
+Errors: `400` for URLs that are not public http(s) addresses, `403` without the `X-Clause-Client` header,
 `422` for invalid parameters or a document with no text, `429` when a rate limit is reached, `502` when
 the site or the model fails.
 
 The server only fetches public internet addresses: every request, including redirects, is checked, and
 private, loopback, link-local, and reserved addresses are refused. Each download is capped at 10 MB
 (after decompression, sitemaps included) and 30 seconds. Uncached analyses count toward
-the per-client rate limit (`PPA_RATE_LIMIT` per hour, default 20, `0` disables it); all requests,
+the per-client rate limit (`CLAUSE_RATE_LIMIT` per hour, default 20, `0` disables it); all requests,
 cached or not, share a limit five times higher, checked before any outbound request. CORS allows browser
 extension origins only. Selenium is not used by the server.
 
 ## Browser Extension
 
-[`extension/`](https://github.com/HappyHackingSpace/privacy-policy-analyzer/tree/main/extension) is a
+[`extension/`](https://github.com/HappyHackingSpace/clause/tree/main/extension) is a
 Manifest V3 extension for Chrome, Edge, Brave, and Firefox. Its popup shows both grades for the site in
 the current tab, the weakest categories with their verified quotes (each links to its passage), and
-GDPR disclosure coverage, and it answers one question at a time like `ppa-ask`. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
+GDPR disclosure coverage, and it answers one question at a time like `clause ask`. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
 grade; in direct mode it runs the analysis itself against your OpenAI-compatible endpoint, using
 prompts and rules exported from this package (`scripts/export_extension_data.py`) and tested against
 Python's outputs. It never reads the page you are on and analyzes only on click. See its README.
@@ -557,13 +557,13 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
 - `OPENAI_BASE_URL`: optional, for OpenAI-compatible endpoints
 - `OPENAI_MODEL`: optional default model
 - `GEMINI_API_KEY`: required for `gemini*` models
-- `PPA_CACHE_DIR`: optional cache location
-- `PPA_MAX_REPLY_TOKENS`: output token limit per model reply (default 4096; 8192 for Gemini, whose 2.5 models
+- `CLAUSE_CACHE_DIR`: optional cache location
+- `CLAUSE_MAX_REPLY_TOKENS`: output token limit per model reply (default 4096; 8192 for Gemini, whose 2.5 models
   also think by default). Reasoning models (such as
   qwen3 or deepseek-r1 on Ollama) spend it on hidden thinking before the JSON starts; when every reply
   is cut off, the analysis fails with `reply_limit`. Raise it substantially (16000 or more) or use a
   non-reasoning model.
-- `PPA_RATE_LIMIT`, `PPA_HOST`, `PPA_PORT`: HTTP API rate limit (per client per hour), bind address, and port
+- `CLAUSE_RATE_LIMIT`, `CLAUSE_HOST`, `CLAUSE_PORT`: HTTP API rate limit (per client per hour), bind address, and port
 
 ## Exit Codes
 
@@ -575,20 +575,20 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
 
 ```bash
 # Privacy policy via auto-discovery
-uv run ppa https://example.com
+uv run clause https://example.com
 
 # Terms of service, detailed report
-uv run ppa https://example.com --doc-type terms --report detailed
+uv run clause https://example.com --doc-type terms --report detailed
 
 # Both documents, machine-readable
-uv run ppa https://example.com --doc-type both --json
+uv run clause https://example.com --doc-type both --json
 
 # A known policy URL as-is, forcing Selenium for a client-rendered page
-uv run ppa https://example.com/privacy --no-discover --fetch selenium
+uv run clause https://example.com/privacy --no-discover --fetch selenium
 
 # Terms of service with the ToS;DR community grade for comparison
-uv run ppa https://example.com --doc-type terms --tosdr
+uv run clause https://example.com --doc-type terms --tosdr
 
 # Tune chunking for very long policies
-uv run ppa https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
+uv run clause https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
 ```

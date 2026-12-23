@@ -3,7 +3,7 @@
 import pytest
 from click.testing import CliRunner
 
-from privacy_policy_analyzer import tosdr, tosdr_audit
+from clause import tosdr, tosdr_audit
 
 DOC = "https://example.com/privacy"
 TEXT = "We do not sell your personal information. You can unsubscribe from our privacy newsletter, at any time."
@@ -98,7 +98,7 @@ def test_unexpected_service_response_is_an_error(api, monkeypatch):
 
 
 def test_every_mapped_clause_exists():
-    from privacy_policy_analyzer.clauses import CLAUSES
+    from clause.clauses import CLAUSES
 
     for doc_type, mapping in tosdr_audit.TOSDR_CASES.items():
         assert set(mapping) <= set(CLAUSES[doc_type]), doc_type
@@ -135,7 +135,7 @@ def test_cli_refuses_suggest_with_csv():
 def test_cli_suggest_analyzes_both_documents(api, monkeypatch):
     import json
 
-    from privacy_policy_analyzer import AnalysisResult, FetchError
+    from clause import AnalysisResult, FetchError
 
     def fake_analyze(url, doc_type, **kw):
         if doc_type == "privacy":

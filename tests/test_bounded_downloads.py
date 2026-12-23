@@ -5,7 +5,7 @@ import io
 
 import requests
 
-from privacy_policy_analyzer import discovery, fetching
+from clause import discovery, fetching
 
 
 def _response(body: bytes, status: int = 200) -> requests.Response:

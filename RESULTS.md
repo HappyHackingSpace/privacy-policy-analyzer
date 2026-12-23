@@ -1,4 +1,4 @@
-# Privacy Policy Analyzer - Test Results
+# Clause - Test Results
 
 This document contains the analysis results for **Facebook** and **TikTok** privacy policies using the newly refactored production-grade CLI tool.
 

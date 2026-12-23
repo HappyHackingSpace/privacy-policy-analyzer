@@ -14,12 +14,12 @@ from typing import Any
 
 import click
 
-from privacy_policy_analyzer import analysis
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.discovery import DOC_TYPES, get_profile
-from privacy_policy_analyzer.evidence import _normalized_source, is_verbatim, normalize
-from privacy_policy_analyzer.models import AnalysisError, AnalyzerError
-from privacy_policy_analyzer.prompts import _EXCERPT_TAG
+from clause import analysis
+from clause.cache import AnalysisCache
+from clause.discovery import DOC_TYPES, get_profile
+from clause.evidence import _normalized_source, is_verbatim, normalize
+from clause.models import AnalysisError, AnalyzerError
+from clause.prompts import _EXCERPT_TAG
 
 __all__ = [
     "ask",
@@ -224,7 +224,7 @@ def ask(
     Raises:
         ValueError: For an unknown ``doc_type`` or an empty question.
         FetchError: If the document could not be found or fetched.
-        AnalysisError: ``reply_limit`` if the model's reply hit ``PPA_MAX_REPLY_TOKENS``.
+        AnalysisError: ``reply_limit`` if the model's reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
     """
     get_profile(doc_type)
     question = question.strip()

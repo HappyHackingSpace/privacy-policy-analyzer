@@ -11,12 +11,12 @@ from typing import Any
 
 import click
 
-from privacy_policy_analyzer.analysis import analyze
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
-from privacy_policy_analyzer.discovery import DOC_TYPES
-from privacy_policy_analyzer.htmlreport import render_compare_html
-from privacy_policy_analyzer.models import AnalyzerError
+from clause.analysis import analyze
+from clause.cache import AnalysisCache
+from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
+from clause.discovery import DOC_TYPES
+from clause.htmlreport import render_compare_html
+from clause.models import AnalyzerError
 
 __all__ = ["compare_reports", "main"]
 

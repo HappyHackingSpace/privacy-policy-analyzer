@@ -1,4 +1,4 @@
-# Policy Analyzer extension: privacy
+# Clause extension: privacy
 
 The extension sends nothing to its authors. It has no analytics, no telemetry, and no server of ours.
 
@@ -11,7 +11,7 @@ which site to analyze. It never reads the content of the page you are on.
 
 Everything goes to the address you set in the options, and nowhere else.
 
-- **Server mode**: the site's address, and a question you ask, go to the `ppa-server` you set (by
+- **Server mode**: the site's address, and a question you ask, go to the `clause serve` you set (by
   default one on your own computer, `http://127.0.0.1:8000`). That server then fetches and analyzes the
   site's documents, and sends their text and your question to the model provider it is configured with
   (for example OpenAI, or a local Ollama), under that provider's privacy terms. A question travels in the
@@ -30,7 +30,7 @@ computer except the requests for the site's public pages.
 - Direct-mode settings, including the API key, in the browser's local extension storage only. They are
   not synced to other devices.
 
-Removing the extension deletes them from that browser. The extension does not store results or questions; a `ppa-server`
+Removing the extension deletes them from that browser. The extension does not store results or questions; a `clause serve`
 you run caches its own analyses.
 
 ## Permissions

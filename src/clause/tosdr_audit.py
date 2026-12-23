@@ -17,13 +17,13 @@ from typing import Any, Callable
 import click
 from bs4 import BeautifulSoup
 
-from privacy_policy_analyzer.analysis import analyze
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.discovery import DOC_TYPES
-from privacy_policy_analyzer.evidence import _MIN_FRAGMENT, is_verbatim, normalize
-from privacy_policy_analyzer.fetching import fetch_policy_text
-from privacy_policy_analyzer.models import AnalyzerError
-from privacy_policy_analyzer.tosdr import _ATTRIBUTION, _get_json, _Unavailable, lookup_tosdr
+from clause.analysis import analyze
+from clause.cache import AnalysisCache
+from clause.discovery import DOC_TYPES
+from clause.evidence import _MIN_FRAGMENT, is_verbatim, normalize
+from clause.fetching import fetch_policy_text
+from clause.models import AnalyzerError
+from clause.tosdr import _ATTRIBUTION, _get_json, _Unavailable, lookup_tosdr
 
 __all__ = ["TOSDR_CASES", "audit_points", "main", "suggest_points"]
 

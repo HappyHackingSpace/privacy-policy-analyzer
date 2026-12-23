@@ -5,7 +5,7 @@ import json
 import pytest
 import requests
 
-from privacy_policy_analyzer import tosdr
+from clause import tosdr
 
 
 class _Resp:
@@ -86,8 +86,8 @@ def test_api_failures_are_reported_not_mistaken_for_unknown(monkeypatch, payload
 def test_cli_adds_tosdr_only_when_asked(monkeypatch):
     from click.testing import CliRunner
 
-    import privacy_policy_analyzer.cli as cli_mod
-    from privacy_policy_analyzer import AnalysisResult
+    import clause.cli as cli_mod
+    from clause import AnalysisResult
 
     agg = {"overall_score": 70.0, "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": []}
     fake = AnalysisResult("https://example.com", "https://example.com/privacy", "m", 1, 1, agg)

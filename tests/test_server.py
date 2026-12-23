@@ -6,9 +6,9 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from privacy_policy_analyzer import AnalysisCache, AnalysisResult, FetchError, fetching, server  # noqa: E402
-from privacy_policy_analyzer.netguard import UnsafeURLError  # noqa: E402
-from privacy_policy_analyzer.badge import GRADE_COLORS  # noqa: E402
+from clause import AnalysisCache, AnalysisResult, FetchError, fetching, server  # noqa: E402
+from clause.netguard import UnsafeURLError  # noqa: E402
+from clause.badge import GRADE_COLORS  # noqa: E402
 
 AGG = {"overall_score": 70.0, "grade": "B", "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": []}
 

@@ -5,9 +5,9 @@ import re
 
 from click.testing import CliRunner
 
-from privacy_policy_analyzer import AnalysisResult, FetchError, compare
-from privacy_policy_analyzer.compare import compare_reports
-from privacy_policy_analyzer.htmlreport import render_compare_html
+from clause import AnalysisResult, FetchError, compare
+from clause.compare import compare_reports
+from clause.htmlreport import render_compare_html
 
 HOSTILE = '<script>alert(1)</script>"'
 

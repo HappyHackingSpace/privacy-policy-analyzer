@@ -16,11 +16,11 @@ from typing import Any
 
 import click
 
-from privacy_policy_analyzer.analysis import analyze
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.grading import letter_grade
-from privacy_policy_analyzer.models import AnalysisResult, AnalyzerError
-from privacy_policy_analyzer.tosdr import lookup_tosdr
+from clause.analysis import analyze
+from clause.cache import AnalysisCache
+from clause.grading import letter_grade
+from clause.models import AnalysisResult, AnalyzerError
+from clause.tosdr import lookup_tosdr
 
 __all__ = ["grade_agreement", "run_benchmark", "service_grade"]
 

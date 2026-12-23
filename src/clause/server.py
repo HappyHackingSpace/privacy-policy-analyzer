@@ -1,7 +1,7 @@
 """HTTP API around ``analyze()`` for the browser extension and other clients.
 
-Run with ``ppa-server`` (or ``uvicorn privacy_policy_analyzer.server:app``).
-Requires the ``server`` extra: ``pip install 'privacy-policy-analyzer[server]'``.
+Run with ``clause serve`` (or ``uvicorn clause.server:app``).
+Run as ``clause serve``; needs the ``server`` extra (``uv sync --extra server``).
 
 Analyses are slow and cost LLM tokens, so results come from the content-hash
 cache whenever the policy text is unchanged, and uncached analyses are rate
@@ -20,15 +20,15 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from privacy_policy_analyzer import __version__
-from privacy_policy_analyzer.analysis import analyze
-from privacy_policy_analyzer.badge import render_badge
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.fetching import set_public_only
-from privacy_policy_analyzer.models import AnalyzerError
-from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
-from privacy_policy_analyzer.questions import ask
-from privacy_policy_analyzer.tosdr import lookup_tosdr
+from clause import __version__
+from clause.analysis import analyze
+from clause.badge import render_badge
+from clause.cache import AnalysisCache
+from clause.fetching import set_public_only
+from clause.models import AnalyzerError
+from clause.netguard import UnsafeURLError, ensure_public_url
+from clause.questions import ask
+from clause.tosdr import lookup_tosdr
 
 __all__ = ["CLIENT_HEADER", "app", "create_app", "main"]
 
@@ -37,7 +37,7 @@ _ERROR_STATUS = {"fetch_failed": 502, "no_chunks": 422, "no_valid_scores": 502, 
 # Required on /v1 calls. A web page cannot add it to an <img> or form request, and a
 # fetch() with it needs a CORS preflight that only extension origins pass, so other
 # sites cannot make a visitor's local server spend their LLM budget.
-CLIENT_HEADER = "X-PPA-Client"
+CLIENT_HEADER = "X-Clause-Client"
 # Every request costs outbound traffic (discovery, fetches, ToS;DR) even before the
 # LLM runs, so all requests share a looser limit than uncached analyses.
 _REQUESTS_PER_ANALYSIS = 5
@@ -85,18 +85,18 @@ def create_app(
     """Build the API app.
 
     Args:
-        cache: Cache to use; defaults to ``AnalysisCache()`` (``$PPA_CACHE_DIR``).
+        cache: Cache to use; defaults to ``AnalysisCache()`` (``$CLAUSE_CACHE_DIR``).
         analyses_per_hour: Uncached analyses allowed per client IP per hour;
-            defaults to ``$PPA_RATE_LIMIT`` or 20. 0 disables the limit.
+            defaults to ``$CLAUSE_RATE_LIMIT`` or 20. 0 disables the limit.
         public_only: Refuse non-public destinations (keep on for any exposed server).
     """
     cache = cache or AnalysisCache()
-    limit = int(os.getenv("PPA_RATE_LIMIT", "20")) if analyses_per_hour is None else analyses_per_hour
+    limit = int(os.getenv("CLAUSE_RATE_LIMIT", "20")) if analyses_per_hour is None else analyses_per_hour
     limiter = _RateLimiter(limit)
     request_limiter = _RateLimiter(limit * _REQUESTS_PER_ANALYSIS)
     set_public_only(public_only)
 
-    app = FastAPI(title="Policy Analyzer API", version=__version__)
+    app = FastAPI(title="Clause API", version=__version__)
     # Browser extensions call from their own origins; no cookies are involved.
     app.add_middleware(
         CORSMiddleware,
@@ -212,10 +212,10 @@ def __getattr__(name: str) -> Any:
 
 
 @click.command()
-@click.option("--host", default=lambda: os.getenv("PPA_HOST", "127.0.0.1"), show_default="127.0.0.1", help="Bind address.")
-@click.option("--port", type=int, default=lambda: int(os.getenv("PPA_PORT", "8000")), show_default="8000", help="Bind port.")
+@click.option("--host", default=lambda: os.getenv("CLAUSE_HOST", "127.0.0.1"), show_default="127.0.0.1", help="Bind address.")
+@click.option("--port", type=int, default=lambda: int(os.getenv("CLAUSE_PORT", "8000")), show_default="8000", help="Bind port.")
 def main(host: str, port: int) -> None:
-    """Serve the Policy Analyzer HTTP API (behind a proxy, rate limits apply per proxy IP)."""
+    """Serve the Clause HTTP API (behind a proxy, rate limits apply per proxy IP)."""
     import uvicorn
 
-    uvicorn.run("privacy_policy_analyzer.server:app", host=host, port=port)
+    uvicorn.run("clause.server:app", host=host, port=port)

@@ -18,8 +18,8 @@ import time
 from pathlib import PurePosixPath
 from urllib.parse import quote, urlsplit
 
-from privacy_policy_analyzer.fetching import _http_get
-from privacy_policy_analyzer.thirdparty import registrable_domain
+from clause.fetching import _http_get
+from clause.thirdparty import registrable_domain
 
 __all__ = ["COLLECTIONS", "TERMS_TYPES", "find_ota_document", "markdown_to_text"]
 

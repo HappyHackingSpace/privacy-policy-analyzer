@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from privacy_policy_analyzer import analysis
+from clause import analysis
 
 
 def _fake_openai(monkeypatch, finish_reason, content):
@@ -40,14 +40,14 @@ def test_reply_limit_fits_a_full_privacy_reply(monkeypatch):
 
 def test_truncated_reply_is_reported_once_and_not_retried(monkeypatch, caplog):
     _fake_openai(monkeypatch, "length", '{"scores": {"a": 1}, "rationales": {"a": "cut of')
-    with caplog.at_level(logging.WARNING, logger="privacy_policy_analyzer.analysis"):
+    with caplog.at_level(logging.WARNING, logger="clause.analysis"):
         with pytest.raises(analysis.ReplyTruncatedError):
             analysis._complete_json_openai("system", "text", "m")
     assert caplog.text.count("reply limit") == 1  # each attempt logs; a retry would hit the same limit
 
 
 def test_reply_limit_can_be_raised_for_reasoning_models(monkeypatch):
-    monkeypatch.setenv("PPA_MAX_REPLY_TOKENS", "16000")
+    monkeypatch.setenv("CLAUSE_MAX_REPLY_TOKENS", "16000")
     sent = _fake_openai(monkeypatch, "stop", '{"scores": {}}')
     analysis._complete_json_openai("system", "text", "m")
     assert sent["max_tokens"] == 16000
@@ -55,12 +55,12 @@ def test_reply_limit_can_be_raised_for_reasoning_models(monkeypatch):
 
 @pytest.mark.parametrize("raw", ["16k", "16,000", "0", "-5"])
 def test_malformed_reply_limit_falls_back_to_the_default(monkeypatch, caplog, raw):
-    monkeypatch.setenv("PPA_MAX_REPLY_TOKENS", raw)
+    monkeypatch.setenv("CLAUSE_MAX_REPLY_TOKENS", raw)
     sent = _fake_openai(monkeypatch, "stop", '{"scores": {}}')
-    with caplog.at_level(logging.WARNING, logger="privacy_policy_analyzer.analysis"):
+    with caplog.at_level(logging.WARNING, logger="clause.analysis"):
         assert analysis._complete_json_openai("system", "text", "m") == {"scores": {}}
     assert sent["max_tokens"] == 4096
-    assert "PPA_MAX_REPLY_TOKENS" in caplog.text
+    assert "CLAUSE_MAX_REPLY_TOKENS" in caplog.text
 
 
 def test_all_replies_cut_off_gives_a_reason_that_names_the_fix(monkeypatch):
@@ -97,7 +97,7 @@ def _fake_gemini(monkeypatch, finish_reason, text):
 
 def test_gemini_cut_off_reply_is_reported_like_openai(monkeypatch, caplog):
     _fake_gemini(monkeypatch, "MAX_TOKENS", '{"scores": {"a": 1')
-    with caplog.at_level(logging.WARNING, logger="privacy_policy_analyzer.analysis"):
+    with caplog.at_level(logging.WARNING, logger="clause.analysis"):
         with pytest.raises(analysis.ReplyTruncatedError):
             analysis.analyze_chunk_json("text", "gemini-2.5-flash")
     assert caplog.text.count("reply limit") == 1
@@ -107,6 +107,6 @@ def test_gemini_keeps_its_larger_default_and_honors_the_setting(monkeypatch):
     sent = _fake_gemini(monkeypatch, "STOP", '{"scores": {}}')
     assert analysis.analyze_chunk_json("text", "gemini-2.5-flash") == {"scores": {}}
     assert sent["config"].max_output_tokens == 8192
-    monkeypatch.setenv("PPA_MAX_REPLY_TOKENS", "20000")
+    monkeypatch.setenv("CLAUSE_MAX_REPLY_TOKENS", "20000")
     analysis.analyze_chunk_json("text", "gemini-2.5-flash")
     assert sent["config"].max_output_tokens == 20000

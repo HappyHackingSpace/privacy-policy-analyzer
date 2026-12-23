@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlparse
 import click
 from bs4 import BeautifulSoup
 
-from privacy_policy_analyzer.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get
+from clause.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get
 
 # ---------------------------------------------------------------------------
 # Priority-based regex patterns for privacy URL discovery.

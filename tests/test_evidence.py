@@ -2,8 +2,8 @@
 
 import pytest
 
-from privacy_policy_analyzer import aggregate_chunk_results
-from privacy_policy_analyzer.evidence import is_verbatim, verify_evidence
+from clause import aggregate_chunk_results
+from clause.evidence import is_verbatim, verify_evidence
 
 SOURCE = """We retain your personal data for as long as your account is active
 and for 30 days after deletion.\u00a0You may request access at privacy@example.com.
@@ -90,8 +90,8 @@ def test_quote_without_list_bullets_matches_bulleted_source():
 
 
 def test_rubric_echoes_are_dropped_from_flags_and_notes(monkeypatch):
-    import privacy_policy_analyzer as ppa
-    from privacy_policy_analyzer import analysis
+    import clause
+    from clause import analysis
 
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": SOURCE * 5)
@@ -99,7 +99,7 @@ def test_rubric_echoes_are_dropped_from_flags_and_notes(monkeypatch):
         analysis,
         "analyze_chunk_json",
         lambda chunk, model, doc_type: {
-            "scores": {k: 5 for k in ppa.SCORING_WEIGHTS},
+            "scores": {k: 5 for k in clause.SCORING_WEIGHTS},
             "rationales": {},
             # first two are copied from the rubric (seen from llama3.2 in practice)
             "red_flags": [
@@ -117,8 +117,8 @@ def test_rubric_echoes_are_dropped_from_flags_and_notes(monkeypatch):
 
 
 def test_rubric_worded_flag_stands_when_a_verified_bad_score_backs_it():
-    from privacy_policy_analyzer import analysis
-    from privacy_policy_analyzer.prompts import build_user_prompt
+    from clause import analysis
+    from clause.prompts import build_user_prompt
 
     rubric = build_user_prompt("", doc_type="terms")
     flag = "Mandatory arbitration combined with a class-action waiver."

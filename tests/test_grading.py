@@ -2,8 +2,8 @@
 
 import pytest
 
-from privacy_policy_analyzer import aggregate_chunk_results
-from privacy_policy_analyzer.grading import classify, letter_grade
+from clause import aggregate_chunk_results
+from clause.grading import classify, letter_grade
 
 
 @pytest.mark.parametrize(

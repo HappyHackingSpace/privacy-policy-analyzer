@@ -4,7 +4,7 @@ Run it from cron: each run analyzes every site with the cache on, so unchanged
 documents cost no LLM calls, and only documents whose text changed since the
 previous run produce an entry.
 
-    ppa-watch sites.txt --feed changes.xml --webhook https://hooks.example.com/ppa
+    clause watch sites.txt --feed changes.xml --webhook https://hooks.example.com/clause
 """
 
 import json
@@ -17,10 +17,10 @@ from xml.etree import ElementTree as ET
 import click
 import requests
 
-from privacy_policy_analyzer.analysis import analyze
-from privacy_policy_analyzer.cache import AnalysisCache
-from privacy_policy_analyzer.discovery import DOC_TYPES
-from privacy_policy_analyzer.models import AnalyzerError
+from clause.analysis import analyze
+from clause.cache import AnalysisCache
+from clause.discovery import DOC_TYPES
+from clause.models import AnalyzerError
 
 __all__ = ["change_entry", "render_atom", "watch_sites"]
 
@@ -73,7 +73,7 @@ def render_atom(entries: list[dict[str, Any]]) -> str:
     ns = "http://www.w3.org/2005/Atom"
     feed = ET.Element("feed", xmlns=ns)
     ET.SubElement(feed, "title").text = "Policy changes"
-    ET.SubElement(feed, "id").text = "urn:ppa:watch"
+    ET.SubElement(feed, "id").text = "urn:clause:watch"
     ET.SubElement(feed, "updated").text = (
         entries[0]["seen_at"]
         if entries
@@ -83,7 +83,7 @@ def render_atom(entries: list[dict[str, Any]]) -> str:
         node = ET.SubElement(feed, "entry")
         ET.SubElement(node, "title").text = _xml_safe(_title(e))
         ET.SubElement(node, "id").text = _xml_safe(
-            f"urn:ppa:{e['doc_type']}:{e['document_url']}:{e['seen_at']}"
+            f"urn:clause:{e['doc_type']}:{e['document_url']}:{e['seen_at']}"
         )
         ET.SubElement(node, "updated").text = e["seen_at"]
         ET.SubElement(node, "link", href=_xml_safe(e["document_url"]))

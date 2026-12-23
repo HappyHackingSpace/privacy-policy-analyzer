@@ -7,7 +7,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from bs4 import BeautifulSoup
 
-from privacy_policy_analyzer.netguard import ensure_public_url
+from clause.netguard import ensure_public_url
 
 
 # Selenium timeouts (seconds)

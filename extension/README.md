@@ -1,4 +1,4 @@
-# Policy Analyzer browser extension
+# Clause browser extension
 
 A Manifest V3 extension that grades the privacy policy and terms of service of the site you are on and
 shows named clauses (such as "Trains AI on your content") and the weakest categories with their verified
@@ -10,7 +10,7 @@ says the document does not answer it.
 
 It works in one of two modes, chosen in the options:
 
-- **Server**: the popup sends the current site to a running `ppa-server`, which does the work.
+- **Server**: the popup sends the current site to a running `clause serve`, which does the work.
 - **Direct**: the extension finds, fetches, and analyzes the documents itself with your own
   OpenAI-compatible model endpoint (OpenAI, a local Ollama, Gemini's OpenAI-compatible endpoint, ...).
   No server needed. It uses the same prompts, weights, quote verification, and grading as the CLI.
@@ -24,7 +24,7 @@ The extension never reads the page you are on. Analyses and questions run only w
    - Chrome / Edge / Brave: `chrome://extensions` → Developer mode → **Load unpacked** → this folder.
    - Firefox (140+): `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`.
 2. Pick a mode in the extension's options:
-   - Server: start `uv sync --extra server && uv run ppa-server` (listens on `http://127.0.0.1:8000`),
+   - Server: start `uv sync --extra server && uv run clause serve` (listens on `http://127.0.0.1:8000`),
      or enter another server's URL.
    - Direct: enter the endpoint base URL, model, and API key. For Ollama use `http://localhost:11434/v1`,
      no key, and start Ollama with `OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*` so it

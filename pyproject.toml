@@ -1,5 +1,5 @@
 [project]
-name = "privacy-policy-analyzer"
+name = "clause"
 version = "0.1.0"
 description = "Find a website's privacy policy and terms of service and grade them with an LLM, quoting the text behind each finding."
 readme = "README.md"
@@ -23,14 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ppa = "privacy_policy_analyzer.cli:main"
-ppa-server = "privacy_policy_analyzer.server:main"
-ppa-bench = "privacy_policy_analyzer.bench:main"
-ppa-watch = "privacy_policy_analyzer.watch:main"
-ppa-mcp = "privacy_policy_analyzer.mcp_server:main"
-ppa-tosdr-audit = "privacy_policy_analyzer.tosdr_audit:main"
-ppa-compare = "privacy_policy_analyzer.compare:main"
-ppa-ask = "privacy_policy_analyzer.questions:main"
+clause = "clause.cli:run"
 
 [project.optional-dependencies]
 server = [
@@ -47,7 +40,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/privacy_policy_analyzer"]
+packages = ["src/clause"]
 
 [dependency-groups]
 dev = [

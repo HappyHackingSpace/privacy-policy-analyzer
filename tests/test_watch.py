@@ -3,8 +3,8 @@ from xml.etree import ElementTree as ET
 import requests
 from click.testing import CliRunner
 
-import privacy_policy_analyzer as ppa
-from privacy_policy_analyzer import analysis, watch
+import clause
+from clause import analysis, watch
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 
@@ -18,7 +18,7 @@ def _stub(monkeypatch, texts):
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": next(versions)
     )
-    reply = {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}}
+    reply = {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
         analysis, "analyze_chunk_json", lambda chunk, model, doc_type: dict(reply)
     )
@@ -28,7 +28,7 @@ def test_only_changed_documents_produce_entries(monkeypatch, tmp_path):
     v1 = "We collect your email. We keep it for a year."
     v2 = "We collect your email. We sell it to partners <b>&amp; affiliates</b>."
     _stub(monkeypatch, [v1, v1, v2])
-    cache = ppa.AnalysisCache(tmp_path / "c")
+    cache = clause.AnalysisCache(tmp_path / "c")
     for expected in (0, 0):  # first sight, then unchanged
         entries, errors = watch.watch_sites(
             ["https://a.example"], ["privacy"], model="m", cache=cache
@@ -136,10 +136,10 @@ def test_an_unexpected_error_on_one_site_keeps_the_others(monkeypatch, tmp_path)
         calls["n"] += 1
         if calls["n"] == 4:  # site b on the second run
             raise RuntimeError("OPENAI_API_KEY is not set")
-        return {"scores": {k: 7 for k in ppa.SCORING_WEIGHTS}, "rationales": {}}
+        return {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
 
     monkeypatch.setattr(analysis, "analyze_chunk_json", llm)
-    cache = ppa.AnalysisCache(tmp_path / "c")
+    cache = clause.AnalysisCache(tmp_path / "c")
     sites = ["https://a.example", "https://b.example"]
     watch.watch_sites(sites, ["privacy"], model="m", cache=cache)
     entries, errors = watch.watch_sites(sites, ["privacy"], model="m", cache=cache)
@@ -219,7 +219,7 @@ def test_date_only_edits_are_skipped_unless_asked_for(monkeypatch, tmp_path):
     v1 = "We collect your email. Last updated: March 1, 2026."
     v2 = "We collect your email. Last updated: April 2, 2026."
     _stub(monkeypatch, [v1, v2, v1])
-    cache = ppa.AnalysisCache(tmp_path / "c")
+    cache = clause.AnalysisCache(tmp_path / "c")
     site = ["https://a.example"]
     watch.watch_sites(site, ["privacy"], model="m", cache=cache)
     assert watch.watch_sites(site, ["privacy"], model="m", cache=cache) == ([], [])
