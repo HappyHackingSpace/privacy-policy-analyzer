@@ -240,7 +240,8 @@ def analyze(
     aggregates the scores into one report.
 
     Args:
-        url: Site homepage or direct document URL.
+        url: Site homepage or direct document URL; a bare domain such as
+            ``example.com`` means ``https://example.com``.
         doc_type: "privacy" (privacy policy) or "terms" (terms of service).
         model: LLM model name; defaults to env ``OPENAI_MODEL`` or ``gpt-4o``.
         chunk_size: Character-based chunk size.
@@ -276,6 +277,9 @@ def analyze(
             on_progress(event, payload)
 
     get_profile(doc_type)  # fail fast on an unknown doc_type, before any network call
+    if "://" not in url:
+        # Discovery and fetching need a scheme: "example.com" alone resolves to nothing.
+        url = f"https://{url}"
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}; expected one of {', '.join(SOURCES)}")
     if model is None:
