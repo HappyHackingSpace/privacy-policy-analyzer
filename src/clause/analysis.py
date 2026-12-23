@@ -340,7 +340,7 @@ def analyze(
         and per-phase timings.
 
     Raises:
-        ValueError: If ``doc_type`` is unknown.
+        ValueError: If ``doc_type`` is unknown or ``max_chunks`` is less than 1.
         FetchError: If the policy content could not be fetched (``fetch_failed``),
             or with ``source="ota"``, Open Terms Archive does not track it (``not_in_ota``).
         AnalysisError: If no chunks were produced (``no_chunks``) or the model
@@ -357,6 +357,8 @@ def analyze(
         url = f"https://{url}"
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}; expected one of {', '.join(SOURCES)}")
+    if max_chunks < 1:
+        raise ValueError(f"max_chunks must be at least 1, got {max_chunks}")
     if model is None:
         model = os.getenv("OPENAI_MODEL", "gpt-4o")
 

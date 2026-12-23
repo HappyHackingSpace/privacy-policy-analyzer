@@ -305,3 +305,8 @@ def test_ctrl_c_stops_the_command_at_once(doc_type):
     started = time.monotonic()
     proc.wait(timeout=10)
     assert time.monotonic() - started < 1.5
+
+
+def test_max_chunks_must_be_positive():
+    result = CliRunner().invoke(main, ["https://example.com", "--max-chunks", "0"])
+    assert result.exit_code == 2

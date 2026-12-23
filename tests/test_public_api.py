@@ -223,3 +223,12 @@ def test_analyze_accepts_a_bare_domain(monkeypatch):
 def test_to_dict_rejects_unknown_report_level():
     with pytest.raises(ValueError, match="unknown report level"):
         _result().to_dict(report="bogus")
+
+
+def test_analyze_rejects_non_positive_max_chunks(monkeypatch):
+    from clause import analysis
+
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda *a, **k: pytest.fail("validation must come first"))
+    for bad in (0, -3):
+        with pytest.raises(ValueError, match="max_chunks"):
+            analysis.analyze("https://example.com", model="m", max_chunks=bad)
