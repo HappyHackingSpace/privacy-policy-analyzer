@@ -31,6 +31,7 @@ ppa-bench = "privacy_policy_analyzer.bench:main"
 ppa-watch = "privacy_policy_analyzer.watch:main"
 ppa-mcp = "privacy_policy_analyzer.mcp_server:main"
 ppa-tosdr-audit = "privacy_policy_analyzer.tosdr_audit:main"
+ppa-compare = "privacy_policy_analyzer.compare:main"
 
 [project.optional-dependencies]
 server = [

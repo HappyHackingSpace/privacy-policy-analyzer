@@ -21,6 +21,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [ToS;DR Cross-check](#tosdr-cross-check)
 - [Benchmark](#benchmark)
 - [Watching for changes](#watching-for-changes)
+- [Comparing sites](#comparing-sites)
 - [MCP Server](#mcp-server)
 - [HTTP API](#http-api)
 - [Browser Extension](#browser-extension)
@@ -410,6 +411,23 @@ sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything 
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
 with status 1. A site that fails (fetch, model, or key errors) is listed under `errors` without stopping
 the others. The last-seen versions live in the cache, so keep `--cache-dir` the same between runs.
+
+## Comparing sites
+
+`ppa-compare` analyzes the same document type for two or more sites and lines them up:
+
+```bash
+uv run ppa-compare signal.org whatsapp.com telegram.org                  # privacy policies, JSON
+uv run ppa-compare github.com gitlab.com --doc-type terms --html compare.html
+```
+
+The output is `{"doc_type", "sites", "clauses"}`. Each `sites` entry has `site`, `status`, `grade`,
+`overall_score`, and `resolved_url`, or `status: "error"` and a `reason`. Each `clauses` entry has `key`,
+`label`, `polarity`, `law`, and `found`: site to verified quote, or `null` when the clause was not seen in
+that site's text. Only clauses seen at one site or more are listed, worst first. A site that could not be
+analyzed has no entry in `found`, and the HTML page lists it under the table instead of as a column, since
+"not seen" would be a false claim there. Results are cached like `ppa`'s, so comparing again is free when
+the documents have not changed. The command exits with status 1 only when no site could be analyzed.
 
 ## MCP Server
 
