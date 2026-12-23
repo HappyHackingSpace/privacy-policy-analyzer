@@ -34,15 +34,6 @@ uv sync
 # Windows: .venv\Scripts\activate
 ```
 
-### Using Poetry
-
-```bash
-git clone https://github.com/HappyHackingSpace/clause.git
-cd clause
-poetry install
-# run commands with: poetry run <command>
-```
-
 ### Using pip
 
 ```bash
