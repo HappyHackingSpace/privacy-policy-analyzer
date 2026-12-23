@@ -1,7 +1,7 @@
 # Clause
 
-Welcome to the **Clause** - an AI-powered tool designed to help you understand
-and analyze privacy policies and terms of service with ease.
+**Clause** reads a website's privacy policy and terms of service and grades them, quoting the text behind
+every finding.
 
 ## 🚀 Features
 
@@ -13,23 +13,43 @@ and analyze privacy policies and terms of service with ease.
 - **Web Scraping**: Automatically extracts privacy policy content from websites
 - **Caching**: Results are cached by a hash of the policy text, so unchanged policies are free to re-check
 - **Change Tracking**: Reports which sentences changed since the last run, with the previous grade
-- **GDPR Checklist**: Checks a privacy policy for the information GDPR Articles 13 and 14 require
+- **Named Clauses**: Specific practices such as selling data, training AI on your content, or forced
+  arbitration, each reported only with a verified quote and the GDPR, CCPA, or unfair-terms provision it
+  touches
+- **GDPR and CCPA Checklists**: Checks a privacy policy for the information GDPR Articles 13 and 14 and the
+  CCPA/CPRA require
+- **Third Parties and GPC**: Lists trackers the homepage loads that the policy never names, and whether the
+  site declares that it honors Global Privacy Control
+- **Open Terms Archive**: Reads the cleaned, versioned copy Open Terms Archive keeps instead of scraping
+- **Questions**: `clause ask` answers a question from the document with quotes that are checked against it
+- **Compare and Watch**: `clause compare` lines up several sites; `clause watch` reports changed documents
+  as an Atom feed or webhook
 - **ToS;DR Cross-check**: Shows the community ToS;DR grade next to the analyzer's own
-- **HTTP API and Browser Extension**: `clause serve` with SSRF protection, and a Manifest V3 extension on top
+- **HTTP API, MCP Server, and Browser Extension**: `clause serve` with SSRF protection, `clause mcp` for AI
+  assistants, and a Manifest V3 extension that can also run on your own model endpoint without a server
 
 ## 🎯 What It Does
 
-The Clause helps you:
+Clause helps you:
 
 - **Extract Key Information**: Automatically identify data collection practices, sharing policies,
   and user rights
 - **Score Privacy Policies**: Get quantitative scores on various privacy aspects
-- **Compare Policies**: Analyze multiple privacy policies side by side
+- **Compare Policies**: Analyze several sites' policies or terms side by side
 - **Generate Reports**: Create detailed analysis reports for stakeholders
 
 ## 🏃‍♂️ Quick Start
 
 ### Installation
+
+To use the `clause` command anywhere:
+
+```bash
+uv tool install git+https://github.com/HappyHackingSpace/clause
+clause github.com
+```
+
+From a clone:
 
 ```bash
 # Clone the repository
@@ -55,7 +75,13 @@ uv run clause https://example.com --doc-type both --json
 
 # Analyze a known policy URL directly
 uv run clause https://example.com/privacy-policy --no-discover
+
+# Ask one question, or compare sites
+uv run clause ask signal.org "Do they sell my data?"
+uv run clause compare signal.org whatsapp.com --html compare.html
 ```
+
+`clause --help` lists every subcommand; `clause <command> --help` shows its options.
 
 ```python
 from clause import analyze
