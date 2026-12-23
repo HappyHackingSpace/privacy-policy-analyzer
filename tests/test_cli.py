@@ -310,3 +310,13 @@ def test_ctrl_c_stops_the_command_at_once(doc_type):
 def test_max_chunks_must_be_positive():
     result = CliRunner().invoke(main, ["https://example.com", "--max-chunks", "0"])
     assert result.exit_code == 2
+
+
+def test_url_prompt_keeps_json_stdout_clean(monkeypatch):
+    import clause.cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "analyze", lambda url, **kwargs: _fake_result())
+    result = CliRunner().invoke(main, ["--json"], input="https://example.com\n")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "ok"
+    assert "Enter a site" in result.stderr

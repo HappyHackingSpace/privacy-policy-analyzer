@@ -68,7 +68,8 @@ def main(
     """
     url = url or url_option
     if not url:
-        url = click.prompt("Enter a site (or policy) URL")
+        # stderr, so the prompt never mixes into JSON on stdout
+        url = click.prompt("Enter a site (or policy) URL", err=True)
 
     doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
 
