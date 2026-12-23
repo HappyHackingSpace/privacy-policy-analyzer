@@ -215,8 +215,6 @@ def fetch_content_with_selenium(url: str) -> str | None:
     from selenium.webdriver.support import expected_conditions as EC
     from selenium.webdriver.support.ui import WebDriverWait
 
-    with _driver_install_lock:
-        chromedriver_autoinstaller.install()
     opts = Options()
     opts.add_argument("--headless=new")
     opts.add_argument("--disable-gpu")
@@ -229,8 +227,13 @@ def fetch_content_with_selenium(url: str) -> str | None:
     )
     opts.add_argument("--blink-settings=imagesEnabled=false")  # do not load images
     opts.page_load_strategy = "eager"  # do not wait for full load
-    driver = webdriver.Chrome(options=opts)
+    driver = None
     try:
+        # Inside the try: a missing Chrome or a failed driver download is a fetch
+        # failure, not a crash.
+        with _driver_install_lock:
+            chromedriver_autoinstaller.install()
+        driver = webdriver.Chrome(options=opts)
         driver.set_page_load_timeout(_SELENIUM_PAGE_LOAD_TIMEOUT)
         driver.get(url)
         WebDriverWait(driver, _SELENIUM_WAIT_TIMEOUT).until(
@@ -250,7 +253,8 @@ def fetch_content_with_selenium(url: str) -> str | None:
     except Exception:
         return None
     finally:
-        driver.quit()
+        if driver is not None:
+            driver.quit()
 
 
 def fetch_policy_text(url: str, prefer: str = "auto") -> str | None:
