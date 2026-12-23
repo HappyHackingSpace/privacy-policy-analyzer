@@ -35,6 +35,7 @@ _ERRORS = {
     "no_chunks": "The document had no analyzable text.",
     "not_in_ota": "Open Terms Archive does not track this document.",
     "no_valid_scores": "The model returned no usable scores.",
+    "reply_limit": "Every model reply hit the token limit; the server needs a higher PPA_MAX_REPLY_TOKENS.",
 }
 
 

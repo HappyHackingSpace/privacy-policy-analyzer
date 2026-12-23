@@ -384,7 +384,11 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
   Ensure `lxml[html_clean]` is installed (it’s included in `requirements.txt`).
 - **Very low or inconsistent scores**
   Try `--fetch selenium` or analyze the explicit policy URL with `--no-discover`. Some sites
-  serve different content per region/session.
+  serve different content per region/session. Small local models (3B) also score harshly and often skip
+  the named clauses; use at least a mid-size model for grades you rely on.
+- **"Every model reply hit the token limit"** (`reply_limit`)
+  Reasoning models spend the reply budget on hidden thinking. Set `PPA_MAX_REPLY_TOKENS` higher (for
+  example 16000), or pick a model without a thinking phase.
 
 ## Security & Ethics
 

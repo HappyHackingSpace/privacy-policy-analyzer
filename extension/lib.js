@@ -61,6 +61,7 @@ export function errorMessage(status, body, apiBase) {
   const reason = body && body.detail && typeof body.detail === "object" ? body.detail.reason : null;
   if (reason === "fetch_failed") return "Could not fetch the document from the site.";
   if (reason === "no_valid_scores") return "The model returned no usable scores.";
+  if (reason === "reply_limit") return "The model's replies hit the server's token limit.";
   return `The API returned an error (HTTP ${status}).`;
 }
 

@@ -46,11 +46,12 @@ else:
 `analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
 fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site")` returns an
 `AnalysisResult`. It raises `FetchError` (`fetch_failed`, or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
-`no_valid_scores`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
+`no_valid_scores`, or `reply_limit` when every reply hit `PPA_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
 `fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
-`analyze_chunk_json(chunk, model, doc_type)`, `aggregate_chunk_results(results, weights)`,
+`analyze_chunk_json(chunk, model, doc_type)` (returns `None` for an unusable reply and raises
+`ReplyTruncatedError` when the reply hit `PPA_MAX_REPLY_TOKENS`), `aggregate_chunk_results(results, weights)`,
 `content_hash(text)`, `SCORING_WEIGHTS`, `TERMS_SCORING_WEIGHTS`, `DOC_TYPES`.
 
 ## Command
@@ -477,6 +478,11 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
 - `OPENAI_MODEL`: optional default model
 - `GEMINI_API_KEY`: required for `gemini*` models
 - `PPA_CACHE_DIR`: optional cache location
+- `PPA_MAX_REPLY_TOKENS`: output token limit per model reply (default 4096; 8192 for Gemini, whose 2.5 models
+  also think by default). Reasoning models (such as
+  qwen3 or deepseek-r1 on Ollama) spend it on hidden thinking before the JSON starts; when every reply
+  is cut off, the analysis fails with `reply_limit`. Raise it substantially (16000 or more) or use a
+  non-reasoning model.
 - `PPA_RATE_LIMIT`, `PPA_HOST`, `PPA_PORT`: HTTP API rate limit (per client per hour), bind address, and port
 
 ## Exit Codes

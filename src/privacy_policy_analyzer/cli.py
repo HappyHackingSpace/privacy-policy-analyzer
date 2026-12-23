@@ -112,6 +112,10 @@ def main(
         "no_chunks": "Error: No text chunks produced.",
         "not_in_ota": "Error: Open Terms Archive does not track this document (try --source auto).",
         "no_valid_scores": "Error: No valid scores returned by model.",
+        "reply_limit": (
+            "Error: Every model reply hit the token limit (reasoning models spend it on hidden thinking). "
+            "Raise PPA_MAX_REPLY_TOKENS, for example to 16000."
+        ),
     }
 
     results = {}
