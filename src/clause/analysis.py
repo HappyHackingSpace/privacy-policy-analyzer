@@ -28,6 +28,7 @@ from clause.ota import find_ota_document
 from clause.thirdparty import check_third_parties
 from clause.models import AnalysisError, AnalysisResult, FetchError
 from clause.grading import classify
+from clause.reading import reading_time
 from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
@@ -432,6 +433,7 @@ def analyze(
         raise AnalysisError("reply_limit" if truncated else "no_valid_scores", url, resolved_url)
 
     agg = aggregate_report(results, doc_type)
+    agg["reading"] = reading_time(content)
     if third_parties_job and gpc_job:
         if (third_parties := third_parties_job.result()) is not None:
             agg["third_parties"] = third_parties

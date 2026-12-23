@@ -119,6 +119,7 @@ The CLI prints **JSON** to stdout.
   "top_strengths": [["user_rights_and_redress", 8.7], ["security_and_breach", 8.2], ["transparency_and_notice", 7.9]],
   "top_risks": [["cross_border_transfers", 3.1], ["retention_and_deletion", 4.0], ["secondary_use_and_limits", 5.2]],
   "red_flags_count": 2,
+  "reading": { "words": 4512, "minutes": 19 },
   "clauses": [{ "label": "Shares data for targeted ads", "polarity": "bad" }],
   "disclosure_coverage": 0.71,
   "changes": { "changed": false, "since": "2026-12-01T10:00:00+00:00" }
@@ -143,6 +144,9 @@ Adds:
 - `evidence_check`: `{ "verified": int, "rejected": int, "rubric_echoes": int }`
 - `disclosures` (privacy only): `{ [item]: { "status": "found" | "not_found", "reference": "GDPR Art. …", "evidence": string[] | null } }`
 - `disclosure_coverage` (privacy only): share of checklist items found, 0 to 1
+- `reading`: `{ "words": int, "minutes": int }`, the document's length and the whole minutes it takes to
+  read at 238 words per minute (the average adult reading speed for non-fiction). Words are split on
+  whitespace, so languages written without spaces between words count low.
 - `ccpa_disclosures`, `ccpa_disclosure_coverage` (privacy only): the same for the [CCPA/CPRA checklist](#ccpacpra-checklist)
 - `third_parties` (privacy only, absent when the homepage cannot be fetched): `{ "checked_url": string, "services": [{ "name": string, "hosts": string[], "named_in_policy": bool }], "not_named": string[], "unrecognized_hosts": string[], "note": string }`. The summary report carries `third_parties_not_named`.
 - `gpc` (privacy only): `{ "declared": bool, "checked_url": string, "mentioned_in_policy": bool }`. `declared` is

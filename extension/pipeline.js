@@ -456,3 +456,10 @@ export function checkAnswer(reply, text, shared) {
     rejected_quotes: quotes.length - quotes.filter((q) => verified.includes(q)).length,
   };
 }
+
+/** Same as reading.reading_time: words split on shared.reading.space, whole minutes at least 1. */
+export function readingTime(text, shared) {
+  const { words_per_minute: wpm, space } = shared.reading;
+  const words = String(text ?? "").split(new RegExp(space, "u")).filter(Boolean).length;
+  return { words, minutes: words ? Math.max(1, Math.floor(words / wpm + 0.5)) : 0 };
+}

@@ -80,6 +80,7 @@ function renderCard(docType, { report, error }) {
     ),
   );
   const facts = [`${report.red_flags?.length ?? 0} red flag(s)`];
+  if (report.reading?.words) facts.push(`${report.reading.minutes} min read`);
   if (report.cached) facts.push("text unchanged, earlier result reused");
   if (typeof report.disclosure_coverage === "number") {
     facts.push(`${Math.round(report.disclosure_coverage * 100)}% of GDPR disclosures found`);

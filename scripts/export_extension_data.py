@@ -16,7 +16,7 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
-from clause import analysis, discovery, fetching, grading, prompts, questions
+from clause import analysis, discovery, fetching, grading, prompts, questions, reading
 from clause.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
 from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
 from clause.disclosures import CHECKLISTS
@@ -64,6 +64,7 @@ def build_shared() -> dict[str, Any]:
         "analysis": _defaults(
             analysis.analyze, "chunk_size", "chunk_overlap", "max_chunks"
         ),
+        "reading": {"words_per_minute": reading.WORDS_PER_MINUTE, "space": reading.SPACE_PATTERN},
         "ask": {
             "system": questions.ASK_SYSTEM,
             "prompt": questions.ASK_PROMPT,
@@ -295,6 +296,18 @@ ASK_REPLIES = [
 ]
 
 
+READING_TEXTS = [
+    "",
+    "one",
+    "a\u00a0b\u3000c\n\nd\u2028e\ufeff",
+    "word " * 118,
+    "word " * 119,
+    "word " * 357,
+    "\u4f60\u597d \u4e16\u754c\u3002 Two words.",
+    "\x1cnot\x1fspace",
+]
+
+
 def build_golden() -> dict[str, Any]:
     reports = {}
     for doc_type, replies in REPLIES.items():
@@ -325,6 +338,7 @@ def build_golden() -> dict[str, Any]:
                 ),
             },
         },
+        "reading": [[t, reading.reading_time(t)] for t in READING_TEXTS],
         "normalize": [[q, normalize(q)] for q, _ in QUOTE_CASES],
         "is_verbatim": [[q, is_verbatim(q, src)] for q, src in QUOTE_CASES],
         "letter_grade": [[c, grading.letter_grade(c)] for c in GRADE_CASES],
