@@ -160,3 +160,67 @@ test("askDirect reports a missing document, a cut-off reply, and endpoint errors
   const bad = await askDirect("https://www.example.com", "privacy", "Q?", settings, deps(modelReplying(401).fetchImpl));
   assert.match(bad.error, /HTTP 401/);
 });
+
+function memoryCache() {
+  const store = new Map();
+  return { store, get: async (k) => store.get(k), set: async (k, v) => void store.set(k, v) };
+}
+
+test("analyzeDirect reuses the stored result while the text, model and prompt are unchanged", async () => {
+  const cache = memoryCache();
+  const good = reply({ scores: Object.fromEntries(Object.keys(shared.weights.privacy).map((k) => [k, 8])) });
+  const first = modelReplying(good);
+  const a = await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: first.fetchImpl, cache });
+  assert.ok(a.report && !a.report.cached);
+  assert.ok(first.calls.length > 0);
+
+  const second = modelReplying(good);
+  const b = await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: second.fetchImpl, cache });
+  assert.equal(second.calls.length, 0);
+  assert.equal(b.report.cached, true);
+  assert.equal(b.report.overall_score, a.report.overall_score);
+
+  const otherModel = modelReplying(good);
+  await analyzeDirect("https://www.example.com", "privacy", { ...settings, model: "m2" }, { shared, loadPage, fetch: otherModel.fetchImpl, cache });
+  assert.ok(otherModel.calls.length > 0);
+
+  const edited = { ...pages, "https://www.example.com/legal/privacy-policy": { ...pages["https://www.example.com/legal/privacy-policy"], text: `${POLICY} New clause.` } };
+  const changed = modelReplying(good);
+  await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage: async (u) => edited[u] ?? null, fetch: changed.fetchImpl, cache });
+  assert.ok(changed.calls.length > 0);
+});
+
+test("an empty reply is unusable, as in Python, and nothing is stored", async () => {
+  const cache = memoryCache();
+  const out = await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: modelReplying(reply({})).fetchImpl, cache });
+  assert.match(out.error, /no usable scores/);
+  assert.equal(cache.store.size, 0);
+});
+
+test("a run where some parts failed is shown but not stored", async () => {
+  const cache = memoryCache();
+  const long = { ...pages, "https://www.example.com/legal/privacy-policy": { url: "https://www.example.com/legal/privacy-policy", text: "Policy sentence here. ".repeat(300), links: [] } };
+  const small = { ...shared, analysis: { ...shared.analysis, chunk_size: 2000, chunk_overlap: 0 } };
+  const good = reply({ scores: { [Object.keys(shared.weights.privacy)[0]]: 7 } });
+  const { fetchImpl } = modelReplying(good, { finish_reason: "stop", message: { content: "not json" } });
+  const out = await analyzeDirect("https://www.example.com", "privacy", settings, { shared: small, loadPage: async (u) => long[u] ?? null, fetch: fetchImpl, cache });
+  assert.ok(out.report.valid_chunks < out.report.num_chunks);
+  assert.equal(cache.store.size, 0);
+});
+
+test("a stored result keeps each site's own document URL and stores only the model's replies", async () => {
+  const cache = memoryCache();
+  const good = reply({ scores: Object.fromEntries(Object.keys(shared.weights.privacy).map((k) => [k, 8])) });
+  const twin = {
+    "https://b.example": { url: "https://b.example/", text: "Home", links: [{ url: "https://b.example/legal/privacy", text: "Privacy Policy" }] },
+    "https://b.example/legal/privacy": { url: "https://b.example/legal/privacy", text: POLICY, links: [] },
+  };
+  await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: modelReplying(good).fetchImpl, cache });
+  const second = modelReplying(good);
+  const b = await analyzeDirect("https://b.example", "privacy", settings, { shared, loadPage: async (u) => twin[u] ?? null, fetch: second.fetchImpl, cache });
+  assert.equal(second.calls.length, 0);
+  assert.equal(b.report.cached, true);
+  assert.equal(b.report.resolved_url, "https://b.example/legal/privacy");
+  const [entry] = cache.store.values();
+  assert.ok(!JSON.stringify(entry).includes("example.com"));
+});

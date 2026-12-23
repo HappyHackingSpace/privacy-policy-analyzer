@@ -112,3 +112,27 @@ export function quoteLink(docUrl, quote) {
   url.hash = "";
   return `${url.toString()}#:~:text=${text}`;
 }
+
+/**
+ * Direct-mode results in extension storage, newest `limit` kept: the model's replies
+ * (scores, rationales, quotes) under a hash key, next to the settings, so clearing
+ * touches only them.
+ */
+export function resultStore(area, limit = 50, now = Date.now) {
+  const isResult = (k) => k.startsWith("result:");
+  return {
+    async get(key) {
+      const { [key]: hit } = await area.get(key);
+      return hit?.value;
+    },
+    async set(key, value) {
+      await area.set({ [key]: { value, at: now() } });
+      const all = await area.get(null);
+      const keys = Object.keys(all).filter(isResult).sort((a, b) => all[a].at - all[b].at);
+      if (keys.length > limit) await area.remove(keys.slice(0, keys.length - limit));
+    },
+    async clear() {
+      await area.remove(Object.keys(await area.get(null)).filter(isResult));
+    },
+  };
+}

@@ -1,4 +1,4 @@
-import { DEFAULT_API, normalizeApiBase } from "./lib.js";
+import { DEFAULT_API, normalizeApiBase, resultStore } from "./lib.js";
 import { DEFAULT_DIRECT, normalizeLlmBase } from "./direct.js";
 
 const ext = globalThis.browser ?? globalThis.chrome;
@@ -52,4 +52,8 @@ function save() {
 
 for (const radio of document.querySelectorAll("input[name=mode]")) radio.addEventListener("change", showFields);
 $("save").addEventListener("click", save);
+$("forget").addEventListener("click", async () => {
+  await resultStore(ext.storage.local).clear();
+  status.textContent = "Stored results forgotten.";
+});
 load();

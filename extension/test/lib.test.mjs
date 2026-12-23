@@ -9,6 +9,7 @@ import {
   gradeClass,
   normalizeApiBase,
   quoteLink,
+  resultStore,
   siteFromUrl,
   verdictLabel,
   worstCategories,
@@ -99,4 +100,24 @@ test("questions go in a POST body, never the URL; verdict labels only for found 
   assert.equal(verdictLabel({ found: true, verdict: null }), null);
   assert.equal(verdictLabel({ found: false, verdict: "yes" }), null);
   assert.equal(verdictLabel({ found: true, verdict: "constructor" }), null);
+});
+
+test("resultStore keeps the newest results within its limit", async () => {
+  const data = {};
+  const area = {
+    get: async (k) => (k === null ? { ...data } : k in data ? { [k]: data[k] } : {}),
+    set: async (o) => void Object.assign(data, o),
+    remove: async (keys) => keys.forEach((k) => delete data[k]),
+  };
+  let now = 0;
+  const store = resultStore(area, 2, () => ++now);
+  await store.set("result:a", { n: 1 });
+  await store.set("result:b", { n: 2 });
+  await store.set("result:c", { n: 3 });
+  data.direct = { model: "kept" };
+  assert.equal(await store.get("result:a"), undefined);
+  assert.deepEqual(await store.get("result:c"), { n: 3 });
+  assert.deepEqual(Object.keys(data).sort(), ["direct", "result:b", "result:c"]);
+  await store.clear();
+  assert.deepEqual(Object.keys(data), ["direct"]);
 });
