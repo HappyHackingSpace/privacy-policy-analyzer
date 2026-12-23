@@ -163,7 +163,8 @@ def _complete_json_openai(system: str, user: str, model: str) -> dict[str, Any] 
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY is not set. Configure your .env file.")
-    client = _openai_client(api_key, os.getenv("OPENAI_BASE_URL"))
+    # An empty OPENAI_BASE_URL (a blank line in .env) means the default endpoint, not base_url="".
+    client = _openai_client(api_key, os.getenv("OPENAI_BASE_URL") or None)
     resp = client.chat.completions.create(
         model=model,
         messages=[
