@@ -84,8 +84,9 @@ and **aggregate** category scores into an overall score with strengths, risks, r
 - **Configurable chunking**: Paragraph-aware recursive splitting; `--max-chunks` hard cap to control cost/latency.
 - **Simple CLI**: one `clause` command; choose `summary`, `detailed`, or `full` reports.
 - **Fast**: commands start in about a third of a second because the LLM SDKs and Selenium load only when a
-  run needs them; chunks are scored in parallel over one reused connection, and unchanged documents come
-  from the cache with no model calls.
+  run needs them; discovery checks candidate links in parallel and fetches the homepage once per
+  document, chunks are scored in parallel over one reused connection, and unchanged documents come from
+  the cache with no model calls.
 
 ## Project Layout
 

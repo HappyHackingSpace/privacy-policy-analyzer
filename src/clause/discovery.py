@@ -4,6 +4,7 @@ import gzip
 import io
 import re
 import defusedxml.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlparse
 
@@ -217,6 +218,25 @@ def _light_verify(url: str) -> bool:
     return _head_ok(url, timeout=3)  # only check for existence
 
 
+# Each check may wait up to its 3 s timeout, so one after another a few dead links
+# stall discovery for seconds; checked together they cost about one round trip.
+_VERIFY_WORKERS = 8
+
+
+def _first_verified(urls: list[str]) -> str | None:
+    """The first URL, in the given order, that passes the existence check."""
+    if not urls:
+        return None
+    executor = ThreadPoolExecutor(max_workers=min(_VERIFY_WORKERS, len(urls)))
+    try:
+        for url, ok in zip(urls, executor.map(_light_verify, urls)):
+            if ok:
+                return url
+        return None
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+
+
 def _get_sitemaps_from_robots(base_url: str) -> list[str]:
     """Extract sitemap URLs from robots.txt; also try the default /sitemap.xml."""
     parsed = urlparse(base_url)
@@ -413,16 +433,20 @@ def _pick_best_verified_candidate(
     # Sort by (priority, anchor_bonus), ascending
     scored.sort(key=lambda x: (x[2][0], x[2][1]))
 
-    # Verify top candidates (up to max_verify)
-    for i, (url, text, score) in enumerate(scored[:max_verify]):
-        # if the score is already very good, skip verification
+    # Verify the top candidates in rank order; one that already scores very well is
+    # taken without a check (sorting puts it first, so nothing is verified then).
+    to_verify: list[str] = []
+    trusted = None
+    for url, _text, score in scored[:max_verify]:
         if score[0] <= 1:
-            return url
-        if _light_verify(url):
-            click.secho(f"      DEBUG: Selected URL '{url}' from {len(candidates)} candidates (score: {score})", fg="yellow", dim=True, err=True)
-            return url
-
-    return None
+            trusted = url
+            break
+        to_verify.append(url)
+    best = _first_verified(to_verify)
+    if best:
+        click.secho(f"      DEBUG: Selected URL '{best}' from {len(candidates)} candidates", fg="yellow", dim=True, err=True)
+        return best
+    return trusted
 
 
 def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str, str | None]:
@@ -451,7 +475,8 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
     # Collect links from input page and homepage
     candidates_set: dict[str, str] = {}  # url -> anchor_text
 
-    for page_url in (input_url, base):
+    # "https://site.com/" and its root are one page: fetch it once.
+    for page_url in [input_url] if input_url.rstrip("/") == base else [input_url, base]:
         if not (resp := _http_get(page_url)):
             continue
 
@@ -466,16 +491,14 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
 
     # === PHASE 2: Sitemap-based discovery ===
     for sm in _get_sitemaps_from_robots(base):
-        for cand in _fetch_sitemap_urls(sm, max_urls=50, profile=profile):
-            if _light_verify(cand):
-                click.secho(f"      DEBUG: Found via sitemap: {cand}", fg="yellow", dim=True, err=True)
-                return cand, input_url
+        if cand := _first_verified(_fetch_sitemap_urls(sm, max_urls=50, profile=profile)):
+            click.secho(f"      DEBUG: Found via sitemap: {cand}", fg="yellow", dim=True, err=True)
+            return cand, input_url
 
     # === PHASE 3: Common paths (last resort) ===
-    for candidate_url in (base + path for path in profile.common_paths):
-        if _light_verify(candidate_url):
-            click.secho(f"      DEBUG: Found via common path: {candidate_url}", fg="yellow", dim=True, err=True)
-            return candidate_url, input_url
+    if candidate_url := _first_verified([base + path for path in profile.common_paths]):
+        click.secho(f"      DEBUG: Found via common path: {candidate_url}", fg="yellow", dim=True, err=True)
+        return candidate_url, input_url
 
     return input_url, None
 

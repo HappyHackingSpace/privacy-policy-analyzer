@@ -1,0 +1,68 @@
+"""Discovery must not wait on one slow existence check after another, or fetch a page twice."""
+
+import time
+from types import SimpleNamespace
+
+from clause import discovery
+
+SLOW = 0.3
+
+
+def _slow_head(passing):
+    def head(url, timeout=3):
+        time.sleep(SLOW)
+        return url in passing
+
+    return head
+
+
+def test_top_candidates_are_checked_at_once(monkeypatch):
+    urls = [f"https://example.com/page{i}" for i in range(5)]
+    monkeypatch.setattr(discovery, "_head_ok", _slow_head({urls[-1]}))
+    started = time.monotonic()
+    best = discovery._pick_best_verified_candidate([(u, "") for u in urls])
+    assert best == urls[-1]
+    assert time.monotonic() - started < 3 * SLOW
+
+
+def test_the_higher_ranked_candidate_wins_even_when_slower(monkeypatch):
+    urls = ["https://example.com/page0", "https://example.com/page1"]
+
+    def head(url, timeout=3):
+        time.sleep(SLOW if url == urls[0] else 0)
+        return True
+
+    monkeypatch.setattr(discovery, "_head_ok", head)
+    assert discovery._pick_best_verified_candidate([(u, "") for u in urls]) == urls[0]
+
+
+def test_common_paths_are_checked_at_once(monkeypatch):
+    profile = discovery.get_profile("privacy")
+    last = "https://example.com" + profile.common_paths[-1]
+    monkeypatch.setattr(discovery, "_http_get", lambda url, **kw: None)
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: None)
+    monkeypatch.setattr(discovery, "_head_ok", _slow_head({last}))
+    started = time.monotonic()
+    assert discovery.resolve_document_url("https://example.com") == (
+        last,
+        "https://example.com",
+    )
+    assert time.monotonic() - started < (len(profile.common_paths) - 1) * SLOW
+
+
+def test_the_homepage_is_fetched_once(monkeypatch):
+    fetched = []
+
+    def get(url, **kw):
+        fetched.append(url)
+        return SimpleNamespace(
+            text='<a href="/privacy">Privacy policy</a>', url="https://example.com/"
+        )
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
+    assert (
+        discovery.resolve_document_url("https://example.com/")[0]
+        == "https://example.com/privacy"
+    )
+    assert len(fetched) == 1
