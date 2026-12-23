@@ -8,7 +8,8 @@ import time
 from datetime import datetime, timezone
 from functools import lru_cache
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -272,6 +273,24 @@ def _load_document(
     return resolved_url, content, ota_doc, discovery_time, fetch_time
 
 
+def _in_background(fn: Callable[..., Any], *args: Any) -> "Future[Any]":
+    """Run ``fn`` on a daemon thread.
+
+    Not an executor: its workers are joined at interpreter exit, so an analysis that
+    fails would keep the process waiting for site checks nobody reads.
+    """
+    future: Future[Any] = Future()
+
+    def run() -> None:
+        try:
+            future.set_result(fn(*args))
+        except BaseException as exc:
+            future.set_exception(exc)
+
+    threading.Thread(target=run, daemon=True).start()
+    return future
+
+
 def analyze(
     url: str,
     *,
@@ -356,6 +375,11 @@ def analyze(
         tail = " ".join(chunks[max_chunks - 1 :])
         chunks = head + [tail]
 
+    # The site checks fetch the homepage and /.well-known/gpc.json; they need only the
+    # text, so they run while the model scores instead of after it.
+    third_parties_job = _in_background(check_third_parties, url, content) if doc_type == "privacy" else None
+    gpc_job = _in_background(check_gpc, url, content) if doc_type == "privacy" else None
+
     # --- Phase 3: LLM analysis ---
     digest = content_hash(content)
     cache_key = AnalysisCache.results_key(
@@ -408,10 +432,10 @@ def analyze(
         raise AnalysisError("reply_limit" if truncated else "no_valid_scores", url, resolved_url)
 
     agg = aggregate_report(results, doc_type)
-    if doc_type == "privacy":
-        if (third_parties := check_third_parties(url, content)) is not None:
+    if third_parties_job and gpc_job:
+        if (third_parties := third_parties_job.result()) is not None:
             agg["third_parties"] = third_parties
-        agg["gpc"] = check_gpc(url, content)
+        agg["gpc"] = gpc_job.result()
     if ota_doc:
         agg["source"] = ota_doc["source"]
     changes = None
