@@ -262,9 +262,14 @@ def _get_sitemaps_from_robots(base_url: str) -> list[str]:
 
 
 def _fetch_sitemap_urls(
-    url: str, max_urls: int = 50, profile: DocumentProfile = _PRIVACY
+    url: str, max_urls: int = 50, profile: DocumentProfile = _PRIVACY, _visited: set[str] | None = None
 ) -> list[str]:
     """Return URLs matching the profile found in the sitemap (gz and index supported)."""
+    # Sitemap indexes can list themselves or each other; fetch each URL once.
+    visited = set() if _visited is None else _visited
+    if url in visited:
+        return []
+    visited.add(url)
     r = _http_get(url)
     if not r:
         return []
@@ -288,7 +293,7 @@ def _fetch_sitemap_urls(
             if i >= 5:
                 break
             child = (loc.text or "").strip()
-            urls.extend(_fetch_sitemap_urls(child, max_urls=max_urls, profile=profile))
+            urls.extend(_fetch_sitemap_urls(child, max_urls=max_urls, profile=profile, _visited=visited))
             if len(urls) >= max_urls:
                 break
     else:
