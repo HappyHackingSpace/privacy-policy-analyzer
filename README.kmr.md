@@ -79,6 +79,7 @@ clause/
 │   ├── server.py                  # `clause serve` (HTTP API)
 │   ├── mcp_server.py              # `clause mcp` (MCP server)
 │   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
+│   ├── unfair_eval.py             # `clause eval` (LexGLUE UNFAIR-ToS scores)
 │   ├── tosdr.py                   # ToS;DR grade lookup
 │   ├── tosdr_audit.py             # `clause tosdr-audit`
 │   ├── htmlreport.py              # Self-contained HTML reports

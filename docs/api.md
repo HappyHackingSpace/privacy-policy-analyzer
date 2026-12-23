@@ -427,6 +427,36 @@ ToS;DR queries are spaced by `--pause` seconds (default 2) and retried with back
 Results are cached like any other run, so re-running after a model or prompt change only re-analyzes
 what changed.
 
+### Clause detection on UNFAIR-ToS
+
+`clause eval` scores the terms clauses on [LexGLUE UNFAIR-ToS](https://huggingface.co/datasets/coastalcph/lex_glue),
+1,607 test sentences from online terms of service, each labeled with the [CLAUDETTE](http://claudette.eui.eu)
+unfair-clause categories it contains:
+
+```bash
+uv run clause eval --progress eval.jsonl                 # test split, all sentences
+uv run clause eval --limit 200 --model gpt-4o-mini --json
+```
+
+The dataset text is tokenized ("services , you ( or our ..."), so it is joined back to how it reads on a
+page before scoring; a model that quotes the page text correctly would otherwise fail the quote check.
+Sentences go to the model in groups of `--group-size` (default 20) through the same terms prompt and
+quote check as a real analysis. Each verified clause quote labels the sentences it overlaps with its
+category (`CLAUSE_LABEL` in `unfair_eval.py`; both change clauses count as "Unilateral change", because
+CLAUDETTE labels every such clause). The result has precision, recall, F1 and support per category,
+`micro_f1`, `macro_f1` (averaged over the `macro_labels` categories that have a gold sentence or a
+prediction in the sample, since F1 is undefined for the others), `verified_quotes`, `rejected_quotes`
+(quotes not found in the text: invented, cut too short to prove anything, or broken by tokenization the
+cleanup missed), and `failed_groups`. With `--progress`, every finished group is written to that JSON
+lines file and reused when the command is run again, so an interrupted run resumes without paying
+twice. A stored group is reused only for the same model and the same sentences, so another split,
+`--limit` or `--group-size` starts afresh, and failed groups are retried.
+
+The LexGLUE paper's UNFAIR-ToS scores add a ninth "no unfair term" class, so they are not directly
+comparable with these. The dataset
+is downloaded from the Hugging Face datasets server on the first run and kept in the cache directory; it is
+not bundled.
+
 ## Watching for changes
 
 `clause watch` re-checks a list of sites (one per line, `#` comments) and reports the documents whose text

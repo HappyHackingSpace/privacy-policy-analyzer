@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which privacy notice checklists to report.
 - Five terms clauses (`limits_liability`, `removes_content_without_reason`, `distant_court`,
   `foreign_governing_law`, `agreement_by_use`), so the terms list covers all eight CLAUDETTE categories.
+- `clause eval`: precision, recall and F1 of the terms clauses on LexGLUE UNFAIR-ToS, resumable.
 - Auto-discovery of likely privacy policy URLs (common paths, robots/sitemaps, in-page links)
 - Web content extraction via requests + BeautifulSoup; optional Trafilatura; Selenium fallback for dynamic pages
 - OpenAI-powered analysis (Chat Completions) with a fixed JSON scoring schema
