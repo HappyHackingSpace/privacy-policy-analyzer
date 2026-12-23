@@ -206,6 +206,15 @@ ppa https://www.example.com/ --json > report.json
 
 `--json` prints only the JSON report (no progress banner or performance summary).
 
+### Shareable HTML report
+
+```bash
+ppa https://www.example.com/ --doc-type both --html report.html
+```
+
+One self-contained page (no scripts, nothing loaded from the network) with the named clauses, categories
+weakest first, and every quote linked to its passage in the document.
+
 ### Detailed JSON (category scores, rationales, red flags)
 
 ```bash
@@ -304,6 +313,7 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
 - `--no-discover`: Analyze the given URL without discovery.
 - `--chunk-size` *(default: 10000)* and `--chunk-overlap` *(default: 350)*.
 - `--json`: Print only the JSON report (for scripting/piping).
+- `--html FILE`: Also write a self-contained HTML report (detailed level) to `FILE`.
 - `--tosdr`: Add `"tosdr": {"service", "grade", "comprehensively_reviewed", "url", "attribution"}` (or `null`).
 - `--no-cache`: Ignore and do not update the cache. `--cache-dir DIR` picks another cache location.
 - `--max-chunks` *(default: 30)*: Hard cap; tail chunks are merged to keep requests bounded.

@@ -1,0 +1,76 @@
+"""Self-contained HTML report."""
+
+import re
+from pathlib import Path
+
+from click.testing import CliRunner
+
+from privacy_policy_analyzer import AnalysisResult, FetchError
+from privacy_policy_analyzer.cli import main
+from privacy_policy_analyzer.htmlreport import quote_link, render_html
+
+HOSTILE = '<script>alert(1)</script>"'
+
+
+def _report(**over):
+    doc = {
+        "status": "ok",
+        "resolved_url": "https://example.com/privacy",
+        "model": "m",
+        "overall_score": 61.2,
+        "confidence": 1.0,
+        "top_strengths": [],
+        "top_risks": [],
+        "grade": "C",
+        "category_scores": {
+            "retention_and_deletion": {"score": 3, "rationale": HOSTILE, "evidence": ["We keep data - forever, & ever"]},
+            "cross_border_transfers": {"score": None, "rationale": "not addressed", "evidence": []},
+        },
+        "clauses": [{"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": HOSTILE}],
+        "red_flags": [HOSTILE],
+        "disclosures": {"dpo_contact": {"status": "not_found"}, "recipients": {"status": "found"}},
+        "disclosure_coverage": 0.5,
+        "evidence_check": {"verified": 3, "rejected": 1},
+    }
+    return {**doc, **over}
+
+
+def test_page_escapes_everything_and_loads_nothing_external():
+    page = render_html("https://example.com", {"privacy": _report(resolved_url="javascript:alert(1)")})
+    assert "<script" not in page
+    assert "href=\"javascript" not in page
+    # The only URLs in attributes are the document's own (none here: it is not http).
+    assert not re.search(r'(?:src|href)="(?!https?://example\.com)', page)
+    assert "Content-Security-Policy" in page
+    assert "Sells your personal data" in page and "Not seen: dpo contact." in page
+
+
+def test_quotes_link_to_their_passage():
+    page = render_html("https://example.com", {"privacy": _report()})
+    assert 'href="https://example.com/privacy#:~:text=We%20keep%20data%20%2D%20forever%2C%20%26%20ever"' in page
+    long = "one two three four five six seven eight nine ten eleven"
+    assert quote_link("https://e.com/p#old", long) == "https://e.com/p#:~:text=one%20two%20three%20four%20five,seven%20eight%20nine%20ten%20eleven"
+    assert quote_link("file:///etc/passwd", "x") is None
+
+
+def test_weakest_category_comes_first_and_unaddressed_last():
+    page = render_html("https://example.com", {"privacy": _report()})
+    assert page.index("Retention and deletion") < page.index("Cross border transfers")
+    assert "not addressed" in page
+
+
+def test_cli_writes_html_for_both_documents_including_errors(monkeypatch, tmp_path: Path):
+    import privacy_policy_analyzer.cli as cli_mod
+
+    def fake(url, doc_type, **kw):
+        if doc_type == "terms":
+            raise FetchError("fetch_failed", url)
+        return AnalysisResult(url, "https://example.com/privacy", "m", 1, 1, _report())
+
+    monkeypatch.setattr(cli_mod, "analyze", fake)
+    out = tmp_path / "r.html"
+    result = CliRunner().invoke(main, ["https://example.com", "--doc-type", "both", "--json", "--html", str(out)])
+    assert result.exit_code == 0, result.output
+    page = out.read_text(encoding="utf-8")
+    assert "Privacy policy: 61/100" in page
+    assert "Not analyzed: fetch_failed" in page
