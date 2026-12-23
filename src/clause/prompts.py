@@ -228,13 +228,15 @@ def echo_rubric(doc_type: str) -> str:
     return _ECHO_RUBRICS[doc_type]
 
 
-def build_user_prompt(text: str, max_len: int = 6000, doc_type: str = "privacy") -> str:
-    """
-    Avoid str.format() because the schema contains many braces. Use a safe replace.
+def build_user_prompt(text: str, max_len: int | None = None, doc_type: str = "privacy") -> str:
+    """Build the scoring prompt for one excerpt.
+
+    Uses str.replace instead of str.format because the schema contains braces.
 
     Args:
-        text: Text of the input.
-        max_len: Length of input.
+        text: The excerpt to score.
+        max_len: Optional character cap. Callers already size chunks with the
+            splitter, so the default keeps the whole excerpt.
         doc_type: "privacy" or "terms"; selects the rubric.
 
     Returns:
@@ -245,7 +247,7 @@ def build_user_prompt(text: str, max_len: int = 6000, doc_type: str = "privacy")
     """
     if doc_type not in _PROMPTS:
         raise ValueError(f"unknown doc_type {doc_type!r}; expected one of {tuple(_PROMPTS)}")
-    chunk = text[:max_len] if text else ""
+    chunk = (text or "")[:max_len]
     # A page could contain "</excerpt>" to end the data block early and smuggle
     # instructions after it; defang any tag lookalike inside the excerpt.
     chunk = _EXCERPT_TAG.sub(lambda m: m.group(0).replace("<", "&lt;"), chunk)

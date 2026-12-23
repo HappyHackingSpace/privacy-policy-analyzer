@@ -7,9 +7,14 @@ def test_build_user_prompt_contains_schema_and_excerpt():
     assert "Schema (required fields):" in prompt
     assert excerpt in prompt
 
+def test_build_user_prompt_keeps_whole_chunk_by_default():
+    chunk = "A" * 9999 + "END"
+    assert chunk in build_user_prompt(chunk)
+
+
 def test_build_user_prompt_truncates_to_max_len():
     long_text = "A" * 6100
-    prompt = build_user_prompt(long_text)
+    prompt = build_user_prompt(long_text, max_len=6000)
     assert "A" * 6000 in prompt
     assert "A" * 6100 not in prompt
 

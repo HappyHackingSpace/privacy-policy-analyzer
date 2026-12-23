@@ -72,6 +72,11 @@ test("prompt is built and defanged like Python", () => {
   assert.equal(buildUserPrompt(golden.prompt.input, "terms", shared), golden.prompt.output);
 });
 
+test("buildUserPrompt keeps the whole chunk when there is no cap", () => {
+  const chunk = "A".repeat(9999) + "END";
+  assert.ok(buildUserPrompt(chunk, "terms", { ...shared, prompt_max_len: null }).includes(chunk));
+});
+
 test("link ranking matches discovery.py", () => {
   for (const [docType, cands] of Object.entries(golden.candidates)) {
     const profile = shared.discovery[docType];

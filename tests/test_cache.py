@@ -155,3 +155,14 @@ def test_cached_quotes_verify_when_whitespace_moves_chunk_boundaries(monkeypatch
     assert second.cached
     assert second.aggregate["evidence_check"] == first.aggregate["evidence_check"]
     assert second.aggregate["evidence_check"]["rejected"] == 0
+
+
+def test_prompt_revision_is_part_of_the_results_key(monkeypatch):
+    from clause import cache as cache_mod
+
+    def key():
+        return AnalysisCache.results_key("d", doc_type="privacy", model="m", chunk_size=1, chunk_overlap=0, max_chunks=1)
+
+    before = key()
+    monkeypatch.setattr(cache_mod, "_PROMPT_REVISION", "old")
+    assert key() != before
