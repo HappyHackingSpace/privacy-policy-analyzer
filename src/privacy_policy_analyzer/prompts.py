@@ -11,7 +11,7 @@ SYSTEM_SCORER: Final[str] = (
 _USER_SCORING_JSON: Final[str] = """
 Act as a senior global privacy/compliance auditor. Given a privacy policy excerpt,
 return ONE JSON object with category scores (0–10), concise rationales, red flags,
-and optional evidence quotes. Be jurisdiction-agnostic yet globally aware of widely
+and evidence quotes. Be jurisdiction-agnostic yet globally aware of widely
 recognized principles (e.g., purpose limitation, transparency, user rights, security,
 third-party processing, retention, cross-border safeguards, children/sensitive data).
 Do not opine on legal compliance—assess disclosure quality and user-protection clarity.
@@ -43,9 +43,7 @@ Schema (required fields):
     "sensitive_children_ads_profiling": string
   },
   "evidence": {
-    "retention_and_deletion": string?,
-    "user_rights_and_redress": string?,
-    "security_and_breach": string?
+    "<category key>": string?
   },
   "red_flags": string[],
   "notes": string[]
@@ -69,6 +67,11 @@ Red flags (reduce scores where present):
 - No actionable rights instructions or contacts.
 - Contradictory or misleading statements vs. described practices.
 
+Evidence: for each category you score, quote the single sentence that most supports
+the score, copied character for character from the excerpt (no paraphrasing; use
+"..." only to skip words). Omit the category from "evidence" if nothing supports it.
+Quotes are checked against the excerpt and unverifiable ones are discarded.
+
 Return only one JSON object. No extra text. Excerpt:
 {chunk}
 """
@@ -77,7 +80,7 @@ Return only one JSON object. No extra text. Excerpt:
 _USER_TERMS_SCORING_JSON: Final[str] = """
 Act as a senior consumer-protection lawyer reviewing Terms of Service / Terms of Use.
 Given a terms excerpt, return ONE JSON object with category scores (0–10, higher is
-fairer to the user), concise rationales, red flags, and optional evidence quotes.
+fairer to the user), concise rationales, red flags, and evidence quotes.
 Use widely recognized unfair-terms principles (e.g., the EU Unfair Contract Terms
 Directive 93/13/EEC grey list) without opining on legal validity in any jurisdiction.
 If the excerpt says nothing about a category, set its score to null and its
@@ -135,6 +138,11 @@ Red flags (reduce scores where present):
 - Perpetual, irrevocable, sublicensable license to user content, or use of it for AI training without opt-out.
 - Exclusion of all liability, including for the provider's own negligence.
 - Auto-renewal without clear, easy cancellation.
+
+Evidence: for each category you score, quote the single sentence that most supports
+the score, copied character for character from the excerpt (no paraphrasing; use
+"..." only to skip words). Omit the category from "evidence" if nothing supports it.
+Quotes are checked against the excerpt and unverifiable ones are discarded.
 
 Return only one JSON object. No extra text. Excerpt:
 {chunk}

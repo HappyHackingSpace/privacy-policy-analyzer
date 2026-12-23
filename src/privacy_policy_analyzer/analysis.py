@@ -15,6 +15,7 @@ from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_random_exponential
 
 from privacy_policy_analyzer.discovery import get_profile, resolve_document_url
+from privacy_policy_analyzer.evidence import verify_evidence
 from privacy_policy_analyzer.fetching import fetch_policy_text
 from privacy_policy_analyzer.models import AnalysisError, AnalysisResult, FetchError
 from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
@@ -243,14 +244,17 @@ def analyze(
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(analyze_chunk_json, chunk, model, doc_type): i
+            executor.submit(analyze_chunk_json, chunk, model, doc_type): (i, chunk)
             for i, chunk in enumerate(chunks, 1)
         }
         for future in futures:
-            idx = futures[future]
+            idx, chunk = futures[future]
             res = future.result()
             if res:
                 res["index"] = idx
+                checked = verify_evidence(res, chunk)
+                res["verified_evidence"] = checked["verified"]
+                res["rejected_evidence"] = checked["rejected"]
                 results.append(res)
 
     analysis_time = time.time() - start_analysis
