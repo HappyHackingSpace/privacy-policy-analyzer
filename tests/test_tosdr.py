@@ -30,7 +30,7 @@ def _api(monkeypatch, by_query, status_code=200):
             raise payload
         return _Resp(payload, status_code)
 
-    monkeypatch.setattr(tosdr.requests, "get", fake_get)
+    monkeypatch.setattr(tosdr._session, "get", fake_get)
     return seen
 
 

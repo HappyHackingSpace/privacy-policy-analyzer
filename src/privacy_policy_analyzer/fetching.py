@@ -1,7 +1,12 @@
 """HTTP and browser-based fetching of policy page content."""
 
+import time
+
 import requests
+from requests.adapters import HTTPAdapter
 from bs4 import BeautifulSoup
+
+from privacy_policy_analyzer.netguard import ensure_public_url
 
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
@@ -33,6 +38,33 @@ _DEFAULT_HEADERS = {
 }
 
 
+class _PublicOnlyAdapter(HTTPAdapter):
+    """Checks every outgoing request, so redirects cannot reach internal hosts."""
+
+    def send(self, request, *args, **kwargs):  # type: ignore[no-untyped-def]
+        ensure_public_url(request.url or "")
+        return super().send(request, *args, **kwargs)
+
+
+# Every download goes through this session, so one switch guards them all.
+_session = requests.Session()
+_public_only = False
+
+
+def set_public_only(enabled: bool) -> None:
+    """Restrict all fetches to public addresses (for servers handling untrusted URLs).
+
+    Also disables the Selenium fallback, whose browser cannot be guarded the same way.
+    """
+    global _session, _public_only
+    _session = requests.Session()
+    _public_only = enabled
+    if enabled:
+        adapter = _PublicOnlyAdapter()
+        _session.mount("http://", adapter)
+        _session.mount("https://", adapter)
+
+
 def _http_get(url: str, timeout: int = 5) -> requests.Response | None:
     """HTTP GET with basic headers and redirects allowed.
 
@@ -45,15 +77,41 @@ def _http_get(url: str, timeout: int = 5) -> requests.Response | None:
         otherwise None.
     """
     try:
-        r = requests.get(
+        r = _session.get(
             url,
             timeout=timeout,
             allow_redirects=True,
             headers=_DEFAULT_HEADERS,
+            stream=True,
         )
-        return r if (r.status_code < 400 and r.text) else None
+        with r:
+            if r.status_code >= 400 or (body := _read_capped(r, timeout)) is None:
+                return None
+        # Hand back a normal response: .text, .content and .json() read the capped body.
+        r._content = body
+        return r if r.text else None
     except Exception:
         return None
+
+
+# URLs can come from untrusted API callers: cap what one download may cost.
+# Legal pages are well under 2 MB; large homepages (netflix.com) are about 0.7 MB.
+MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024
+_MAX_DOWNLOAD_SECONDS = 30
+
+
+def _read_capped(r: requests.Response, timeout: float) -> bytes | None:
+    """Body up to MAX_DOWNLOAD_BYTES (after content decoding), or None if larger or too slow.
+
+    ``timeout`` only bounds each socket read, so a trickling server also gets an overall deadline.
+    """
+    deadline = time.monotonic() + max(timeout, _MAX_DOWNLOAD_SECONDS)
+    body = bytearray()
+    for chunk in r.iter_content(64 * 1024):
+        body += chunk
+        if len(body) > MAX_DOWNLOAD_BYTES or time.monotonic() > deadline:
+            return None
+    return bytes(body)
 
 
 def _fetch_text(url: str, timeout: int = 5) -> str | None:
@@ -82,7 +140,7 @@ def _head_ok(url: str, timeout: int = 3) -> bool:
         a redirect status code (3xx), False otherwise.
     """
     try:
-        r = requests.head(
+        r = _session.head(
             url,
             timeout=timeout,
             allow_redirects=True,
@@ -107,18 +165,16 @@ def _extract_text_http(url: str) -> str | None:
         The extracted policy text if its length is greater than or equal to
         _MIN_TEXT_LENGTH_POLICY, otherwise None.
     """
-    if _HAS_TRAFILATURA:
-        try:
-            downloaded = trafilatura.fetch_url(url)
-            if downloaded:
-                text = trafilatura.extract(downloaded, include_formatting=False) or ""
-                t = text.strip()
-                return t if len(t) >= _MIN_TEXT_LENGTH_POLICY else None
-        except Exception:
-            pass
     r = _http_get(url)
     if not r:
         return None
+    if _HAS_TRAFILATURA:
+        try:
+            text = trafilatura.extract(r.content, include_formatting=False) or ""
+            t = text.strip()
+            return t if len(t) >= _MIN_TEXT_LENGTH_POLICY else None
+        except Exception:
+            pass
 
     soup = BeautifulSoup(r.text, "html.parser")
 
@@ -133,6 +189,8 @@ def _extract_text_http(url: str) -> str | None:
 
 def fetch_content_with_selenium(url: str) -> str | None:
     """Return visible text using headless Chrome; robust for dynamic pages."""
+    if _public_only:
+        return None
     chromedriver_autoinstaller.install()
     opts = Options()
     opts.add_argument("--headless=new")

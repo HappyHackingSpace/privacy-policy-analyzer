@@ -1,0 +1,167 @@
+"""HTTP API around ``analyze()`` for the browser extension and other clients.
+
+Run with ``ppa-server`` (or ``uvicorn privacy_policy_analyzer.server:app``).
+Requires the ``server`` extra: ``pip install 'privacy-policy-analyzer[server]'``.
+
+Analyses are slow and cost LLM tokens, so results come from the content-hash
+cache whenever the policy text is unchanged, and uncached analyses are rate
+limited per client. Every fetch is restricted to public addresses because the
+URLs come from untrusted callers.
+"""
+
+import os
+import threading
+import time
+from collections import defaultdict, deque
+from typing import Any
+
+import click
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from privacy_policy_analyzer import __version__
+from privacy_policy_analyzer.analysis import analyze
+from privacy_policy_analyzer.cache import AnalysisCache
+from privacy_policy_analyzer.fetching import set_public_only
+from privacy_policy_analyzer.models import AnalyzerError
+from privacy_policy_analyzer.netguard import UnsafeURLError, ensure_public_url
+from privacy_policy_analyzer.tosdr import lookup_tosdr
+
+__all__ = ["CLIENT_HEADER", "app", "create_app", "main"]
+
+_ERROR_STATUS = {"fetch_failed": 502, "no_chunks": 422, "no_valid_scores": 502}
+
+# Required on /v1 calls. A web page cannot add it to an <img> or form request, and a
+# fetch() with it needs a CORS preflight that only extension origins pass, so other
+# sites cannot make a visitor's local server spend their LLM budget.
+CLIENT_HEADER = "X-PPA-Client"
+# Every request costs outbound traffic (discovery, fetches, ToS;DR) even before the
+# LLM runs, so all requests share a looser limit than uncached analyses.
+_REQUESTS_PER_ANALYSIS = 5
+
+
+class _RateLimited(Exception):
+    """Raised from the progress callback to stop before any LLM call."""
+
+
+class _RateLimiter:
+    """Sliding-window limit of ``limit`` events per ``window`` seconds per key."""
+
+    def __init__(self, limit: int, window: float = 3600.0) -> None:
+        self.limit = limit
+        self.window = window
+        self._events: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        if self.limit <= 0:
+            return True
+        now = time.monotonic()
+        with self._lock:
+            q = self._events[key]
+            while q and now - q[0] > self.window:
+                q.popleft()
+            if len(q) >= self.limit:
+                return False
+            q.append(now)
+            return True
+
+
+def create_app(
+    cache: AnalysisCache | None = None,
+    *,
+    analyses_per_hour: int | None = None,
+    public_only: bool = True,
+) -> FastAPI:
+    """Build the API app.
+
+    Args:
+        cache: Cache to use; defaults to ``AnalysisCache()`` (``$PPA_CACHE_DIR``).
+        analyses_per_hour: Uncached analyses allowed per client IP per hour;
+            defaults to ``$PPA_RATE_LIMIT`` or 20. 0 disables the limit.
+        public_only: Refuse non-public destinations (keep on for any exposed server).
+    """
+    cache = cache or AnalysisCache()
+    limit = int(os.getenv("PPA_RATE_LIMIT", "20")) if analyses_per_hour is None else analyses_per_hour
+    limiter = _RateLimiter(limit)
+    request_limiter = _RateLimiter(limit * _REQUESTS_PER_ANALYSIS)
+    set_public_only(public_only)
+
+    app = FastAPI(title="Policy Analyzer API", version=__version__)
+    # Browser extensions call from their own origins; no cookies are involved.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^(chrome-extension|moz-extension|safari-web-extension)://.*$",
+        allow_methods=["GET"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    @app.get("/v1/analyze")
+    def analyze_endpoint(
+        request: Request,
+        url: str = Query(..., description="Site homepage or direct document URL"),
+        doc_type: str = Query("privacy", pattern="^(privacy|terms)$"),
+        report: str = Query("summary", pattern="^(summary|detailed|full)$"),
+        tosdr: bool = Query(False, description="Include the site's ToS;DR grade"),
+        client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
+    ) -> dict[str, Any]:
+        if not client_header:
+            raise HTTPException(status_code=403, detail=f"missing {CLIENT_HEADER} header")
+        client = request.client.host if request.client else "unknown"
+        if not request_limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        if "://" not in url:
+            url = f"https://{url}"
+        try:
+            ensure_public_url(url)
+        except UnsafeURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        def on_progress(event: str, payload: dict[str, Any]) -> None:
+            # Spend a rate-limit token only when the LLM is actually about to run.
+            if event == "analyze_start" and not payload.get("cached"):
+                if not limiter.allow(client):
+                    raise _RateLimited
+
+        try:
+            result = analyze(
+                url,
+                doc_type=doc_type,
+                fetch_method="http",
+                cache=cache,
+                on_progress=on_progress,
+            )
+        except _RateLimited:
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later") from None
+        except AnalyzerError as exc:
+            raise HTTPException(status_code=_ERROR_STATUS.get(exc.reason, 502), detail=exc.to_dict()) from exc
+        out = result.to_dict(report=report)
+        if tosdr:
+            out["tosdr"] = lookup_tosdr(url)
+        return out
+
+    return app
+
+
+def __getattr__(name: str) -> Any:
+    # Build the default app lazily so importing this module has no side effects
+    # (cache directory creation, public-only fetch mode) until a server needs it.
+    if name == "app":
+        global app
+        app = create_app()
+        return app
+    raise AttributeError(name)
+
+
+@click.command()
+@click.option("--host", default=lambda: os.getenv("PPA_HOST", "127.0.0.1"), show_default="127.0.0.1", help="Bind address.")
+@click.option("--port", type=int, default=lambda: int(os.getenv("PPA_PORT", "8000")), show_default="8000", help="Bind port.")
+def main(host: str, port: int) -> None:
+    """Serve the Policy Analyzer HTTP API (behind a proxy, rate limits apply per proxy IP)."""
+    import uvicorn
+
+    uvicorn.run("privacy_policy_analyzer.server:app", host=host, port=port)
