@@ -469,11 +469,13 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
     """
     profile = get_profile(doc_type)
 
-    # If input already looks like the requested document
-    if _is_document_like(input_url, profile):
+    parsed = urlparse(input_url)
+
+    # If input already looks like the requested document. Only the path and query count:
+    # a hostname such as privacyguides.org says nothing about the page.
+    if _is_document_like(f"{parsed.path}?{parsed.query}", profile):
         return input_url, None
 
-    parsed = urlparse(input_url)
     base = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
 
     # === PHASE 1: Link-based discovery ===
