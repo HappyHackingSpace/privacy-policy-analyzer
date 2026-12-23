@@ -67,31 +67,31 @@ python -c "import os; print('API key set:', bool(os.getenv('OPENAI_API_KEY')))"
 
 ## 🔧 Basic Usage
 
-Run the CLI with a site URL (auto-discovery will try to resolve a likely privacy policy page):
+Run the CLI with a site URL (auto-discovery will try to resolve a likely privacy policy or terms page):
 
 ```bash
 # uv
-uv run python src/main.py --url https://example.com
+uv run ppa https://example.com
 # or module form
-python -m src.main --url https://example.com
+python -m privacy_policy_analyzer https://example.com
 ```
 
 Analyze a known policy URL directly (skip auto-discovery):
 
 ```bash
-uv run python src/main.py --url https://example.com/privacy-policy --no-discover
+uv run ppa https://example.com/privacy-policy --no-discover
 ```
 
 Choose a fetch method:
 
 ```bash
-uv run python src/main.py --url https://example.com/privacy --fetch selenium
+uv run ppa https://example.com/privacy --fetch selenium
 ```
 
 Control output detail:
 
 ```bash
-uv run python src/main.py --url https://example.com --report detailed
+uv run ppa https://example.com --report detailed
 ```
 
 ## ⚙️ Configuration
@@ -105,16 +105,22 @@ You can configure the model and environment via variables or flags.
 
 - **Optional**
   - `OPENAI_MODEL`: default model if `--model` is not provided (defaults to `gpt-4o`)
+  - `OPENAI_BASE_URL`: OpenAI-compatible endpoint
+  - `GEMINI_API_KEY`: required for `gemini*` models
+  - `PPA_CACHE_DIR`: cache location (default `~/.cache/privacy-policy-analyzer`)
 
 CLI flags that control analysis:
+
+- `--doc-type {privacy|terms|both}`  
+  Analyze the privacy policy (default), the terms of service, or both.
 
 - `--model TEXT`  
   Override the OpenAI model for this run.
 
 - `--report {summary|detailed|full}`  
   Select output verbosity.  
-  - `summary`: overall score, confidence, top strengths/risks, red-flag count  
-  - `detailed`: includes per-category details, red flags, recommendations  
+  - `summary`: overall score, A-E grade, confidence, top strengths/risks, red-flag count  
+  - `detailed`: includes per-category details with verified evidence quotes, red flags, recommendations  
   - `full`: includes raw per-chunk results
 
 - `--chunk-size INT`, `--chunk-overlap INT`, `--max-chunks INT`  
@@ -125,6 +131,12 @@ CLI flags that control analysis:
 
 - `--no-discover`  
   Analyze the provided URL as-is (no policy URL resolution).
+
+- `--no-cache`, `--cache-dir DIR`  
+  Skip or relocate the content-hash cache (unchanged policies are not re-sent to the model).
+
+- `--json`  
+  Print only the JSON report.
 
 ## 🔍 Analysis Methods
 
@@ -180,8 +192,11 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Configurable chunking** via `--chunk-size`, `--chunk-overlap`, `--max-chunks`  
 - **Report levels** with `--report summary|detailed|full`  
 - **Model override** with `--model` or `OPENAI_MODEL`
+- **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run
+- **ToS;DR grade** for comparison with `--tosdr`
+- **HTTP API** with `uv sync --extra server && uv run ppa-server`, and a browser extension in `extension/`
 
-> Note: Caching, batch processing, CSV/HTML exports, and a stable importable Python API are not part of the current CLI release. See the roadmap in the contributing guide.
+See the [API reference](api.md) for the output fields behind each of these.
 
 ## 🔧 Troubleshooting
 
@@ -202,25 +217,25 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 Analyze a homepage with default settings:
 
 ```bash
-uv run python src/main.py --url https://example.com
+uv run ppa https://example.com
 ```
 
 Analyze a known policy URL with detailed output:
 
 ```bash
-uv run python src/main.py --url https://example.com/privacy-policy --no-discover --report detailed
+uv run ppa https://example.com/privacy-policy --no-discover --report detailed
 ```
 
 Force Selenium for a client-rendered policy:
 
 ```bash
-uv run python src/main.py --url https://example.com/privacy --fetch selenium
+uv run ppa https://example.com/privacy --fetch selenium
 ```
 
 Tune chunking for very long policies:
 
 ```bash
-uv run python src/main.py --url https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
+uv run ppa https://example.com --chunk-size 3000 --chunk-overlap 300 --max-chunks 25
 ```
 ## 🆘 Getting Help
 
