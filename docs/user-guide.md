@@ -108,6 +108,10 @@ You can configure the model and environment via variables or flags.
   - `OPENAI_BASE_URL`: OpenAI-compatible endpoint
   - `GEMINI_API_KEY`: required for `gemini*` models
   - `CLAUSE_CACHE_DIR`: cache location (default `~/.cache/clause`)
+  - `CLAUSE_MAX_REPLY_TOKENS`: the model's reply budget (default 4096, 8192 for Gemini); raise it for
+    reasoning models
+  - `CLAUSE_RATE_LIMIT`, `CLAUSE_HOST`, `CLAUSE_PORT`, `CLAUSE_ALLOW_PRIVATE`: for `clause serve`; see the
+    [API reference](api.md#http-api)
 
 CLI flags that control analysis:
 
@@ -132,8 +136,18 @@ CLI flags that control analysis:
 - `--no-discover`  
   Analyze the provided URL as-is (no policy URL resolution).
 
+- `--source {site|ota|auto}`  
+  Read the document from the site (default), from Open Terms Archive, or from Open Terms Archive with the
+  site as fallback.
+
 - `--no-cache`, `--cache-dir DIR`  
   Skip or relocate the content-hash cache (unchanged policies are not re-sent to the model).
+
+- `--tosdr`  
+  Also show the site's ToS;DR community grade (sends only the domain to api.tosdr.org).
+
+- `--html FILE`  
+  Also write a self-contained HTML report.
 
 - `--json`  
   Print only the JSON report.
@@ -195,7 +209,11 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run
 - **ToS;DR grade** for comparison with `--tosdr`
 - **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
+- **Questions**: `clause ask <site> "<question>"` answers from the document, quoting the sentences behind it
+- **Comparison**: `clause compare <site> <site> ...` lines up grades and named clauses
+- **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents
 - **HTTP API** with `uv sync --extra server && uv run clause serve`, and a browser extension in `extension/`
+- **MCP server** for AI assistants with `uv sync --extra mcp && uv run clause mcp` (Python 3.11+)
 
 See the [API reference](api.md) for the output fields behind each of these.
 
@@ -212,6 +230,10 @@ See the [API reference](api.md) for the output fields behind each of these.
 
 - **Model issues**  
   Ensure the selected model supports JSON-style responses. The tool uses `temperature=0` for consistent scoring.
+
+- **`Every model reply hit the token limit`**  
+  Reasoning models (such as qwen3) spend the reply budget on hidden thinking. Raise
+  `CLAUSE_MAX_REPLY_TOKENS`, for example to 16000, or pick a model without a thinking phase.
 
 ## 📚 Examples
 
