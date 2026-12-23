@@ -24,7 +24,14 @@ def server(monkeypatch, tmp_path):
             raise FetchError("fetch_failed", url)
         return AnalysisResult(url, url + "/privacy", "m", 1, 1, dict(AGG))
 
+    def fake_ask(url, question, **kw):
+        calls.append((url, dict(kw, question=question)))
+        if "missing" in url:
+            raise FetchError("fetch_failed", url)
+        return {"status": "ok", "found": True, "verdict": "no", "quotes": ["We do not sell data."]}
+
     monkeypatch.setattr(mcp_server, "analyze", fake)
+    monkeypatch.setattr(mcp_server, "ask", fake_ask)
     from privacy_policy_analyzer.cache import AnalysisCache
 
     srv = mcp_server.create_server(AnalysisCache(tmp_path))
@@ -40,7 +47,8 @@ def test_only_the_free_lookup_is_marked_read_only(server):
     # Clients may auto-approve read-only tools; an analysis spends model tokens.
     srv, _ = server
     tools = {t.name: t for t in asyncio.run(srv.list_tools())}
-    assert set(tools) == {"analyze_document", "tosdr_grade"}
+    assert set(tools) == {"analyze_document", "ask_document", "tosdr_grade"}
+    assert tools["ask_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.destructive_hint is False
     assert tools["tosdr_grade"].annotations.read_only_hint is True
@@ -67,3 +75,17 @@ def test_analysis_errors_become_readable_tool_errors(server):
     srv, _ = server
     with pytest.raises(ToolError, match="Could not find or fetch"):
         _call(srv, "analyze_document", {"url": "https://1.1.1.1/missing"})
+
+
+def test_ask_answers_and_shares_the_guards(server):
+    srv, calls = server
+    out = _call(srv, "ask_document", {"url": "example.com", "question": "Do they sell my data?"})
+    assert not out.is_error and out.structured_content["verdict"] == "no"
+    assert calls[0][0] == "https://example.com" and calls[0][1]["fetch_method"] == "http"
+    with pytest.raises(ToolError, match="not allowed"):
+        _call(srv, "ask_document", {"url": "http://127.0.0.1:8080/admin", "question": "Do they sell my data?"})
+    with pytest.raises(ToolError, match="empty"):
+        _call(srv, "ask_document", {"url": "example.com", "question": "  "})
+    assert len(calls) == 1
+    with pytest.raises(ToolError, match="Could not find or fetch"):
+        _call(srv, "ask_document", {"url": "https://1.1.1.1/missing", "question": "Do they sell my data?"})

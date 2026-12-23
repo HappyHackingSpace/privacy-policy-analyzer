@@ -27,6 +27,7 @@ from privacy_policy_analyzer.models import (
     FetchError,
 )
 from privacy_policy_analyzer.prompts import SYSTEM_SCORER, build_user_prompt
+from privacy_policy_analyzer.questions import ask
 from privacy_policy_analyzer.tosdr import lookup_tosdr
 from privacy_policy_analyzer.scoring import (
     SCORING_WEIGHTS,
@@ -38,6 +39,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "analyze",
+    "ask",
     "AnalysisCache",
     "content_hash",
     "AnalysisResult",
