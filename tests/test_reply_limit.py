@@ -19,8 +19,17 @@ def _fake_openai(monkeypatch, finish_reason, content):
             return SimpleNamespace(choices=[SimpleNamespace(finish_reason=finish_reason, message=message)])
 
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    monkeypatch.setattr(analysis, "OpenAI", Client)
+    monkeypatch.setattr("openai.OpenAI", Client)
+    analysis._openai_client.cache_clear()
     return sent
+
+
+
+@pytest.fixture(autouse=True)
+def _fresh_openai_client():
+    yield
+    # A fake client cached by one test must not answer a later one.
+    analysis._openai_client.cache_clear()
 
 
 def test_reply_limit_fits_a_full_privacy_reply(monkeypatch):
@@ -82,7 +91,7 @@ def _fake_gemini(monkeypatch, finish_reason, text):
             self.models = Models()
 
     monkeypatch.setenv("GEMINI_API_KEY", "test")
-    monkeypatch.setattr(analysis.genai, "Client", Client)
+    monkeypatch.setattr("google.genai.Client", Client)
     return sent
 
 

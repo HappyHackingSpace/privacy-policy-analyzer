@@ -6,16 +6,13 @@ import os
 import re
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from google import genai
-from google.genai import types as genai_types
-from openai import OpenAI
 from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_random_exponential
 
 from privacy_policy_analyzer.cache import AnalysisCache, content_hash
@@ -88,6 +85,8 @@ def split_text_into_chunks(
     Returns:
         A list of split text chunks.
     """
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
@@ -112,6 +111,9 @@ def _complete_json_gemini(system: str, user: str, model: str) -> dict[str, Any] 
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set. Configure your .env file.")
 
+    from google import genai
+    from google.genai import types as genai_types
+
     client = genai.Client(api_key=api_key)
     resp = client.models.generate_content(
         model=model,
@@ -135,6 +137,15 @@ def _complete_json_gemini(system: str, user: str, model: str) -> dict[str, Any] 
         return None
 
 
+# One client per endpoint so parallel chunk calls reuse its connection pool
+# instead of a fresh TLS handshake each time.
+@lru_cache(maxsize=4)
+def _openai_client(api_key: str, base_url: str | None) -> Any:
+    from openai import OpenAI
+
+    return OpenAI(api_key=api_key, base_url=base_url)
+
+
 @retry(
     retry=retry_if_not_exception_type(ReplyTruncatedError),
     stop=stop_after_attempt(5),
@@ -150,7 +161,7 @@ def _complete_json_openai(system: str, user: str, model: str) -> dict[str, Any] 
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY is not set. Configure your .env file.")
-    client = OpenAI(api_key=api_key, base_url=os.getenv("OPENAI_BASE_URL"))
+    client = _openai_client(api_key, os.getenv("OPENAI_BASE_URL"))
     resp = client.chat.completions.create(
         model=model,
         messages=[

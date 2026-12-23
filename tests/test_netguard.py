@@ -80,7 +80,7 @@ def test_public_only_disables_selenium(monkeypatch):
     def no_browser():
         raise AssertionError("browser must not start in public-only mode")
 
-    monkeypatch.setattr(fetching.chromedriver_autoinstaller, "install", no_browser)
+    monkeypatch.setattr("chromedriver_autoinstaller.install", no_browser)
     fetching.set_public_only(True)
     assert fetching.fetch_content_with_selenium("https://example.com") is None
 
