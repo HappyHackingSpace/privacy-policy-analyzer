@@ -1,8 +1,9 @@
 # Policy Analyzer browser extension
 
 A Manifest V3 extension that grades the privacy policy and terms of service of the site you are on and
-shows the weakest categories with their verified quotes, GDPR disclosure coverage, and (with a server)
-changes since the last analysis and the site's ToS;DR grade. Clicking a quote opens the document
+shows named clauses (such as "Trains AI on your content") and the weakest categories with their verified
+quotes, GDPR disclosure coverage, and (with a server) changes since the last analysis and the site's
+ToS;DR grade. Clicking a quote opens the document
 scrolled to that passage and highlighted (a URL text fragment).
 
 It works in one of two modes, chosen in the options:
@@ -45,7 +46,7 @@ site's domain (and its subdomains, where policies often live).
 
 - `pipeline.js`: the analysis rules in JavaScript (quote verification, rubric-echo filtering,
   scoring, grade, prompts, chunking, link ranking).
-- `shared.json`: prompts, weights, red flags, GDPR items, and discovery cues, generated from the
+- `shared.json`: prompts, weights, red flags, named clauses, GDPR items, and discovery cues, generated from the
   Python package. Regenerate after changing them: `uv run python scripts/export_extension_data.py`.
   `tests/test_extension_data.py` fails while it is stale.
 - `test/golden.json`: Python's outputs for fixed inputs (same script); `test/pipeline.test.mjs`

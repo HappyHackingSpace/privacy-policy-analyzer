@@ -34,6 +34,12 @@ and **aggregate** category scores into an overall score with strengths, risks, r
   are normalized). Invented or paraphrased quotes are dropped and counted in `evidence_check`. Red flags and
   notes that only repeat the rubric's own wording (common with small local models) are dropped too and
   counted as `rubric_echoes`.
+- **Named clauses**: specific practices a reader cares about, reported only with a verified quote and
+  marked `good`, `neutral`, `bad`, or `blocker` like ToS;DR points. For privacy policies: selling data,
+  sharing for targeted ads, training AI on your data, data from brokers, biometrics, precise location,
+  indefinite retention, and the good counterparts (no sale, deletion, breach notice). For terms: training
+  AI on your content, forced arbitration, class-action waiver, changes without notice, termination without
+  reason, broad content license, auto-renewal, no refunds, and the good counterparts.
 - **GDPR disclosure checklist** (privacy policies): the 14 disclosures GDPR Art. 13/14 require of a
   privacy notice (controller contact, DPO, purposes and legal basis, recipients, transfers, retention,
   rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with
@@ -309,10 +315,10 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
   and `cached`. From the second cached run on, it also carries `changes`: `changed`, `since`, and for a
   changed document `previous_overall_score`, `previous_grade`, `added_count`, `removed_count` (plus the
   `added` / `removed` sentences in `detailed` and `full`).
-- **summary**: overall score, grade, confidence, top strengths/risks, red-flags count, and for privacy
-  policies `disclosure_coverage`.
+- **summary**: overall score, grade, confidence, top strengths/risks, red-flags count, named clauses
+  (`label` and `polarity`), and for privacy policies `disclosure_coverage`.
 - **detailed**: adds per-category scores (0–10) with their point class, rationales, verified evidence quotes (up to 3 per
-  category), deduped red flags, recommendations, `evidence_check` (`verified` / `rejected` quote counts), and
+  category), deduped red flags, named `clauses` with their quotes, recommendations, `evidence_check` (`verified` / `rejected` quote counts), and
   for privacy policies `disclosures` (`{item: {"status", "reference", "evidence"}}`).
 - **full**: includes all per-chunk JSON items along with the aggregated report.
 

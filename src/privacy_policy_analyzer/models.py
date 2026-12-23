@@ -154,6 +154,10 @@ class AnalysisResult:
                 "top_risks": self.aggregate["top_risks"],
                 "red_flags_count": len(self.aggregate["red_flags"]),
             }
+            if "clauses" in self.aggregate:
+                summary["clauses"] = [
+                    {"label": c["label"], "polarity": c["polarity"]} for c in self.aggregate["clauses"]
+                ]
             if "disclosure_coverage" in self.aggregate:
                 summary["disclosure_coverage"] = self.aggregate["disclosure_coverage"]
             if "third_parties" in self.aggregate:

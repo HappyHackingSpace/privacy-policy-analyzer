@@ -15,9 +15,12 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Evidence Verification](#evidence-verification)
 - [Caching](#caching)
 - [Change Tracking](#change-tracking)
+- [Named Clauses](#named-clauses)
 - [GDPR Disclosure Checklist](#gdpr-disclosure-checklist)
+- [Open Terms Archive](#open-terms-archive)
 - [ToS;DR Cross-check](#tosdr-cross-check)
 - [Benchmark](#benchmark)
+- [Watching for changes](#watching-for-changes)
 - [HTTP API](#http-api)
 - [Browser Extension](#browser-extension)
 - [Environment Variables](#environment-variables)
@@ -108,6 +111,7 @@ The CLI prints **JSON** to stdout.
   "top_strengths": [["user_rights_and_redress", 8.7], ["security_and_breach", 8.2], ["transparency_and_notice", 7.9]],
   "top_risks": [["cross_border_transfers", 3.1], ["retention_and_deletion", 4.0], ["secondary_use_and_limits", 5.2]],
   "red_flags_count": 2,
+  "clauses": [{ "label": "Shares data for targeted ads", "polarity": "bad" }],
   "disclosure_coverage": 0.71,
   "changes": { "changed": false, "since": "2026-12-01T10:00:00+00:00" }
 }
@@ -127,6 +131,7 @@ Adds:
   `overall_score`, `top_strengths`, `top_risks`, and the grade.
 - `red_flags`: `string[]`
 - `recommendations`: `string[]`
+- `clauses`: `[{ "key": string, "label": string, "polarity": "good" | "neutral" | "bad" | "blocker", "evidence": string }]`, worst first (see [Named Clauses](#named-clauses))
 - `evidence_check`: `{ "verified": int, "rejected": int, "rubric_echoes": int }`
 - `disclosures` (privacy only): `{ [item]: { "status": "found" | "not_found", "reference": "GDPR Art. …", "evidence": string[] | null } }`
 - `disclosure_coverage` (privacy only): share of checklist items found, 0 to 1
@@ -242,6 +247,26 @@ are exact) along with the previous score and grade:
 
 The first run for a document has no `changes` key; an unchanged document reports
 `{"changed": false, "since": …}`.
+
+## Named Clauses
+
+Scores say how good a document is; clauses say what it contains. The model reports a verbatim quote for
+each listed practice the excerpt states, and a clause is reported only when its quote is verified, so a
+missing clause means it was not seen, not that the document rules it out. Clauses do not change the score
+or grade.
+
+| Privacy policy | Polarity | Terms of service | Polarity |
+|---|---|---|---|
+| `sells_personal_data` | blocker | `trains_ai_on_user_content` | bad |
+| `shares_for_targeted_ads` | bad | `binding_arbitration` | bad |
+| `trains_ai_on_user_data` | bad | `class_action_waiver` | bad |
+| `buys_data_from_third_parties` | bad | `changes_without_notice` | bad |
+| `collects_biometric_data` | bad | `terminate_without_reason` | bad |
+| `collects_precise_location` | bad | `broad_content_license` | bad |
+| `keeps_data_indefinitely` | bad | `auto_renewal` | neutral |
+| `does_not_sell_data` | good | `no_refunds` | bad |
+| `account_and_data_deletion` | good | `user_keeps_ownership` | good |
+| `breach_notification` | good | `notice_before_changes` | good |
 
 ## GDPR Disclosure Checklist
 
