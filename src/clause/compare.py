@@ -17,6 +17,7 @@ from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
 from clause.discovery import DOC_TYPES
 from clause.htmlreport import render_compare_html
 from clause.models import AnalyzerError
+from clause.parallel import map_bounded
 
 __all__ = ["compare_reports", "main"]
 
@@ -94,26 +95,29 @@ def compare_reports(
     default=None,
     help="Cache directory (reruns of unchanged documents are free).",
 )
+@click.option("--jobs", type=click.IntRange(1, 16), default=4, show_default=True, help="Sites analyzed at once.")
 def main(
     sites: tuple[str, ...],
     doc_type: str,
     model: str | None,
     html_path: str | None,
     cache_dir: str | None,
+    jobs: int,
 ) -> None:
     """Compare the privacy policies (or terms) of two or more SITES side by side."""
     if len(set(sites)) < 2:
         raise click.UsageError("Give at least two different sites to compare.")
-    reports: dict[str, dict[str, Any]] = {}
+    unique = list(dict.fromkeys(sites))
     with AnalysisCache(cache_dir) as cache:
-        for site in dict.fromkeys(sites):
+
+        def report_for(site: str) -> dict[str, Any]:
             click.echo(f"Analyzing {site}...", err=True)
             try:
-                reports[site] = analyze(
-                    site, doc_type=doc_type, model=model, cache=cache
-                ).to_dict(report="detailed")
+                return analyze(site, doc_type=doc_type, model=model, cache=cache).to_dict(report="detailed")
             except AnalyzerError as exc:
-                reports[site] = exc.to_dict()
+                return exc.to_dict()
+
+        reports = dict(zip(unique, map_bounded(report_for, unique, jobs)))
     comparison = compare_reports(doc_type, reports)
     if html_path:
         Path(html_path).write_text(render_compare_html(comparison), encoding="utf-8")

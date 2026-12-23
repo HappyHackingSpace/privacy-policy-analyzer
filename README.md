@@ -360,7 +360,8 @@ the site and proposes ToS;DR cases its verified clauses support that have no poi
 
 `uv run clause compare signal.org whatsapp.com --html compare.html` puts the sites' privacy policies (or
 `--doc-type terms`) side by side: grades, and which named clauses each one contains, with the verified
-quote, or "not seen". See the [API reference](docs/api.md#comparing-sites).
+quote, or "not seen". Sites are analyzed four at a time (`--jobs`). See the
+[API reference](docs/api.md#comparing-sites).
 
 ## Asking a question
 
