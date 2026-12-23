@@ -291,8 +291,11 @@ def test_ctrl_c_stops_the_command_at_once(doc_type):
     import sys
     import time
 
+    # CI runners can start jobs with SIGINT ignored, which children inherit; restore the
+    # handler a terminal would give so the test measures the CLI, not the runner.
     code = (
-        "import time, clause.cli as c;"
+        "import signal, time, clause.cli as c;"
+        "signal.signal(signal.SIGINT, signal.default_int_handler);"
         "c.analyze = lambda url, **kw: time.sleep(5);"
         f"c.run(['https://example.com', '--doc-type', '{doc_type}', '--json'])"
     )

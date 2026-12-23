@@ -26,11 +26,15 @@ jobs:
 
     - name: Install dependencies
       run: |
-        uv sync --dev
+        uv sync --dev --all-extras
 
     - name: Run linting
       run: |
         uv run make lint
+
+    - name: Run tests
+      run: |
+        uv run pytest -q
 
   extension:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'hhs' }}
