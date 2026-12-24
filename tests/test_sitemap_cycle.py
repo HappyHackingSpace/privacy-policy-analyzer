@@ -72,3 +72,12 @@ def test_the_best_sitemap_match_wins_not_the_first(monkeypatch):
     monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: None)
     monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.startswith("https://e.com/") and "sitemap" not in url)
     assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/privacy-policy"
+
+
+def test_article_slugs_that_mention_a_policy_are_not_policies(monkeypatch):
+    slug = "https://e.com/attractions/pt/prhgvzvmraqx-private-tour-sintra-cape-town-privacy-policy-estoril.ar.html"
+    sitemap = f"<urlset {_NS}><url><loc>{slug}</loc></url><url><loc>https://e.com/content/privacy.html</loc></url></urlset>"
+    _serve(monkeypatch, {"https://e.com/s.xml": sitemap.encode()})
+    assert discovery._fetch_sitemap_urls("https://e.com/s.xml") == ["https://e.com/content/privacy.html"]
+    # A short policy name with a prefix is still one.
+    assert not discovery._is_article_slug("https://e.com/legal/global-privacy-policy-statement")

@@ -346,6 +346,14 @@ export function pathPart(url) {
   return `${u.pathname}?${u.search.slice(1)}`;
 }
 
+const MAX_SLUG_WORDS = 6;
+
+/** As discovery._is_article_slug: a long last path segment is an article title, not a policy. */
+export function isArticleSlug(url) {
+  const last = new URL(url).pathname.replace(/\/+$/, "").split("/").pop().split(".")[0];
+  return (last.match(/[\p{L}\p{N}]+/gu) || []).length > MAX_SLUG_WORDS;
+}
+
 const MAX_LABEL_WORDS = 8;
 const LEADING_FILLER = /^(?:(?:view|read|see|our|the|your)\s+)+/;
 
@@ -355,7 +363,8 @@ export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
   // As discovery._score_candidate: only a short label counts, not a card's description.
   const label = a.split(/\s+/).filter(Boolean).length <= MAX_LABEL_WORDS ? a : "";
   const bonus = profile.keywords.includes(a.trim().replace(LEADING_FILLER, "")) ? -2 : profile.keywords.some((k) => a.includes(k)) ? -1 : 0;
-  return [isSameSite(url) ? 0 : 1, Math.min(urlPriority(pathPart(url), profile), urlPriority(label, profile)), bonus];
+  const fromUrl = isArticleSlug(url) ? NO_MATCH : urlPriority(pathPart(url), profile);
+  return [isSameSite(url) ? 0 : 1, Math.min(fromUrl, urlPriority(label, profile)), bonus];
 }
 
 /**

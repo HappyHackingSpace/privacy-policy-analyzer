@@ -184,3 +184,14 @@ test("our privacy policy beats a product named after it", () => {
   );
   assert.equal(ranked[0].url, "https://termly.io/our-privacy-policy/");
 });
+
+test("an article slug that mentions a policy ranks after the policy", () => {
+  const ranked = rankCandidates(
+    [
+      { url: "https://e.com/attractions/prhgvzvmraqx-private-tour-sintra-cape-town-privacy-policy-estoril.ar.html", text: "Sintra tour" },
+      { url: "https://e.com/content/privacy.html", text: "Privacy" },
+    ],
+    shared.discovery.privacy,
+  );
+  assert.equal(ranked[0].url, "https://e.com/content/privacy.html");
+});

@@ -325,7 +325,7 @@ def _fetch_sitemap_urls(
     else:
         for loc in locs:
             u = (loc.text or "").strip()
-            if u and _is_document_like(_path_part(u), profile):
+            if u and _is_document_like(_path_part(u), profile) and not _is_article_slug(u):
                 urls.append(u)
                 if len(urls) >= max_urls:
                     break
@@ -341,6 +341,18 @@ def _path_part(url: str) -> str:
     """Path and query of ``url``: on "data-protection.example" the hostname would make every link match."""
     parts = urlsplit(url)
     return f"{parts.path}?{parts.query}"
+
+
+# A policy's last path segment is a few words ("global-privacy-policy-statement"); a longer
+# one is an article or listing whose title holds the words (booking.com's sitemap lists
+# "private-tour-sintra-cape-town-privacy-policy-estoril").
+_MAX_SLUG_WORDS = 6
+_SLUG_WORD = re.compile(r"[^\W_]+")
+
+
+def _is_article_slug(url: str) -> bool:
+    last = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1].split(".", 1)[0]
+    return len(_SLUG_WORD.findall(last)) > _MAX_SLUG_WORDS
 
 
 def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
@@ -450,7 +462,8 @@ def _score_candidate(
     # Only a label counts ("Privacy Policy", "Gizlilik Politikası"): a card whose text says
     # "a privacy-first platform" (github.com's homepage) is not a link to a policy.
     label = anchor_lower if len(anchor_lower.split()) <= _MAX_LABEL_WORDS else ""
-    priority = min(_get_url_priority(_path_part(url), profile), _get_url_priority(label, profile))
+    url_priority = _NO_MATCH_PRIORITY if _is_article_slug(url) else _get_url_priority(_path_part(url), profile)
+    priority = min(url_priority, _get_url_priority(label, profile))
     # A reCAPTCHA notice links "Google Privacy Policy" on many sites; it is not the site's own.
     off_site = int(
         site is not None
