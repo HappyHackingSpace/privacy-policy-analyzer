@@ -109,6 +109,10 @@ def test_only_a_changed_date_line_is_minor():
         ("Alpha one. Beta two. Gamma three.", "Beta two. Gamma three. Alpha one."),
         ("We keep data for 30 days. Hi.", "We keep data for 90 days. Hi."),
         ("Last updated: March 1, 2026.", "Last updated: March 1, 2026. We sell data."),
+        # Policies in other scripts: no [a-z] words must not mean "only a date changed".
+        ("我们不出售您的数据。", "我们出售您的数据。"),
+        ("Мы не продаём ваши данные.", "Мы продаём ваши данные."),
+        ("Price list:\n\n$5\n\nHi.", "Price list:\n\n$500\n\nHi."),
     ],
 )
 def test_other_changes_are_never_minor(old, new):

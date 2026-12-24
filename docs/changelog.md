@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A change to a policy in Chinese, Russian or another non-Latin script is no longer marked minor, so `clause watch`
+  alerts on it and `clause history` lists it.
 - Ctrl-C during `clause watch` or `clause compare` no longer lets queued sites run when it lands while
   the sites are still being queued.
 - Change reports and `clause watch` no longer report sentences that differ only in quote style, case or
