@@ -391,6 +391,9 @@ def _collect_link_candidates(
     return ranked[:limit]
 
 
+_MAX_LABEL_WORDS = 8
+
+
 def _score_candidate(
     url: str,
     anchor_text: str = "",
@@ -413,7 +416,10 @@ def _score_candidate(
         profile's keywords, -1 if it contains one, otherwise 0.
     """
     anchor_lower = (anchor_text or "").lower()
-    priority = min(_get_url_priority(url, profile), _get_url_priority(anchor_lower, profile))
+    # Only a label counts ("Privacy Policy", "Gizlilik Politikası"): a card whose text says
+    # "a privacy-first platform" (github.com's homepage) is not a link to a policy.
+    label = anchor_lower if len(anchor_lower.split()) <= _MAX_LABEL_WORDS else ""
+    priority = min(_get_url_priority(url, profile), _get_url_priority(label, profile))
     # A reCAPTCHA notice links "Google Privacy Policy" on many sites; it is not the site's own.
     off_site = int(
         site is not None

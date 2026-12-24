@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Discovery counts link text only when it is a short label, so a homepage card that says "a privacy-first
+  platform" no longer outranks the site's privacy link (github.com).
 - Sitemaps without the sitemaps.org namespace, gzipped ones at URLs without `.gz`, and `.gz` ones the server
   already decoded were read as empty, so discovery missed the policies they list.
 - A change to a policy in Chinese, Russian or another non-Latin script is no longer marked minor, so `clause watch`

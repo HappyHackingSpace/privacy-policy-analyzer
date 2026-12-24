@@ -165,3 +165,13 @@ def test_anchor_text_counts_when_the_url_does_not_name_the_document():
     profile = get_profile("privacy")
     candidates = _collect_link_candidates(page, "https://example.org/", profile=profile)
     assert candidates[0][0] == "https://example.org/p/123"
+
+
+def test_a_card_that_mentions_privacy_is_not_a_policy_link():
+    # github.com's homepage lists "logseq: a privacy-first, open-source platform ..." next to its footer links.
+    page = (
+        '<a href="/logseq/logseq">logseq / logseq a privacy-first, open-source platform for knowledge management</a>'
+        '<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Privacy</a>'
+    )
+    candidates = _collect_link_candidates(page, "https://github.com/", profile=get_profile("privacy"))
+    assert candidates[0][0].endswith("github-general-privacy-statement")

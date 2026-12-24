@@ -341,10 +341,14 @@ export function urlPriority(url, profile) {
 }
 
 /** [offSite, priority, anchorBonus], lower is better, as discovery._score_candidate. */
+const MAX_LABEL_WORDS = 8;
+
 export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
   const a = String(anchor || "").toLowerCase();
+  // As discovery._score_candidate: only a short label counts, not a card's description.
+  const label = a.split(/\s+/).filter(Boolean).length <= MAX_LABEL_WORDS ? a : "";
   const bonus = profile.keywords.includes(a.trim()) ? -2 : profile.keywords.some((k) => a.includes(k)) ? -1 : 0;
-  return [isSameSite(url) ? 0 : 1, Math.min(urlPriority(url, profile), urlPriority(a, profile)), bonus];
+  return [isSameSite(url) ? 0 : 1, Math.min(urlPriority(url, profile), urlPriority(label, profile)), bonus];
 }
 
 /**
