@@ -464,7 +464,8 @@ purposes) or on Google Play (data shared and collected, with data types and purp
 policy the store links to. No model or browser is needed. `--check` also analyzes that policy and flags what it
 says, with a verified quote, that the label leaves out: data shared for targeted ads, data sold, or precise
 location. Give several links from one store to line them up: one row per data category, and what each app
-declares for it (tracks you, linked to you, shared, collected). See
+declares for it (tracks you, linked to you, shared, collected). `--html page.html` saves either as one page
+to share. See
 [App store labels](docs/api.md#app-store-labels).
 
 ## Use from AI assistants (MCP)

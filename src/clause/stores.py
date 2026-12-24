@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import re
+from html import escape
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -300,6 +302,76 @@ def compare_labels(labels: list[dict[str, Any]]) -> dict[str, Any]:
     return {"store": store, "apps": apps, "rows": rows}
 
 
+_LABEL_NOTE = "A store label is what the developer declares, not what the app was seen doing. This is not legal advice."
+_STORE_NAMES = {"app_store": "App Store", "google_play": "Google Play"}
+
+
+def _label_items(cat: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    if "data_types" in cat:
+        return [(f"{cat['category']}: {d['name']}", d["purposes"]) for d in cat["data_types"]]
+    return [(cat["category"], cat["purposes"])]
+
+
+def render_app_html(report: dict[str, Any]) -> str:
+    """One self-contained page for a ``store_label`` report, with ``check_policy`` results when present."""
+    from clause.htmlreport import _MODEL_NOTE, _grade_class, _link, _page, _quote
+
+    name = report.get("name") or report["app_id"]
+    parts = [f'<p class="muted">{_link(report["url"], _STORE_NAMES[report["store"]] + " page")}</p>']
+    for key, cats in report["sections"].items():
+        items = [item for cat in cats for item in _label_items(cat)]
+        rows = "".join(
+            f"<li>{escape(what)}" + (f' <span class="muted">({escape(", ".join(why))})</span>' if why else "") + "</li>"
+            for what, why in items
+        )
+        parts.append(f"<h3>{escape(_SECTION_TITLES.get(key, key))}</h3>" + (f'<ul class="plain">{rows}</ul>' if rows else '<p class="muted">None declared.</p>'))
+    policy = report.get("policy")
+    if policy and policy["status"] == "ok":
+        grade = policy.get("grade") or "?"
+        parts.append(
+            f'<section class="doc"><h2><span class="grade {_grade_class(grade)}">{escape(grade)}</span>'
+            f'{_link(policy.get("url"), "Privacy policy")}</h2>'
+        )
+        if report["mismatches"]:
+            parts.append("<h3>The policy says this, but the label does not declare it</h3>")
+            for m in report["mismatches"]:
+                parts.append(
+                    f'<div class="clause bad"><span class="sign" aria-hidden="true">\u2212</span><strong>{escape(m["label"])}</strong>'
+                    f'{_quote(policy.get("url"), m["evidence"])}<div class="muted law">Label: {escape(m["store_label"])}</div></div>'
+                )
+        else:
+            parts.append('<p class="muted">No mismatch found between the label and the policy\'s named clauses.</p>')
+        parts.append("</section>")
+    elif policy:
+        parts.append(f'<p class="error">Policy not analyzed: {escape(str(policy.get("reason")))}</p>')
+    elif report.get("policy_url"):
+        parts.append(f'<p>{_link(report["policy_url"], "Privacy policy")}</p>')
+    note = _LABEL_NOTE + (" " + _MODEL_NOTE if policy and policy["status"] == "ok" else "")
+    return _page(f"{name}: privacy label", f"{name}: {_STORE_NAMES[report['store']]} privacy label", "".join(parts), note=note, verb="Read")
+
+
+def render_app_compare_html(comparison: dict[str, Any]) -> str:
+    """One page for ``compare_labels`` output: an app per column, a data category per row."""
+    from clause.htmlreport import _link, _page
+
+    apps = [a for a in comparison["apps"] if a["status"] == "ok"]
+    head = "".join(f"<th>{_link(a['url'], a['name'] or a['app_id'])}</th>" for a in apps)
+    rows = "".join(
+        f"<tr><td><strong>{escape(r['category'])}</strong></td>"
+        + "".join(
+            f'<td class="{"muted" if r["found"][a["app_id"]] is None else ""}">{escape(_CELL_TEXT[r["found"][a["app_id"]]])}</td>'
+            for a in apps
+        )
+        + "</tr>"
+        for r in comparison["rows"]
+    )
+    table = f'<table class="matrix"><thead><tr><th>Data</th>{head}</tr></thead><tbody>{rows}</tbody></table>' if apps else ""
+    failed = "".join(f'<p class="error">Not read: {_link(a["url"], a["url"])}</p>' for a in comparison["apps"] if a["status"] != "ok")
+    store = _STORE_NAMES[comparison["store"]]
+    names = ", ".join(a["name"] or a["app_id"] for a in apps)
+    return _page(f"{store} labels: {names}", f"{store} privacy labels compared", table + failed, note=_LABEL_NOTE, verb="Read")
+
+
 def format_label(report: dict[str, Any]) -> list[str]:
     """Plain-text lines for a store label report."""
     lines = []
@@ -446,12 +518,14 @@ def _one_link_per_app(urls: tuple[str, ...]) -> list[str]:
     return list(first.values())
 
 
-def _compare_main(urls: list[str], as_json: bool) -> None:
+def _compare_main(urls: list[str], as_json: bool, html_path: str | None) -> None:
     labels = map_bounded(store_label, urls, 4)
     try:
         comparison = compare_labels(labels)
     except ValueError as e:
         raise click.UsageError(str(e)) from None
+    if html_path:
+        Path(html_path).write_text(render_app_compare_html(comparison), encoding="utf-8")
     if as_json:
         click.echo(json.dumps(comparison, ensure_ascii=False, indent=2))
     else:
@@ -483,12 +557,19 @@ def _compare_main(urls: list[str], as_json: bool) -> None:
 @click.option(
     "--cache-dir", type=click.Path(file_okay=False), help="Cache directory for --check."
 )
+@click.option(
+    "--html",
+    "html_path",
+    type=click.Path(dir_okay=False),
+    help="Also write the label (or the comparison) as one self-contained HTML page.",
+)
 def main(
     urls: tuple[str, ...],
     as_json: bool,
     check: bool,
     model: str | None,
     cache_dir: str | None,
+    html_path: str | None,
 ) -> None:
     """Show an app's privacy label from its App Store or Google Play page.
 
@@ -498,7 +579,7 @@ def main(
     if len(apps) > 1:
         if check:
             raise click.UsageError("--check takes one app link")
-        _compare_main(apps, as_json)
+        _compare_main(apps, as_json, html_path)
         return
     url = apps[0]
     try:
@@ -510,6 +591,8 @@ def main(
             report = check_policy(
                 report, model=model or os.getenv("OPENAI_MODEL", "gpt-4o"), cache=cache
             )
+    if html_path and report["status"] == "ok":
+        Path(html_path).write_text(render_app_html(report), encoding="utf-8")
     if as_json:
         click.echo(json.dumps(report, ensure_ascii=False, indent=2))
     elif report["status"] == "ok":
