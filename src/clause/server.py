@@ -25,8 +25,9 @@ from clause.disclosures import DEFAULT_LAWS
 from clause.analysis import analyze
 from clause.badge import render_badge
 from clause.cache import AnalysisCache
-from clause.discovery import resolve_document_url
+from clause.discovery import DOC_TYPES, resolve_document_url
 from clause.fetching import set_public_only
+from clause.find import find_documents
 from clause.history import document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
@@ -236,6 +237,26 @@ def create_app(
         if report["status"] != "ok":
             raise HTTPException(status_code=503, detail="the Wayback Machine could not be reached; try again later")
         return report
+
+    @app.get("/v1/find")
+    def find_endpoint(
+        request: Request,
+        url: str = Query(..., description="Site homepage or a page on the site"),
+        doc_type: str = Query("both", pattern="^(privacy|terms|both)$"),
+        client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
+    ) -> dict[str, Any]:
+        if not client_header:
+            raise HTTPException(status_code=403, detail=f"missing {CLIENT_HEADER} header")
+        client = request.client.host if request.client else "unknown"
+        if not request_limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        if "://" not in url:
+            url = f"https://{url}"
+        try:
+            ensure_public_url(url)
+        except UnsafeURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return find_documents(url, DOC_TYPES if doc_type == "both" else (doc_type,))
 
     @app.get("/v1/app")
     def app_endpoint(

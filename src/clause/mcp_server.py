@@ -23,6 +23,7 @@ from clause.history import _SINCE, document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
 from clause.questions import ask
+from clause.find import find_documents as find_site_documents
 from clause.parallel import map_bounded
 from clause.stores import check_policy, compare_labels, parse_store_url, store_label
 from clause.tosdr import lookup_tosdr
@@ -36,6 +37,7 @@ was checked against the document text; scores and grades are a language model's
 judgment, not legal advice. Cite quotes when telling the user what a document says.
 A missing clause means it was not seen, not that the document rules it out.
 To answer one specific question, use ask_document: it answers only with verified quotes.
+To learn which privacy policy and terms pages a site links, use find_documents (no model).
 To see how a document changed over the years, use document_history (no model, but slow).
 For a mobile app, app_label shows its App Store or Google Play privacy label, and
 check_app_label also compares the label with the app's privacy policy, and
@@ -156,6 +158,18 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
         if report["status"] != "ok":
             raise ToolError("The Wayback Machine could not be reached; try again later.")
         return report
+
+    @server.tool(annotations=lookup_only)
+    def find_documents(url: str) -> dict[str, Any]:
+        """The privacy policy and terms of service links of a site, found without a model.
+
+        Each document has a status: "found" (discovered from the site), "given" (the URL
+        already is that document) or "not_found" (its url is then null).
+
+        Args:
+            url: Site homepage or a page on the site.
+        """
+        return find_site_documents(_checked(url))
 
     def _label(url: str) -> dict[str, Any]:
         try:

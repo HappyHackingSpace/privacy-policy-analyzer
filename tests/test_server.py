@@ -290,3 +290,16 @@ def test_app_label_and_check_with_the_usual_guards(tmp_path, monkeypatch):
     assert client.get("/v1/app", params={"url": store}).status_code == 200
     label["value"] = {"status": "unavailable"}
     assert client.get("/v1/app", params={"url": store}).status_code == 503
+
+
+def test_find_endpoint_guards_the_url_and_needs_the_header(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch)
+    seen = []
+    monkeypatch.setattr(server, "find_documents", lambda url, types: seen.append((url, types)) or {"site": url, "documents": {}})
+    assert client.get("/v1/find", params={"url": "example.com", "doc_type": "terms"}).json() == {
+        "site": "https://example.com",
+        "documents": {},
+    }
+    assert seen == [("https://example.com", ("terms",))] and calls == []
+    assert client.get("/v1/find", params={"url": "http://127.0.0.1/"}).status_code == 400
+    assert TestClient(client.app).get("/v1/find", params={"url": "example.com"}).status_code == 403

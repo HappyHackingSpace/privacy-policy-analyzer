@@ -55,6 +55,7 @@ def test_only_the_free_lookup_is_marked_read_only(server):
         "app_label",
         "check_app_label",
         "compare_app_labels",
+        "find_documents",
     }
     assert tools["ask_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.read_only_hint is False
@@ -64,6 +65,7 @@ def test_only_the_free_lookup_is_marked_read_only(server):
     assert tools["app_label"].annotations.read_only_hint is True
     assert tools["check_app_label"].annotations.read_only_hint is False
     assert tools["compare_app_labels"].annotations.read_only_hint is True
+    assert tools["find_documents"].annotations.read_only_hint is True
     assert tools["analyze_document"].input_schema["properties"]["doc_type"]["enum"] == ["privacy", "terms"]
 
 
@@ -196,3 +198,14 @@ def test_compare_app_labels_lines_up_apps_once_each(server, monkeypatch):
             _call(srv, "compare_app_labels", {"urls": bad})
     with pytest.raises(ToolError, match="one store"):
         _call(srv, "compare_app_labels", {"urls": ["https://apps.apple.com/us/app/id1", "https://play.google.com/store/apps/details?id=com.example.notes"]})
+
+
+def test_find_documents_guards_the_url_and_uses_no_model(server, monkeypatch):
+    srv, calls = server
+    seen = []
+    monkeypatch.setattr(mcp_server, "find_site_documents", lambda url: seen.append(url) or {"site": url, "documents": {}})
+    out = _call(srv, "find_documents", {"url": "example.com"})
+    assert out.structured_content == {"site": "https://example.com", "documents": {}}
+    assert seen == ["https://example.com"] and calls == []
+    with pytest.raises(ToolError, match="not allowed"):
+        _call(srv, "find_documents", {"url": "http://127.0.0.1/"})
