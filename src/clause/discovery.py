@@ -152,6 +152,8 @@ _TERMS_COMMON_PATHS = [
     "/policies/terms",
     "/en/terms",
     "/tr/kullanim-kosullari",
+    # Last: often a hub, which the hub step follows (spotify.com's redirects to the user agreement).
+    "/legal",
 ]
 
 
@@ -651,7 +653,7 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
     # === PHASE 3: Common paths (last resort) ===
     if candidate_url := _first_verified([base + path for path in profile.common_paths]):
         logger.debug("Found via common path: %s", candidate_url)
-        return candidate_url, input_url
+        return _past_hub(candidate_url, "", profile, base), input_url
 
     return input_url, None
 

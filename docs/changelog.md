@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Discovery's last-resort guesses include `/legal` for terms, and a guessed page goes through the hub step:
+  spotify.com, whose homepage is a script-only app, now resolves both documents.
 - Discovery no longer accepts a guessed path that redirects to an error page (paypal.com sent `/terms` to
   `/workingcapital/error?type=404` with a 200).
 - When discovery's best link is only a hub ("Legal" on slack.com, "Privacy & terms" on dropbox.com), it follows

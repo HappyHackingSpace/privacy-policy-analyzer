@@ -194,3 +194,11 @@ def test_equal_links_on_a_hub_keep_page_order(monkeypatch):
         },
     )
     assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/terms-of-service/user"
+
+
+def test_a_guessed_legal_hub_leads_to_the_terms(monkeypatch):
+    # The homepage is a script-only app (open.spotify.com): no links, no sitemap.
+    _pages(monkeypatch, {"https://e.com/": "<div id=app></div>", "https://e.com/legal": '<a href="/legal/user-agreement">Terms of Use</a>'})
+    live = {"https://e.com/legal", "https://e.com/legal/user-agreement"}
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url in live)
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal/user-agreement"
