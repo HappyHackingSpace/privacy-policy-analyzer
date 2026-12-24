@@ -60,7 +60,7 @@ def _language_option(ctx: click.Context, param: click.Parameter, value: str | No
     "language",
     default=None,
     callback=_language_option,
-    help="Write rationales, red flags and notes in this language (for example Turkish or pt-BR); quotes stay as written.",
+    help="Translate rationales, red flags and recommendations (detailed or full report, --html) into this language, for example Turkish or pt-BR; quotes stay as written.",
 )
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
@@ -165,6 +165,9 @@ def main(
 
     if "none" in laws and len(set(laws)) > 1:
         raise click.UsageError("--law none cannot be combined with a law.")
+    if language and report == "summary" and not html_path:
+        # The summary has no finding text, so a translation would be a model call nobody sees.
+        raise click.UsageError("--lang translates the findings, which only --report detailed or full and --html show.")
     chosen_laws = normalize_laws([law for law in laws if law != "none"]) if laws else DEFAULT_LAWS
     results = {}
     errors: dict[str, AnalyzerError] = {}

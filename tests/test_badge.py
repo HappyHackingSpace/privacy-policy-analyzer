@@ -19,7 +19,7 @@ def test_analyze_records_the_latest_grade_per_site(monkeypatch, tmp_path):
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url + "/privacy", None))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": text)
     monkeypatch.setattr(
-        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: {"scores": {k: 9 for k in clause.SCORING_WEIGHTS}}
+        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: {"scores": {k: 9 for k in clause.SCORING_WEIGHTS}}
     )
     with AnalysisCache(tmp_path) as cache:
         result = analysis.analyze("https://www.example.com", model="m", cache=cache)
@@ -33,7 +33,7 @@ def test_only_homepage_analyses_set_the_badge(monkeypatch, tmp_path):
     text = "We keep account data for 24 months after your last login. " * 20
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": text)
-    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: {"scores": {k: 1 for k in clause.SCORING_WEIGHTS}})
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: {"scores": {k: 1 for k in clause.SCORING_WEIGHTS}})
     with AnalysisCache(tmp_path) as cache:
         cache.set_latest("github.com", "privacy", {"grade": "A"})
         for url in ("https://github.com/someone/repo/blob/main/privacy.md", "https://github.com/?page=privacy"):

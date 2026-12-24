@@ -99,7 +99,7 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type, laws=None, language=None: {"scores": dict(scores), "rationales": dict(rationales), "red_flags": [], "notes": []},
+        lambda chunk, model, doc_type, laws=None: {"scores": dict(scores), "rationales": dict(rationales), "red_flags": [], "notes": []},
     )
 
     events: list[str] = []
@@ -141,7 +141,7 @@ def test_analyze_terms_uses_terms_rubric(monkeypatch):
         seen["resolve"] = doc_type
         return url + "/terms", url
 
-    def fake_chunk(chunk, model, doc_type, laws=None, language=None):
+    def fake_chunk(chunk, model, doc_type, laws=None):
         seen["chunk"] = doc_type
         return {
             "scores": {k: 6 for k in clause.TERMS_SCORING_WEIGHTS},
@@ -179,7 +179,7 @@ def test_analyze_verifies_evidence_against_chunk_text(monkeypatch):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type, laws=None, language=None: {
+        lambda chunk, model, doc_type, laws=None: {
             "scores": {"retention_and_deletion": 8},
             "rationales": {},
             "evidence": {

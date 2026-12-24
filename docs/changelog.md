@@ -25,8 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
-- `--lang` (library `language=`, API `lang=`, MCP `language`) writes the rationales, red flags and
-  recommendations in another language. Quotes stay in the document's language and are still checked.
+- `--lang` (library `language=`, API `lang=`, MCP `language`) translates the rationales, red flags and
+  recommendations of a detailed report with one more model call. Scoring stays in English and quotes are
+  never translated, so they are still checked against the document.
 - `clause find`: print a site's privacy policy and terms links, found without a model or API key.
 - The same report as the MCP tool `find_documents` and the endpoint `GET /v1/find`.
 - Named clauses for ID or face-scan checks (`requires_id_or_face_scan`) and ad-blocker bans (`bans_ad_blockers`).

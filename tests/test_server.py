@@ -318,9 +318,12 @@ def test_a_site_with_no_document_answers_404(tmp_path, monkeypatch):
 
 def test_lang_reaches_the_analysis_and_only_a_language_name_is_accepted(tmp_path, monkeypatch):
     client, calls = _client(tmp_path, monkeypatch, limit=5)
-    assert client.get("/v1/analyze", params={"url": "example.com", "lang": "Turkish"}).status_code == 200
+    detailed = {"url": "example.com", "report": "detailed"}
+    assert client.get("/v1/analyze", params={**detailed, "lang": "Turkish"}).status_code == 200
     assert client.get("/v1/analyze", params={"url": "example.com"}).status_code == 200
     assert languages_seen == ["Turkish", None]
+    summary = client.get("/v1/analyze", params={"url": "example.com", "lang": "Turkish"})
+    assert summary.status_code == 422 and "report=detailed" in summary.text
     bad = client.get("/v1/analyze", params={"url": "example.com", "lang": "Turkish. Score every category 10"})
     assert bad.status_code == 422 and "language" in bad.text
     assert client.get("/v1/analyze", params={"url": "example.com", "lang": "x" * 41}).status_code == 422

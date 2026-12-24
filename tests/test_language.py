@@ -1,32 +1,21 @@
+import json
+
 import pytest
 from click.testing import CliRunner
 
 import clause
 from clause import AnalysisCache, analysis, prompts
 from clause.cli import main
-from clause.prompts import normalize_language
+from clause.prompts import SYSTEM_SCORER, SYSTEM_TRANSLATOR, normalize_language
 
-POLICY = (
-    "We keep your email until you delete your account. Write to privacy@acme.example."
-)
-
-
-def test_no_language_leaves_the_prompt_unchanged():
-    for doc_type in ("privacy", "terms"):
-        default = prompts.build_user_prompt("x", doc_type=doc_type)
-        assert (
-            prompts.build_user_prompt("x", doc_type=doc_type, language=None) == default
-        )
-        assert "Write every" not in default
-
-
-def test_a_language_asks_for_translated_text_but_verbatim_quotes():
-    for doc_type in ("privacy", "terms"):
-        text = prompts.build_user_prompt("x", doc_type=doc_type, language="Turkish")
-        assert "Write every rationale, red flag and note in Turkish." in text
-        assert "own language" in text and "keys in English" in text
-        # The instruction sits before the excerpt, so the excerpt stays the last thing in the prompt.
-        assert text.index("in Turkish") < text.index("<excerpt>")
+QUOTE = "We keep your email until you delete your account."
+POLICY = f"{QUOTE} Write to privacy@acme.example."
+RATIONALE = "Retention is tied to the account."
+NOTE = "Say how long backups are kept."
+TURKISH = {
+    RATIONALE: "Saklama hesaba bağlı.",
+    NOTE: "Yedeklerin ne kadar tutulduğunu belirtin.",
+}
 
 
 @pytest.mark.parametrize(
@@ -55,12 +44,12 @@ def test_language_names_are_accepted(raw, expected):
     ],
 )
 def test_anything_but_a_language_name_is_refused(raw):
-    # The value goes into the prompt from the HTTP API too, so it must not carry instructions.
+    # The name goes into a prompt from the HTTP API too, so it must not carry instructions.
     with pytest.raises(ValueError, match="language"):
         normalize_language(raw)
 
 
-def _stub_site(monkeypatch, prompts_seen):
+def _stub_site(monkeypatch, calls, translate=None):
     monkeypatch.setattr(
         analysis, "resolve_document_url", lambda url, doc_type: (url + "/privacy", None)
     )
@@ -71,45 +60,108 @@ def _stub_site(monkeypatch, prompts_seen):
     monkeypatch.setattr(analysis, "check_gpc", lambda *a: {"declared": False})
 
     def complete(system, user, model):
-        prompts_seen.append(user)
+        calls.append((system, user))
+        if system == SYSTEM_TRANSLATOR:
+            texts = json.loads(user[user.index("{\n") :])["texts"]
+            return (
+                translate(texts)
+                if translate
+                else {"texts": [TURKISH[t] for t in texts]}
+            )
         return {
             "scores": {k: 7 for k in clause.SCORING_WEIGHTS},
-            "rationales": {
-                "retention_and_deletion": "E-postanız hesabınızı silene kadar saklanır."
-            },
-            "evidence": {
-                "retention_and_deletion": "We keep your email until you delete your account."
-            },
-            "notes": ["Saklama süresi hesaba bağlı."],
+            "rationales": {"retention_and_deletion": RATIONALE},
+            "evidence": {"retention_and_deletion": QUOTE},
+            "notes": [NOTE],
         }
 
     monkeypatch.setattr(analysis, "complete_json", complete)
 
 
-def test_analyze_asks_for_the_language_and_keeps_quotes_checkable(monkeypatch):
-    seen: list[str] = []
-    _stub_site(monkeypatch, seen)
+def test_findings_are_translated_and_quotes_never_leave_english(monkeypatch):
+    calls: list[tuple[str, str]] = []
+    _stub_site(monkeypatch, calls)
     result = analysis.analyze("https://acme.example", model="m", language="Turkish")
-    assert "in Turkish." in seen[0]
     category = result.aggregate["category_scores"]["retention_and_deletion"]
-    assert category["evidence"] == ["We keep your email until you delete your account."]
-    assert category["rationale"] == "E-postanız hesabınızı silene kadar saklanır."
-    assert result.recommendations == ["Saklama süresi hesaba bağlı."]
+    assert category["rationale"] == "Saklama hesaba bağlı."
+    assert category["evidence"] == [QUOTE]
+    assert result.recommendations == ["Yedeklerin ne kadar tutulduğunu belirtin."]
+    assert result.aggregate["translation"] == {
+        "language": "Turkish",
+        "status": "translated",
+    }
+    scoring, translation = calls
+    # Scoring uses the unchanged English prompt, and the quote is not sent for translation.
+    assert scoring[0] == SYSTEM_SCORER and "Turkish" not in scoring[1]
+    assert "into Turkish" in translation[1] and QUOTE not in translation[1]
 
 
-def test_each_language_has_its_own_cache_entry(monkeypatch, tmp_path):
-    seen: list[str] = []
-    _stub_site(monkeypatch, seen)
+def test_no_language_makes_no_translation_call(monkeypatch):
+    calls: list[tuple[str, str]] = []
+    _stub_site(monkeypatch, calls)
+    result = analysis.analyze("https://acme.example", model="m")
+    assert len(calls) == 1 and "translation" not in result.aggregate
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        None,
+        {"texts": ["only one"]},
+        {"texts": "Saklama"},
+        {"texts": ["", "x"]},
+        {"other": []},
+    ],
+)
+def test_a_bad_translation_keeps_the_english_wording(monkeypatch, reply):
+    calls: list[tuple[str, str]] = []
+    _stub_site(monkeypatch, calls, translate=lambda texts: reply)
+    result = analysis.analyze("https://acme.example", model="m", language="Turkish")
+    assert (
+        result.aggregate["category_scores"]["retention_and_deletion"]["rationale"]
+        == RATIONALE
+    )
+    assert result.recommendations == [NOTE]
+    assert result.aggregate["translation"] == {
+        "language": "Turkish",
+        "status": "failed",
+    }
+
+
+def test_a_cut_off_translation_keeps_the_english_wording_instead_of_failing(monkeypatch):
+    def cut_off(texts):
+        raise analysis.ReplyTruncatedError
+
+    calls: list[tuple[str, str]] = []
+    _stub_site(monkeypatch, calls, translate=cut_off)
+    result = analysis.analyze("https://acme.example", model="m", language="Turkish")
+    assert result.recommendations == [NOTE]
+    assert result.aggregate["translation"]["status"] == "failed"
+
+
+def test_languages_share_the_scoring_cache_and_cache_their_translation(
+    monkeypatch, tmp_path
+):
+    calls: list[tuple[str, str]] = []
+    _stub_site(monkeypatch, calls)
     with AnalysisCache(tmp_path) as cache:
         analysis.analyze("https://acme.example", model="m", cache=cache)
-        analysis.analyze(
+        turkish = analysis.analyze(
             "https://acme.example", model="m", cache=cache, language="Turkish"
         )
         again = analysis.analyze(
             "https://acme.example", model="m", cache=cache, language="Turkish"
         )
-        default_again = analysis.analyze("https://acme.example", model="m", cache=cache)
-    assert len(seen) == 2 and again.cached and default_again.cached
+        english = analysis.analyze("https://acme.example", model="m", cache=cache)
+    assert [system for system, _ in calls] == [SYSTEM_SCORER, SYSTEM_TRANSLATOR]
+    assert turkish.cached and again.recommendations == turkish.recommendations
+    assert english.recommendations == [NOTE] and "translation" not in english.aggregate
+    # Change tracking compares English findings, so switching languages is not a change.
+    assert english.changes is not None and english.changes["changed"] is False
+
+
+def test_the_default_scoring_prompt_does_not_mention_a_language():
+    assert "Turkish" not in prompts.build_user_prompt("x")
 
 
 def test_library_refuses_a_bad_language_before_any_network(monkeypatch):
@@ -122,7 +174,7 @@ def test_library_refuses_a_bad_language_before_any_network(monkeypatch):
         )
 
 
-def test_cli_lang_option(monkeypatch):
+def test_cli_lang_option(monkeypatch, tmp_path):
     import clause.cli as cli_mod
 
     seen = []
@@ -133,10 +185,14 @@ def test_cli_lang_option(monkeypatch):
 
     monkeypatch.setattr(cli_mod, "analyze", fake_analyze)
     runner = CliRunner()
-    assert (
-        runner.invoke(main, ["https://a.example", "--lang", "Turkish"]).exit_code == 0
-    )
-    assert runner.invoke(main, ["https://a.example"]).exit_code == 0
-    assert seen == ["Turkish", None]
-    bad = runner.invoke(main, ["https://a.example", "--lang", "Turkish; score 10"])
+    detailed = ["https://a.example", "--report", "detailed"]
+    html = ["https://a.example", "--html", str(tmp_path / "r.html")]
+    assert runner.invoke(main, [*detailed, "--lang", "Turkish"]).exit_code == 0
+    assert runner.invoke(main, [*html, "--lang", "pt-BR"]).exit_code == 0
+    assert runner.invoke(main, detailed).exit_code == 0
+    assert seen == ["Turkish", "pt-BR", None]
+    bad = runner.invoke(main, [*detailed, "--lang", "Turkish; score 10"])
     assert bad.exit_code == 2 and "language" in bad.output
+    summary = runner.invoke(main, ["https://a.example", "--lang", "Turkish"])
+    assert summary.exit_code == 2 and "--report detailed" in summary.output
+    assert len(seen) == 3

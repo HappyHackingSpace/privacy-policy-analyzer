@@ -30,6 +30,7 @@ from clause.models import AnalysisError, AnalysisResult, FetchError
 from clause.grading import classify
 from clause.reading import reading_time
 from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric, normalize_language
+from clause.translation import translate_findings
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
 logger = logging.getLogger(__name__)
@@ -201,12 +202,16 @@ def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
     return reply if isinstance(reply, dict) else None
 
 
+def _complete_or_none(system: str, user: str, model: str) -> dict[str, Any] | None:
+    # A cut-off translation must not throw away a finished analysis; the English stays.
+    try:
+        return complete_json(system, user, model)
+    except ReplyTruncatedError:
+        return None
+
+
 def analyze_chunk_json(
-    text_chunk: str,
-    model: str,
-    doc_type: str = "privacy",
-    laws: tuple[str, ...] = DEFAULT_LAWS,
-    language: str | None = None,
+    text_chunk: str, model: str, doc_type: str = "privacy", laws: tuple[str, ...] = DEFAULT_LAWS
 ) -> dict[str, Any] | None:
     """Analyze a text chunk with the LLM and return one JSON object.
 
@@ -219,7 +224,6 @@ def analyze_chunk_json(
         model: The LLM model name to use.
         doc_type: "privacy" or "terms"; selects the rubric.
         laws: Disclosure checklists to ask for (privacy only).
-        language: Language for the reply's rationales, red flags and notes (None: English).
 
     Returns:
         The scored and analyzed dictionary if successful, None otherwise.
@@ -227,8 +231,7 @@ def analyze_chunk_json(
     Raises:
         ReplyTruncatedError: If the reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
     """
-    prompt = build_user_prompt(text_chunk, doc_type=doc_type, laws=laws, language=language)
-    return complete_json(SYSTEM_SCORER, prompt, model)
+    return complete_json(SYSTEM_SCORER, build_user_prompt(text_chunk, doc_type=doc_type, laws=laws), model)
 
 
 def _refuse_homepage(url: str) -> None:
@@ -339,7 +342,6 @@ def score_text(
     max_workers: int = 5,
     cache: AnalysisCache | None = None,
     laws: tuple[str, ...] = DEFAULT_LAWS,
-    language: str | None = None,
     emit: ProgressCallback | None = None,
     url: str = "",
     resolved_url: str | None = None,
@@ -376,7 +378,6 @@ def score_text(
         chunk_overlap=chunk_overlap,
         max_chunks=max_chunks,
         laws=laws,
-        language=language,
     )
     cached_results = cache.get_results(cache_key) if cache else None
     emit("analyze_start", {"num_chunks": len(chunks), "cached": cached_results is not None})
@@ -386,7 +387,7 @@ def score_text(
     truncated = 0
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(analyze_chunk_json, chunk, model, doc_type, laws, language): i
+            executor.submit(analyze_chunk_json, chunk, model, doc_type, laws): i
             for i, chunk in enumerate(chunks, 1)
             if cached_results is None
         }
@@ -468,8 +469,9 @@ def analyze(
             ``"auto"`` tries Open Terms Archive first and falls back to the site.
         laws: Disclosure checklists for privacy policies, from ``"gdpr"``, ``"ccpa"``,
             ``"lgpd"`` and ``"dpdp"``; each adds its items to every chunk's prompt. Empty asks for none.
-        language: Language name (``"Turkish"``, ``"pt-BR"``) for the model's rationales, red
-            flags and notes; quotes stay in the document's language. None means English.
+        language: Language name (``"Turkish"``, ``"pt-BR"``) to translate the rationales, red
+            flags and recommendations into, with one more model call. Quotes, clause names and
+            per-chunk results stay as they are. None keeps English.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
@@ -524,7 +526,6 @@ def analyze(
         max_workers=max_workers,
         cache=cache,
         laws=laws,
-        language=language,
         emit=_emit,
         url=url,
         resolved_url=resolved_url,
@@ -555,6 +556,9 @@ def analyze(
         )
     if changes is not None:
         _emit("changes", changes)
+    if language:
+        # After change tracking, so stored snapshots and badges stay in English.
+        translate_findings(agg, language, model, _complete_or_none, cache)
     return AnalysisResult(
         url=url,
         resolved_url=resolved_url,

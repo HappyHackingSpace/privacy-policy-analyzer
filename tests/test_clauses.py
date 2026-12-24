@@ -67,7 +67,7 @@ def test_analyze_reports_only_clauses_quoted_from_the_document(monkeypatch):
     }
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": TERMS)
-    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: dict(reply))
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
     result = analysis.analyze("https://example.com", model="m", doc_type="terms")
     assert [c["key"] for c in result.aggregate["clauses"]] == ["trains_ai_on_user_content", "user_keeps_ownership"]
     assert result.to_dict()["clauses"] == [
@@ -84,7 +84,7 @@ def test_red_flags_that_match_a_clause_description_are_kept(monkeypatch):
     }
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": TERMS)
-    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: dict(reply))
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
     result = analysis.analyze("https://example.com", model="m", doc_type="terms")
     assert result.aggregate["red_flags"] == ["Payments are non-refundable."]
 

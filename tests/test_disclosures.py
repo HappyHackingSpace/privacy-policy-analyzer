@@ -36,7 +36,7 @@ def test_aggregate_marks_found_items_with_first_verified_quote():
 def _stub(monkeypatch, reply):
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": POLICY)
-    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: dict(reply))
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
 
 
 def test_analyze_only_counts_verified_disclosures(monkeypatch):

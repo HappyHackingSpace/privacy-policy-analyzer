@@ -149,7 +149,7 @@ def _stub_llm(monkeypatch, site_text="Site text. We collect data."):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type, laws=None, language=None: dict(reply, seen=chunk),
+        lambda chunk, model, doc_type, laws=None: dict(reply, seen=chunk),
     )
     return fetched
 

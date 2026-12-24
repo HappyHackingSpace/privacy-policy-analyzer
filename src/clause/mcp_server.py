@@ -91,13 +91,16 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             report: "detailed" adds category scores, rationales, quotes, and clauses with quotes.
             source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
             laws: Privacy notice checklists to report: "gdpr", "ccpa" (the default pair) "lgpd" (Brazil) and "dpdp" (India).
-            language: Language name for rationales, red flags and notes, such as "Turkish"; quotes stay as written.
+            language: Translate the rationales, red flags and recommendations into this language, such as
+                "Turkish" (detailed report only); quotes stay as written.
         """
         url = _checked(url)
         try:
             language = normalize_language(language)
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
+        if language and report == "summary":
+            raise ToolError("language translates the findings, which only the detailed report shows")
         try:
             result = analyze(
                 url,

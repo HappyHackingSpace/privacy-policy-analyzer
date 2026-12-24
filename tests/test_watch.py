@@ -20,7 +20,7 @@ def _stub(monkeypatch, texts):
     )
     reply = {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
-        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: dict(reply)
+        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply)
     )
 
 
@@ -130,7 +130,7 @@ def test_an_unexpected_error_on_one_site_keeps_the_others(monkeypatch, tmp_path)
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": next(texts[url])
     )
-    def llm(chunk, model, doc_type, laws=None, language=None):
+    def llm(chunk, model, doc_type, laws=None):
         # Sites run in parallel, so fail by content (site b's second run), not call order.
         if "B changed" in chunk:
             raise RuntimeError("OPENAI_API_KEY is not set")

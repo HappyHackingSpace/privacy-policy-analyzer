@@ -135,9 +135,12 @@ CLI flags that control analysis:
   Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`.
 
 - `--lang LANGUAGE`  
-  Write the rationales, red flags and recommendations in this language, for example `--lang Turkish` or
-  `--lang pt-BR`. Quotes stay in the document's own language, so they are still checked against its text.
-  Clause names and category labels stay in English. Each language has its own cache entry.
+  Translate the rationales, red flags and recommendations into this language, for example `--lang Turkish`
+  or `--lang pt-BR`, with one more model call. Scoring itself runs in English and quotes are never sent for
+  translation, so they stay in the document's own language and are checked as usual. Clause names,
+  category labels and per-chunk results stay in English. Needs `--report detailed` or `full`, or `--html`,
+  since the summary has no finding text. The report's `translation` field says whether it worked; on a bad
+  reply the English wording stays.
 
 - `--no-cache`, `--cache-dir DIR`  
   Skip or relocate the content-hash cache (unchanged policies are not re-sent to the model).

@@ -24,7 +24,7 @@ def test_reports_say_how_long_the_document_takes_to_read(monkeypatch):
     monkeypatch.setattr(analysis, "check_gpc", lambda url, content: {"declared": False})
     reply = {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
-        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: dict(reply)
+        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply)
     )
     result = analysis.analyze("https://example.com", model="m")
     assert result.to_dict(report="summary")["reading"] == {"words": 500, "minutes": 2}

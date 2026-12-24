@@ -140,7 +140,7 @@ def create_app(
             None, description="Privacy notice checklist to report; repeat for several (default: gdpr and ccpa)"
         ),
         lang: str | None = Query(
-            None, max_length=40, description="Language for rationales, red flags and notes, such as Turkish; quotes stay as written"
+            None, max_length=40, description="Translate the findings (detailed or full report) into this language, such as Turkish"
         ),
         client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
     ) -> dict[str, Any]:
@@ -161,6 +161,8 @@ def create_app(
             language = normalize_language(lang)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if language and report == "summary":
+            raise HTTPException(status_code=422, detail="lang translates the findings, which only report=detailed or full shows")
 
         def on_progress(event: str, payload: dict[str, Any]) -> None:
             # Spend a rate-limit token only when the LLM is actually about to run.
