@@ -26,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clause app`: an app's App Store or Google Play privacy label, and the policy link the store shows.
 - `clause app --check`: analyzes the linked policy and lists what it says, with a verified quote, that
   the store label leaves out (ad sharing, selling data, precise location).
-- The MCP server's `app_label` and `check_app_label` tools, the same reports for AI assistants.
+- The MCP server's `app_label`, `check_app_label` and `compare_app_labels` tools, the same reports for AI
+  assistants.
 - `GET /v1/app` in the HTTP API.
 - `clause watch` reports changes to an app's store label when the list has App Store or Google Play links.
 - `clause app` with several links from one store lines up what each app declares per data category.

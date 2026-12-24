@@ -23,7 +23,8 @@ from clause.history import _SINCE, document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
 from clause.questions import ask
-from clause.stores import check_policy, store_label
+from clause.parallel import map_bounded
+from clause.stores import check_policy, compare_labels, parse_store_url, store_label
 from clause.tosdr import lookup_tosdr
 
 __all__ = ["create_server", "main"]
@@ -37,7 +38,8 @@ A missing clause means it was not seen, not that the document rules it out.
 To answer one specific question, use ask_document: it answers only with verified quotes.
 To see how a document changed over the years, use document_history (no model, but slow).
 For a mobile app, app_label shows its App Store or Google Play privacy label, and
-check_app_label also compares the label with the app's privacy policy."""
+check_app_label also compares the label with the app's privacy policy, and
+compare_app_labels lines up several apps from one store."""
 
 _ERRORS = {
     "fetch_failed": "Could not find or fetch the document on that site.",
@@ -198,6 +200,30 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             except UnsafeURLError:
                 return {**label, "policy": {"url": policy_url, "status": "error", "reason": "url_not_allowed"}, "mismatches": []}
         return check_policy(label, cache=cache, fetch_method="http")
+
+    @server.tool(annotations=lookup_only)
+    def compare_app_labels(urls: list[str]) -> dict[str, Any]:
+        """Line up the store privacy labels of 2 to 10 apps from one store, per data category.
+
+        No model is used. Each row is a data category; each cell is what that app declares
+        for it: tracking, linked or not_linked on the App Store, shared or collected on
+        Google Play, or null when the app does not declare it.
+
+        Args:
+            urls: App Store (apps.apple.com) or Google Play (play.google.com) app links, all from one store.
+        """
+        first: dict[tuple[str, str], str] = {}
+        for url in urls:
+            try:
+                first.setdefault(parse_store_url(url), url)
+            except ValueError as exc:
+                raise ToolError(f"Not an App Store or Google Play app link: {url}") from exc
+        if not 2 <= len(first) <= 10:
+            raise ToolError("Give 2 to 10 different apps.")
+        try:
+            return compare_labels(map_bounded(store_label, list(first.values()), 4))
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
 
     @server.tool(annotations=lookup_only)
     def tosdr_grade(url: str) -> dict[str, Any]:
