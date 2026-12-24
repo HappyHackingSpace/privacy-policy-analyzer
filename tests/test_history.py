@@ -29,6 +29,11 @@ V2 = page("We collect your email address.", "Last updated: March 1, 2024.")
 V3 = page("We collect your email address.", "We use your posts to train AI models.", "Last updated: June 1, 2024.")
 
 
+def _serve(monkeypatch, get):
+    """Stub the archive fetch; a None reply stands for a dropped connection."""
+    monkeypatch.setattr(history, "_http_fetch", lambda url, timeout=5: (r := get(url), 200 if r is not None else None))
+
+
 @pytest.fixture(autouse=True)
 def fresh_pacing(monkeypatch):
     # The pacing is process-wide; each test starts with no request in flight.
@@ -50,7 +55,7 @@ def archive(monkeypatch):
                 return response(html)
         return None
 
-    monkeypatch.setattr(history, "_http_get", fake_get)
+    _serve(monkeypatch, fake_get)
     monkeypatch.setattr(history, "_extract_text_http", lambda url: None)
     return calls
 
@@ -77,7 +82,7 @@ def test_capture_texts_are_cached_so_a_rerun_only_asks_for_the_list(archive, tmp
 def test_requests_are_spaced_and_a_refused_request_is_retried(monkeypatch):
     waits: list[float] = []
     replies = iter([None, response("[]")])
-    monkeypatch.setattr(history, "_http_get", lambda url, timeout=5: next(replies))
+    _serve(monkeypatch, lambda url: next(replies))
     archive = history._Archive(sleep=waits.append)
     assert history.list_captures(URL, archive=archive) == []
     assert waits[0] == history._RETRY_DELAYS[0]
@@ -85,7 +90,7 @@ def test_requests_are_spaced_and_a_refused_request_is_retried(monkeypatch):
 
 
 def test_an_unreachable_archive_is_reported_not_treated_as_no_history(monkeypatch):
-    monkeypatch.setattr(history, "_http_get", lambda url, timeout=5: None)
+    _serve(monkeypatch, lambda url: None)
     report = history.document_history(URL, sleep=lambda s: None)
     assert report["status"] == "unavailable" and report["versions"] == []
 
@@ -168,8 +173,25 @@ def test_a_clause_the_model_missed_before_is_not_reported_as_new(archive, monkey
 def test_concurrent_histories_share_the_spacing(monkeypatch):
     waits: list[float] = []
     first, second = history._Archive(sleep=waits.append), history._Archive(sleep=waits.append)
-    monkeypatch.setattr(history, "_http_get", lambda url, timeout=5: response("[]"))
+    _serve(monkeypatch, lambda url: response("[]"))
     first.get("a")
     second.get("b")
     # The second client waits for the first's slot even though it never made a request.
     assert len(waits) == 1 and abs(waits[0] - history._MIN_INTERVAL) < 0.5
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_a_refusal_that_will_not_change_is_not_retried(monkeypatch, status):
+    waits: list[float] = []
+    calls: list[str] = []
+    monkeypatch.setattr(history, "_http_fetch", lambda url, timeout=5: (calls.append(url), (None, status))[1])
+    assert history._Archive(sleep=waits.append).get("https://web.archive.org/x") is None
+    assert len(calls) == 1 and not any(w in history._RETRY_DELAYS for w in waits)
+
+
+@pytest.mark.parametrize("status", [429, 503, None])
+def test_a_busy_or_unreachable_archive_is_retried(monkeypatch, status):
+    calls: list[str] = []
+    monkeypatch.setattr(history, "_http_fetch", lambda url, timeout=5: (calls.append(url), (None, status))[1])
+    assert history._Archive(sleep=lambda s: None).get("https://web.archive.org/x") is None
+    assert len(calls) == 1 + len(history._RETRY_DELAYS)
