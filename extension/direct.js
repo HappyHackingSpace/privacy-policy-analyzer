@@ -6,6 +6,7 @@
 import {
   buildAskPrompt,
   buildReport,
+  buildSearchPrompt,
   buildUserPrompt,
   capChunks,
   checkAnswer,
@@ -14,7 +15,9 @@ import {
   namesDocument,
   rankCandidates,
   scoreCandidate,
-  selectPassages,
+  rankPassages,
+  readsLike,
+  searchQuestion,
   splitIntoChunks,
   urlPriority,
 } from "./pipeline.js";
@@ -272,7 +275,22 @@ export async function askDirect(site, docType, question, settings, deps) {
   const doc = await findDocument(site, docType, shared, loadPage);
   if (!doc) return { error: "Could not find or fetch the document on this site." };
   onProgress("Reading the relevant parts…");
-  const prompt = buildAskPrompt(question, selectPassages(doc.text, question, shared), shared);
+  const { passage_size, passage_overlap, passages } = shared.ask;
+  const chunks = splitIntoChunks(doc.text, passage_size, passage_overlap);
+  let search = question;
+  // Passages are picked by the question's words, so a question in another language than the
+  // document matches nothing and would get the first passages. A short document goes whole.
+  if (chunks.length > passages && !readsLike(question, chunks, shared)) {
+    try {
+      const prompt = buildSearchPrompt(question, doc.text, shared);
+      const rewritten = await callModel(settings, shared.ask.search_system, prompt, shared, deps.fetch, deps.sleep);
+      if (rewritten !== TRUNCATED) search = searchQuestion(rewritten, shared) ?? question;
+    } catch {
+      // The answer call reports endpoint errors; a failed rewrite only means plain passage picking.
+    }
+  }
+  const excerpts = rankPassages(chunks, search, passages, shared).map((i) => chunks[i]);
+  const prompt = buildAskPrompt(question, excerpts, shared);
   let reply;
   try {
     reply = await callModel(settings, shared.ask.system, prompt, shared, deps.fetch, deps.sleep);

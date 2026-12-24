@@ -7,6 +7,7 @@ import {
   askTerms,
   buildAskPrompt,
   buildReport,
+  buildSearchPrompt,
   buildUserPrompt,
   capChunks,
   checkAnswer,
@@ -20,6 +21,8 @@ import {
   rankCandidates,
   scoreCandidate,
   rankPassages,
+  readsLike,
+  searchQuestion,
   splitIntoChunks,
   readingTime,
 } from "../pipeline.js";
@@ -126,6 +129,19 @@ test("question answering matches Python: terms, passage ranking, answer checks, 
   const [tieChunks, tieQuestion, tieExpected] = ask.tie;
   assert.deepEqual(rankPassages(tieChunks, tieQuestion, 2, shared), tieExpected);
   assert.equal(buildAskPrompt(ask.prompt.question, ask.prompt.passages, shared), ask.prompt.output);
+});
+
+test("rewriting a question for passage search matches Python", () => {
+  const ask = golden.ask;
+  for (const [question, expected] of ask.reads_like) {
+    assert.equal(readsLike(question, ask.chunks, shared), expected, question);
+  }
+  for (const [question, text, expected] of ask.search_prompt) {
+    assert.equal(buildSearchPrompt(question, text, shared), expected, question);
+  }
+  for (const [reply, expected] of ask.search_reply) {
+    assert.equal(searchQuestion(reply, shared), expected, JSON.stringify(reply));
+  }
 });
 
 test("reading time matches Python", () => {
