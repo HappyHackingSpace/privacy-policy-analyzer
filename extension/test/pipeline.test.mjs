@@ -18,6 +18,7 @@ import {
   pyRound,
   isArticleSlug,
   rankCandidates,
+  scoreCandidate,
   rankPassages,
   splitIntoChunks,
   readingTime,
@@ -208,4 +209,18 @@ test("article slugs: titles keep their dots, segments are decoded, URL-only arti
 test("a long title in any path segment marks an article", () => {
   assert.ok(isArticleSlug("https://e.com/b/Targus-Computer-Screen-Privacy-Filters-for-Universal/170597/bn_9026033"));
   assert.ok(!isArticleSlug("https://e.com/help/policies/member-behaviour-policies/user-privacy-notice-privacy-policy?id=4260"));
+});
+
+test("past versions rank after the current document, as in discovery.py", () => {
+  const profile = shared.discovery.terms;
+  const current = scoreCandidate("https://e.com/legal", "Legal", profile);
+  for (const [url, archived] of [
+    ["https://e.com/policy-archives/terms-of-service-api/2015-05-25", true],
+    ["https://e.com/privacy/previous-versions", true],
+    ["https://e.com/terms-of-service/user", false],
+    ["https://e.com/blog/2024/privacy", false],
+  ]) {
+    assert.equal(scoreCandidate(url, "Terms of Service", profile)[0] === 1, archived, url);
+  }
+  assert.equal(current[0], 0);
 });

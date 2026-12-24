@@ -362,17 +362,31 @@ export function isArticleSlug(url) {
   });
 }
 
+// As discovery._ARCHIVE_SEGMENT: a past version, not the one in force.
+const ARCHIVE_SEGMENT = /^(?:(?:policy-)?archives?|archived|(?:past|previous|prior|old)-versions?|\d{4}-\d{2}-\d{2}|(?:19|20)\d{6})$/i;
+
+/** As discovery._is_archived. */
+export function isArchived(url) {
+  return new URL(url).pathname.split("/").some((raw) => {
+    try {
+      return ARCHIVE_SEGMENT.test(decodeURIComponent(raw));
+    } catch {
+      return ARCHIVE_SEGMENT.test(raw);
+    }
+  });
+}
+
 const MAX_LABEL_WORDS = 8;
 const LEADING_FILLER = /^(?:(?:view|read|see|our|the|your)\s+)+/;
 
-/** [offSite, priority, anchorBonus], lower is better, as discovery._score_candidate. */
+/** [offSiteOrArchived, priority, anchorBonus], lower is better, as discovery._score_candidate. */
 export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
   const a = String(anchor || "").toLowerCase();
   // As discovery._score_candidate: only a short label counts, not a card's description.
   const label = a.split(/\s+/).filter(Boolean).length <= MAX_LABEL_WORDS ? a : "";
   const bonus = profile.keywords.includes(a.trim().replace(LEADING_FILLER, "")) ? -2 : profile.keywords.some((k) => a.includes(k)) ? -1 : 0;
   const fromUrl = isArticleSlug(url) ? NO_MATCH : urlPriority(pathPart(url), profile);
-  return [isSameSite(url) ? 0 : 1, Math.min(fromUrl, urlPriority(label, profile)), bonus];
+  return [isSameSite(url) && !isArchived(url) ? 0 : 1, Math.min(fromUrl, urlPriority(label, profile)), bonus];
 }
 
 /**

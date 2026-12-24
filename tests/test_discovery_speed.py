@@ -3,6 +3,8 @@
 import time
 from types import SimpleNamespace
 
+import pytest
+
 from clause import discovery
 
 SLOW = 0.3
@@ -202,3 +204,22 @@ def test_a_guessed_legal_hub_leads_to_the_terms(monkeypatch):
     live = {"https://e.com/legal", "https://e.com/legal/user-agreement"}
     monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url in live)
     assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal/user-agreement"
+
+
+@pytest.mark.parametrize(
+    ("url", "archived"),
+    [
+        ("https://e.com/policy-archives/terms-of-service-api/2015-05-25", True),
+        ("https://e.com/legal/archive/privacy", True),
+        ("https://e.com/privacy/previous-versions", True),
+        ("https://e.com/terms/20230101", True),
+        ("https://e.com/terms-of-service/user", False),
+        ("https://e.com/blog/2024/privacy", False),  # a year alone is a blog path, not a version
+        ("https://e.com/legal/privacy-policy", False),
+    ],
+)
+def test_past_versions_rank_after_the_current_document(url, archived):
+    current = discovery._score_candidate("https://e.com/legal", "Legal", discovery.PROFILES["terms"], "https://e.com/")
+    score = discovery._score_candidate(url, "Terms of Service", discovery.PROFILES["terms"], "https://e.com/")
+    assert discovery._is_archived(url) is archived
+    assert (score > current) is archived

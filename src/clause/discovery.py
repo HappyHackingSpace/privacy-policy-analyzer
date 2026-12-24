@@ -367,6 +367,16 @@ def _is_article_slug(url: str) -> bool:
     return any(len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", seg))) > _MAX_SLUG_WORDS for seg in segments)
 
 
+# A past version, not the one in force: slack.com/policy-archives/terms-of-service-api/2015-05-25.
+_ARCHIVE_SEGMENT = re.compile(
+    r"(?:policy-)?archives?|archived|(?:past|previous|prior|old)-versions?|\d{4}-\d{2}-\d{2}|(?:19|20)\d{6}", re.I
+)
+
+
+def _is_archived(url: str) -> bool:
+    return any(_ARCHIVE_SEGMENT.fullmatch(seg) for seg in unquote(urlsplit(url).path).split("/"))
+
+
 def _names_document(url: str, profile: DocumentProfile) -> bool:
     """Whether a sitemap URL's path names the document, not just mentions the word.
 
@@ -483,7 +493,8 @@ def _score_candidate(
 
     Returns:
         A tuple of (off_site, priority_index, anchor_bonus) where lower values are better.
-        off_site is 1 for a link to another registrable domain than ``site``. The priority
+        off_site is 1 for a link to another registrable domain than ``site`` or to a past
+        version ("/policy-archives/", "/2015-05-25"). The priority
         is the better of the URL's and the anchor text's, so "Privacy Policy" on "/p/123"
         beats a bare "/legal". anchor_bonus is -2 if the anchor is exactly one of the
         profile's keywords, -1 if it contains one, otherwise 0.
@@ -495,8 +506,10 @@ def _score_candidate(
     url_priority = _NO_MATCH_PRIORITY if _is_article_slug(url) else _get_url_priority(_path_part(url), profile)
     priority = min(url_priority, _get_url_priority(label, profile))
     # A reCAPTCHA notice links "Google Privacy Policy" on many sites; it is not the site's own.
+    # A past version is not the one in force either: both rank last and are never trusted unchecked.
     off_site = int(
-        site is not None
+        _is_archived(url)
+        or site is not None
         and registrable_domain(urlsplit(url).hostname or "") != registrable_domain(urlsplit(site).hostname or "")
     )
     anchor_bonus = 0
