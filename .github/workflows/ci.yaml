@@ -13,7 +13,11 @@ jobs:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'hhs' }}
     strategy:
       matrix:
-        python-version: ["3.11"]
+        # Oldest supported and newest released.
+        python-version: ["3.11", "3.15"]
+    env:
+      # .python-version pins the oldest for local work; without this uv would use it in both jobs.
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
     - uses: actions/checkout@v7
