@@ -29,7 +29,8 @@ from clause.thirdparty import check_third_parties
 from clause.models import AnalysisError, AnalysisResult, FetchError
 from clause.grading import classify
 from clause.reading import reading_time
-from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric
+from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric, normalize_language
+from clause.translation import translate_findings
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
 logger = logging.getLogger(__name__)
@@ -199,6 +200,14 @@ def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
         reply = _complete_json_openai(system, user, model)
     # JSON mode still lets some models return a bare list, string or number.
     return reply if isinstance(reply, dict) else None
+
+
+def _complete_or_none(system: str, user: str, model: str) -> dict[str, Any] | None:
+    # A cut-off translation must not throw away a finished analysis; the English stays.
+    try:
+        return complete_json(system, user, model)
+    except ReplyTruncatedError:
+        return None
 
 
 def analyze_chunk_json(
@@ -430,6 +439,7 @@ def analyze(
     cache: AnalysisCache | None = None,
     source: str = "site",
     laws: Iterable[str] = DEFAULT_LAWS,
+    language: str | None = None,
 ) -> AnalysisResult:
     """Analyze a site's privacy policy or terms of service end to end.
 
@@ -450,7 +460,8 @@ def analyze(
         max_workers: Parallel LLM requests.
         on_progress: Optional callback receiving (event, payload) pairs:
             ``resolve_start``, ``resolved``, ``fetch_start``, ``fetched``,
-            ``analyze_start``, ``analyzed``.
+            ``analyze_start``, ``analyzed``, and ``translate_start`` right before an
+            uncached translation call.
         cache: Optional ``AnalysisCache``. When given, the discovered document
             URL and the per-chunk LLM results are reused for unchanged text, and
             the result reports what changed since the previous run.
@@ -459,13 +470,17 @@ def analyze(
             ``"auto"`` tries Open Terms Archive first and falls back to the site.
         laws: Disclosure checklists for privacy policies, from ``"gdpr"``, ``"ccpa"``,
             ``"lgpd"`` and ``"dpdp"``; each adds its items to every chunk's prompt. Empty asks for none.
+        language: Language code or name (``"tr"``, ``"Turkish"``, ``"Türkçe"``, ``"pt-BR"``) to
+            translate the rationales, red flags and recommendations into, with one more model
+            call. Quotes, clause names and per-chunk results stay as they are. None keeps English.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
         and per-phase timings.
 
     Raises:
-        ValueError: If ``doc_type``, ``source`` or a law is unknown, or ``max_chunks`` is less than 1.
+        ValueError: If ``doc_type``, ``source``, a law or the language is invalid, or ``max_chunks``
+            is less than 1.
         FetchError: If the policy content could not be fetched (``fetch_failed``),
             or with ``source="ota"``, Open Terms Archive does not track it (``not_in_ota``).
         AnalysisError: If no chunks were produced (``no_chunks``) or the model
@@ -478,6 +493,7 @@ def analyze(
 
     get_profile(doc_type)  # fail fast on an unknown doc_type, before any network call
     laws = normalize_laws(laws)
+    language = normalize_language(language)
     if doc_type != "privacy":
         # Terms of service have no disclosure checklists; dropping the laws keeps one cache entry.
         laws = DEFAULT_LAWS
@@ -541,6 +557,15 @@ def analyze(
         )
     if changes is not None:
         _emit("changes", changes)
+    if language:
+
+        def complete_translation(system: str, user: str, model: str) -> dict[str, Any] | None:
+            # Called only on a translation cache miss: the HTTP API charges its budget here.
+            _emit("translate_start", {"language": language})
+            return _complete_or_none(system, user, model)
+
+        # After change tracking, so stored snapshots and badges stay in English.
+        translate_findings(agg, language, model, complete_translation, cache)
     return AnalysisResult(
         url=url,
         resolved_url=resolved_url,

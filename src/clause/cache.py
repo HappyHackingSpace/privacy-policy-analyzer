@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 from diskcache import Cache, JSONDisk
 
-from clause.prompts import SYSTEM_SCORER, build_user_prompt
+from clause.prompts import SYSTEM_SCORER, SYSTEM_TRANSLATOR, build_translation_prompt, build_user_prompt
 from clause.disclosures import DEFAULT_LAWS
 
 __all__ = ["AnalysisCache", "content_hash", "default_cache_dir"]
@@ -123,6 +123,22 @@ class AnalysisCache:
             [doc_type, model, _prompt_version(doc_type, laws), chunk_size, chunk_overlap, max_chunks]
         )
         return f"results:{digest}:{hashlib.sha256(params.encode()).hexdigest()[:16]}"
+
+    # --- translated findings, keyed by model, language and the English wording ---
+
+    @staticmethod
+    def translation_key(model: str, language: str, texts: list[str]) -> str:
+        params = json.dumps(
+            [SYSTEM_TRANSLATOR, build_translation_prompt([], language), model, texts], ensure_ascii=False
+        )
+        return f"translation:{hashlib.sha256(params.encode()).hexdigest()[:32]}"
+
+    def get_translation(self, key: str) -> list[str] | None:
+        value = self._cache.get(key)
+        return value if isinstance(value, list) else None
+
+    def set_translation(self, key: str, texts: list[str]) -> None:
+        self._cache.set(key, texts)
 
     def get_results(self, key: str) -> list[dict[str, Any]] | None:
         value = self._cache.get(key)

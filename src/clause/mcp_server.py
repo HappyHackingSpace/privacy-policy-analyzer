@@ -22,6 +22,7 @@ from clause.fetching import set_public_only
 from clause.history import _SINCE, document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
+from clause.prompts import normalize_language
 from clause.questions import ask
 from clause.find import find_documents as find_site_documents
 from clause.parallel import map_bounded
@@ -80,6 +81,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
         report: Literal["summary", "detailed"] = "detailed",
         source: Literal["site", "ota", "auto"] = "site",
         laws: list[Literal["gdpr", "ccpa", "lgpd", "dpdp"]] | None = None,
+        language: str | None = None,
     ) -> dict[str, Any]:
         """Grade a site's privacy policy or terms of service.
 
@@ -89,8 +91,16 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             report: "detailed" adds category scores, rationales, quotes, and clauses with quotes.
             source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
             laws: Privacy notice checklists to report: "gdpr", "ccpa" (the default pair) "lgpd" (Brazil) and "dpdp" (India).
+            language: Translate the rationales, red flags and recommendations into this language, such as
+                "Turkish" (detailed report only); quotes stay as written.
         """
         url = _checked(url)
+        try:
+            language = normalize_language(language)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        if language and report == "summary":
+            raise ToolError("language translates the findings, which only the detailed report shows")
         try:
             result = analyze(
                 url,
@@ -99,6 +109,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
                 cache=cache,
                 source=source,
                 laws=DEFAULT_LAWS if laws is None else laws,
+                language=language,
             )
         except AnalyzerError as exc:
             raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc
