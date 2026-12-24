@@ -58,4 +58,6 @@ def test_cli_text_marks_missing_documents(monkeypatch):
     monkeypatch.setattr(find, "resolve_document_url", _resolve({}))
     out = CliRunner().invoke(cli, ["find", "e.com", "f.com"])
     assert out.exit_code == 0, out.output
-    assert out.output.count("not found") == 4 and "https://f.com" in out.output
+    lines = out.output.splitlines()
+    assert out.output.count("not found") == 4
+    assert [lines[0], lines[3]] == ["https://e.com", "https://f.com"]
