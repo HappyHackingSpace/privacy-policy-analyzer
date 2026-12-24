@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { TRUNCATED, analyzeDirect, askDirect, callModel, candidateUrls, directOrigins, normalizeLlmBase, registrableDomain } from "../direct.js";
+import { TRUNCATED, analyzeDirect, askDirect, callModel, candidateUrls, directOrigins, findDocument, normalizeLlmBase, registrableDomain } from "../direct.js";
 import { buildReport } from "../pipeline.js";
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -232,4 +232,48 @@ test("direct-mode reports say how long the document takes to read", async () => 
   const { report } = await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: modelReplying(good).fetchImpl });
   const words = POLICY.split(/\s+/).filter(Boolean).length;
   assert.deepEqual(report.reading, { words, minutes: Math.max(1, Math.round(words / shared.reading.words_per_minute)) });
+});
+
+const DOC = "We collect the data you give us and explain how we use it. ".repeat(120);
+const page = (url, text, links = [], landed = url) => ({ url: landed, text, links: links.map(([u, t]) => ({ url: u, text: t })) });
+const site = (map) => async (url) => map[url] ?? null;
+const HUB = "Legal documents for our service, listed below for your reference. ".repeat(8);
+
+test("a hub reached through the bare word is followed to the document, as in discovery.py", async () => {
+  // slack.com: "Legal" leads to a short hub that lists the terms first.
+  const terms = await findDocument("https://e.com", "terms", shared, site({
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/legal", "Legal"]]),
+    "https://e.com/legal": page("https://e.com/legal", HUB, [
+      ["https://e.com/terms-of-service/user", "Terms of Service"],
+      ["https://e.com/terms-of-service/api", "Terms of Service"],
+      ["https://other.example/terms-of-service", "Terms of Service"],
+    ]),
+    "https://e.com/terms-of-service/user": page("https://e.com/terms-of-service/user", DOC),
+    "https://e.com/terms-of-service/api": page("https://e.com/terms-of-service/api", DOC),
+  }));
+  assert.equal(terms.url, "https://e.com/terms-of-service/user");
+});
+
+test("a hub is kept when its links are dead, and a long page counts as the document", async () => {
+  const dead = await findDocument("https://e.com", "terms", shared, site({
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/legal", "Legal"]]),
+    "https://e.com/legal": page("https://e.com/legal", HUB, [["https://e.com/terms-of-service", "Terms of Service"]]),
+  }));
+  assert.equal(dead.url, "https://e.com/legal");
+  // amazon.com's "Conditions of Use" links "Alexa Terms of Use": the long page itself is the terms.
+  const long = await findDocument("https://e.com", "terms", shared, site({
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/help?nodeId=508088", "Conditions of Use"]]),
+    "https://e.com/help?nodeId=508088": page("https://e.com/help?nodeId=508088", DOC, [["https://e.com/help?nodeId=201809740", "Alexa Terms of Use"]]),
+    "https://e.com/help?nodeId=201809740": page("https://e.com/help?nodeId=201809740", DOC),
+  }));
+  assert.equal(long.url, "https://e.com/help?nodeId=508088");
+});
+
+test("a long page whose URL names the other document is followed (dropbox.com's privacy link to /terms)", async () => {
+  const privacy = await findDocument("https://e.com", "privacy", shared, site({
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/terms", "Privacy & terms"]]),
+    "https://e.com/terms": page("https://e.com/terms", DOC, [["https://e.com/privacy", "Privacy Policy"]]),
+    "https://e.com/privacy": page("https://e.com/privacy", DOC),
+  }));
+  assert.equal(privacy.url, "https://e.com/privacy");
 });

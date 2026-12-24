@@ -141,8 +141,9 @@ flowchart TD
   report, the `clause watch` feed and webhook, the HTML report, and the extension.
 - **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type. A link that
   only reaches a legal hub ("Legal", "Privacy & terms") is followed one page further to the document it
-  links; archived versions, article titles and redirects to error pages are skipped, and a homepage that
-  links no document is reported as `not_found` instead of being graded as if it were one.
+  links (in the extension's direct mode too); archived versions, article titles and redirects to error
+  pages are skipped, and a homepage that links no document is reported as `not_found` instead of being
+  graded as if it were one.
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.
 - **Configurable chunking**: Paragraph-aware recursive splitting; `--max-chunks` hard cap to control cost/latency.

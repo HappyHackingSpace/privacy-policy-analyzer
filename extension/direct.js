@@ -11,9 +11,12 @@ import {
   checkAnswer,
   readingTime,
   isDocumentLike,
+  namesDocument,
   rankCandidates,
+  scoreCandidate,
   selectPassages,
   splitIntoChunks,
+  urlPriority,
 } from "./pipeline.js";
 
 export const DEFAULT_DIRECT = { mode: "server", llmBase: "https://api.openai.com/v1", model: "gpt-4o-mini", apiKey: "" };
@@ -55,21 +58,68 @@ export function normalizeLlmBase(value) {
   return url.href.replace(/\/+$/, "");
 }
 
-/** Candidate document URLs, best first: the page itself if it already is one, ranked links, common paths. */
-export async function candidateUrls(site, profile, loadPage, shared) {
-  if (isDocumentLike(new URL(site).pathname, profile)) return [site];
+const sameSiteAs = (site, shared) => {
+  const domain = registrableDomain(new URL(site).hostname, shared);
+  return (url) => registrableDomain(new URL(url).hostname, shared) === domain;
+};
+
+/** Candidate links ({url, text}), best first: the page itself if it already is one (given: true), ranked links, common paths. */
+async function candidateLinks(site, profile, loadPage, shared) {
+  if (isDocumentLike(new URL(site).pathname, profile)) return [{ url: site, text: "", given: true }];
   const origin = new URL(site).origin;
   const home = await loadPage(origin);
-  const domain = registrableDomain(new URL(site).hostname, shared);
-  const sameSite = (url) => registrableDomain(new URL(url).hostname, shared) === domain;
-  const ranked = home ? rankCandidates(home.links, profile, sameSite).map((c) => c.url) : [];
-  return [...new Set([...ranked, ...profile.common_paths.map((p) => origin + p)])];
+  const ranked = home ? rankCandidates(home.links, profile, sameSiteAs(site, shared)) : [];
+  const seen = new Set();
+  return [...ranked, ...profile.common_paths.map((p) => ({ url: origin + p, text: "" }))].filter(
+    ({ url }) => !seen.has(url) && seen.add(url),
+  );
 }
 
-async function findDocument(site, profile, shared, loadPage) {
-  for (const url of (await candidateUrls(site, profile, loadPage, shared)).slice(0, MAX_PAGES)) {
-    const page = await loadPage(url);
-    if (page && page.text.length >= shared.min_document_chars) return page;
+/** Candidate document URLs, best first: the page itself if it already is one, ranked links, common paths. */
+export async function candidateUrls(site, profile, loadPage, shared) {
+  return (await candidateLinks(site, profile, loadPage, shared)).map((c) => c.url);
+}
+
+// As discovery._HUB_MAX_CHARS: hubs measured under 2,100 characters, documents over 9,000.
+const HUB_MAX_CHARS = 5000;
+const MAX_HUB_TARGETS = 5;
+const better = (a, b) => (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) < 0;
+const withoutFragment = (url) => url.split("#")[0].replace(/\/+$/, "");
+
+/**
+ * As discovery._past_hub: a page reached only through the bare word ("Legal", "Privacy & terms")
+ * is often a hub that links the document. Its clearly better links on the same host are tried,
+ * and the first that loads with enough text wins; otherwise the page itself is kept.
+ */
+async function pastHub(link, page, docType, shared, loadPage, site) {
+  const profile = shared.discovery[docType];
+  const sameSite = sameSiteAs(site, shared);
+  const score = scoreCandidate(link.url, link.text, profile, sameSite);
+  if (score[1] < urlPriority(docType, profile) || score[2] <= -2) return page;
+  // Judged by where it landed: /terms may redirect to the privacy policy itself.
+  const landed = page.url || link.url;
+  const wrongType =
+    Object.entries(shared.discovery).some(([t, p]) => t !== docType && namesDocument(landed, p, t)) &&
+    !namesDocument(landed, profile, docType);
+  if (page.text.length >= HUB_MAX_CHARS && !wrongType) return page;
+  const here = withoutFragment(landed);
+  const hosts = new Set([new URL(landed).hostname, new URL(site).hostname]);
+  const targets = rankCandidates(page.links || [], profile, sameSite)
+    .filter(({ url }) => withoutFragment(url) !== here && hosts.has(new URL(url).hostname))
+    .filter(({ url, text }) => better(scoreCandidate(url, text, profile, sameSite), score))
+    .slice(0, MAX_HUB_TARGETS);
+  const loaded = await Promise.all(targets.map(({ url }) => loadPage(url)));
+  return loaded.find((p) => p && p.text.length >= shared.min_document_chars) || page;
+}
+
+/** The site's document page ({url, text, links}) for docType, or null. */
+export async function findDocument(site, docType, shared, loadPage) {
+  const profile = shared.discovery[docType];
+  for (const link of (await candidateLinks(site, profile, loadPage, shared)).slice(0, MAX_PAGES)) {
+    const page = await loadPage(link.url);
+    if (page && page.text.length >= shared.min_document_chars) {
+      return link.given ? page : pastHub(link, page, docType, shared, loadPage, site);
+    }
   }
   return null;
 }
@@ -143,7 +193,7 @@ export async function analyzeDirect(site, docType, settings, deps) {
   const { shared, loadPage, onProgress = () => {} } = deps;
   const profile = shared.discovery[docType];
   onProgress("Finding the document…");
-  const doc = await findDocument(site, profile, shared, loadPage);
+  const doc = await findDocument(site, docType, shared, loadPage);
   if (!doc) return { error: "Could not find or fetch the document on this site." };
   const key = deps.cache && (await resultKey(docType, doc.text, settings, shared));
   // Like the Python cache, only the model's replies are stored: the report is rebuilt
@@ -197,7 +247,7 @@ export async function analyzeDirect(site, docType, settings, deps) {
 export async function askDirect(site, docType, question, settings, deps) {
   const { shared, loadPage, onProgress = () => {} } = deps;
   onProgress("Finding the document…");
-  const doc = await findDocument(site, shared.discovery[docType], shared, loadPage);
+  const doc = await findDocument(site, docType, shared, loadPage);
   if (!doc) return { error: "Could not find or fetch the document on this site." };
   onProgress("Reading the relevant parts…");
   const prompt = buildAskPrompt(question, selectPassages(doc.text, question, shared), shared);

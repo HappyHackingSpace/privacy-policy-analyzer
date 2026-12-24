@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- The extension's direct mode follows a legal hub to the document it links, as the Python discovery does,
+  instead of analyzing the hub page.
 - Discovery's last-resort guesses include `/legal` for terms, and a guessed page goes through the hub step:
   spotify.com, whose homepage is a script-only app, now resolves both documents.
 - Discovery ranks a past version (`/policy-archives/...`, a dated segment like `/2015-05-25`) after the
