@@ -300,10 +300,15 @@ def test_ctrl_c_stops_the_command_at_once(doc_type):
         f"c.run(['https://example.com', '--doc-type', '{doc_type}', '--json'])"
     )
     proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(1.5)
-    proc.send_signal(signal.SIGINT)
-    started = time.monotonic()
-    proc.wait(timeout=10)
+    try:
+        time.sleep(1.5)
+        proc.send_signal(signal.SIGINT)
+        started = time.monotonic()
+        proc.wait(timeout=10)
+    finally:
+        # A timeout must not leave the child running after the test.
+        proc.kill()
+        proc.wait()
     assert time.monotonic() - started < 1.5
 
 
