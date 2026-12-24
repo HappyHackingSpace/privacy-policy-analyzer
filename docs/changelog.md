@@ -56,6 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the sites are still being queued.
 - Change reports and `clause watch` no longer report sentences that differ only in quote style, case or
   spacing, and a change with no changed sentence is `minor`.
+- Discovery no longer misses a footer policy link on pages with more than 100 links that mention
+  privacy or terms (privacyguides.org picked an article instead of its policy).
 
 ### Security
 - Nothing yet
