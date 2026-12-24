@@ -106,3 +106,91 @@ def test_discovery_writes_nothing_to_stderr_and_logs_at_debug(monkeypatch, capsy
         assert discovery.resolve_document_url("https://example.com/")[0] == "https://example.com/privacy"
     assert capsys.readouterr().err == ""
     assert any("Selected https://example.com/privacy" in r.getMessage() for r in caplog.records)
+
+
+def _pages(monkeypatch, pages):
+    fetched: list[str] = []
+
+    def get(url, **kw):
+        fetched.append(url)
+        return SimpleNamespace(text=pages[url], url=url) if url in pages else None
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
+    return fetched
+
+
+def test_a_hub_pick_is_followed_to_the_document_it_links(monkeypatch):
+    # dropbox.com's only privacy link is "Privacy & terms" to /terms, which links the policy.
+    _pages(
+        monkeypatch,
+        {
+            "https://e.com/": '<a href="/terms">Privacy &amp; terms</a>',
+            "https://e.com/terms": '<a href="/terms#privacy">Privacy</a><a href="/privacy">Privacy Policy</a>',
+        },
+    )
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/privacy"
+
+
+def test_a_strong_pick_is_not_fetched_and_a_hub_without_better_links_stays(monkeypatch):
+    fetched = _pages(monkeypatch, {"https://e.com/": '<a href="/legal/privacy-policy">Privacy</a>'})
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/legal/privacy-policy"
+    assert fetched == ["https://e.com/"]
+    _pages(monkeypatch, {"https://e.com/": '<a href="/legal">Legal</a>', "https://e.com/legal": '<a href="/legal#terms">Terms</a>'})
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal"
+
+
+def test_a_hub_is_not_followed_to_another_host(monkeypatch):
+    _pages(
+        monkeypatch,
+        {
+            "https://e.com/": '<a href="https://legal.e.com/terms/otos/index.html">Terms</a>',
+            "https://legal.e.com/terms/otos/index.html": '<a href="https://tw.buy.e.com/ec/atos">Terms of Service</a>',
+        },
+    )
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://legal.e.com/terms/otos/index.html"
+
+
+def test_a_long_page_is_the_document_even_when_its_link_looked_weak(monkeypatch):
+    # amazon.com's "Conditions of Use" is the terms; it links "Alexa Terms of Use".
+    body = "<main>" + "<p>These conditions govern your use of the store.</p>" * 200 + "</main>"
+    _pages(
+        monkeypatch,
+        {
+            "https://e.com/": '<a href="/help?nodeId=508088">Conditions of Use</a>',
+            "https://e.com/help?nodeId=508088": body + '<a href="/help?nodeId=201809740">Alexa Terms of Use</a>',
+        },
+    )
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/help?nodeId=508088"
+
+
+def test_a_hub_keeps_its_place_when_its_links_are_dead(monkeypatch):
+    _pages(monkeypatch, {"https://e.com/": '<a href="/legal">Legal</a>', "https://e.com/legal": '<a href="/terms-of-service">Terms of Service</a>'})
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url != "https://e.com/terms-of-service")
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal"
+
+
+def test_a_hub_is_judged_by_where_it_redirects(monkeypatch):
+    # "Privacy & terms" to /terms, which lands on the full privacy policy.
+    body = "<main>" + "<p>We collect the data you give us and explain how.</p>" * 200 + "</main>"
+    pages = {"https://e.com/": '<a href="/terms">Privacy &amp; terms</a>'}
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
+
+    def get(url, **kw):
+        if url == "https://e.com/terms":
+            return SimpleNamespace(text=body + '<a href="/app/privacy-policy">Privacy policy</a>', url="https://e.com/privacy")
+        return SimpleNamespace(text=pages[url], url=url) if url in pages else None
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/terms"
+
+
+def test_equal_links_on_a_hub_keep_page_order(monkeypatch):
+    _pages(
+        monkeypatch,
+        {
+            "https://e.com/": '<a href="/legal">Legal</a>',
+            "https://e.com/legal": '<a href="/terms-of-service/user">Terms of Service</a><a href="/terms-of-service/api">Terms of Service</a>',
+        },
+    )
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/terms-of-service/user"
