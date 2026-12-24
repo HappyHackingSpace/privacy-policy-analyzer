@@ -108,8 +108,28 @@ async function pastHub(link, page, docType, shared, loadPage, site) {
     .filter(({ url }) => withoutFragment(url) !== here && hosts.has(new URL(url).hostname))
     .filter(({ url, text }) => better(scoreCandidate(url, text, profile, sameSite), score))
     .slice(0, MAX_HUB_TARGETS);
-  const loaded = await Promise.all(targets.map(({ url }) => loadPage(url)));
-  return loaded.find((p) => p && p.text.length >= shared.min_document_chars) || page;
+  // All started at once, taken in rank order: a slow lower-ranked page does not hold up a ready one.
+  const loading = targets.map(({ url }) => loadPage(url).then((p) => usable(url, p, shared)));
+  for (const pending of loading) {
+    const target = await pending;
+    if (target) return target;
+  }
+  return page;
+}
+
+// As fetching._ERROR_PAGE: paypal.com answers a missing /terms with a 200 on /workingcapital/error?type=404.
+const ERROR_PAGE = /(?:^|[/_.?=&-])(?:404|not[-_]?found|error)(?:$|[/_.?=&-])/i;
+
+/** As fetching._redirected_to_error: true when the page landed elsewhere, on a URL that names an error. */
+export function redirectedToError(requested, page) {
+  if (!page.url || withoutFragment(page.url) === withoutFragment(requested)) return false;
+  const landed = new URL(page.url);
+  return ERROR_PAGE.test(landed.pathname) || ERROR_PAGE.test(landed.search.slice(1));
+}
+
+/** The loaded page if it can be the document: enough text, and not an error page reached by redirect. */
+function usable(url, page, shared) {
+  return page && page.text.length >= shared.min_document_chars && !redirectedToError(url, page) ? page : null;
 }
 
 /** The site's document page ({url, text, links}) for docType, or null. */
@@ -117,9 +137,11 @@ export async function findDocument(site, docType, shared, loadPage) {
   const profile = shared.discovery[docType];
   for (const link of (await candidateLinks(site, profile, loadPage, shared)).slice(0, MAX_PAGES)) {
     const page = await loadPage(link.url);
-    if (page && page.text.length >= shared.min_document_chars) {
-      return link.given ? page : pastHub(link, page, docType, shared, loadPage, site);
-    }
+    if (!page || redirectedToError(link.url, page)) continue;
+    // The hub step comes before the length check: a short hub still links the document.
+    const doc = link.given ? page : await pastHub(link, page, docType, shared, loadPage, site);
+    if (doc !== page) return doc; // a hub's target, already checked by usable()
+    if (usable(link.url, page, shared)) return page;
   }
   return null;
 }

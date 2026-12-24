@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { TRUNCATED, analyzeDirect, askDirect, callModel, candidateUrls, directOrigins, findDocument, normalizeLlmBase, registrableDomain } from "../direct.js";
+import { TRUNCATED, analyzeDirect, askDirect, callModel, candidateUrls, directOrigins, findDocument, normalizeLlmBase, redirectedToError, registrableDomain } from "../direct.js";
 import { buildReport } from "../pipeline.js";
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -276,4 +276,35 @@ test("a long page whose URL names the other document is followed (dropbox.com's 
     "https://e.com/privacy": page("https://e.com/privacy", DOC),
   }));
   assert.equal(privacy.url, "https://e.com/privacy");
+});
+
+test("a short hub is still followed, and a slow lower-ranked target does not hold up a ready one", { timeout: 2000 }, async () => {
+  const never = new Promise(() => {});
+  const pages = {
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/legal", "Legal"]]),
+    "https://e.com/legal": page("https://e.com/legal", "Legal: terms, privacy.", [
+      ["https://e.com/legal/user-agreement", "Terms of Service"],
+      ["https://e.com/legal/conditions", "Terms of Use"],
+    ]),
+    "https://e.com/legal/user-agreement": page("https://e.com/legal/user-agreement", DOC),
+  };
+  const load = (url) => (url === "https://e.com/legal/conditions" ? never : Promise.resolve(pages[url] ?? null));
+  const terms = await findDocument("https://e.com", "terms", shared, load);
+  assert.equal(terms.url, "https://e.com/legal/user-agreement");
+});
+
+test("a page that redirects to an error page is not the document, as in fetching.py", async () => {
+  assert.equal(redirectedToError("https://e.com/terms", { url: "https://e.com/workingcapital/error?type=404" }), true);
+  assert.equal(redirectedToError("https://e.com/terms", { url: "https://e.com/legal/terms" }), false);
+  assert.equal(redirectedToError("https://e.com/legal/error-reporting", { url: "https://e.com/legal/error-reporting" }), false);
+  const terms = await findDocument("https://e.com", "terms", shared, site({
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/legal", "Legal"]]),
+    "https://e.com/legal": page("https://e.com/legal", HUB, [
+      ["https://e.com/terms-of-service", "Terms of Service"],
+      ["https://e.com/terms-of-use", "Terms of Use"],
+    ]),
+    "https://e.com/terms-of-service": page("https://e.com/terms-of-service", DOC, [], "https://e.com/error?type=404"),
+    "https://e.com/terms-of-use": page("https://e.com/terms-of-use", DOC),
+  }));
+  assert.equal(terms.url, "https://e.com/terms-of-use");
 });
