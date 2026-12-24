@@ -2,7 +2,9 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
     <img src="docs/assets/banner-light.svg" width="100%"
-      alt="Clause: read the fine print before you agree. An example report grades a fictional service's terms D and lists forced arbitration, AI training on your content, and data deletion, each with the quote it rests on.">
+      alt="Clause: read the fine print before you agree. An example report grades a fictional service's
+      terms D and lists forced arbitration, AI training on your content, and data deletion, each with the
+      quote it rests on.">
   </picture>
 </p>
 
@@ -122,8 +124,9 @@ from their public pages.
 
 - **What leaves your machine.** Clause fetches the site's pages and sends the document text to the model
   you configure. There is no Clause backend and no telemetry; `--tosdr` sends only the domain to ToS;DR.
-- **Cost.** Results are cached by a hash of the text, so an unchanged document is never sent to the model
-  twice. A typical policy takes a handful of model calls.
+- **Cost.** The CLI caches results by a hash of the text and the analysis settings, so rerunning an
+  unchanged document with the same model costs no model calls; library callers get the same by passing an
+  `AnalysisCache`. A typical policy takes a handful of model calls.
 - **Models.** Small local models (3B) score harshly and miss clauses; use a mid-size model for grades you
   rely on.
 - **Not legal advice.** Clause is decision support. Read the quoted passages, and ask a lawyer when it

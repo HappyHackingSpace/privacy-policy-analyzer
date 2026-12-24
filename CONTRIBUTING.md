@@ -12,7 +12,7 @@ for the browser extension's tests.
 git clone https://github.com/HappyHackingSpace/clause.git
 cd clause
 uv sync --dev --all-extras        # library, CLI, HTTP API and MCP extras, dev tools
-uv run pre-commit install         # optional: lint and secret checks on every commit
+uv run pre-commit install         # optional: lint, format and docs checks on every commit
 cp .env.example .env              # only needed to run real analyses
 ```
 
@@ -127,14 +127,16 @@ clause/
 ## Common changes
 
 **A site resolves to the wrong document.** Reproduce it with `uv run clause find <site>`, then look at
-[`discovery.py`](https://github.com/HappyHackingSpace/clause/blob/main/src/clause/discovery.py). The candidate score is `_score_candidate`; the tests in
-`tests/test_discovery_speed.py` and `tests/test_terms.py` show how to stub pages, so a fix comes with a test
-and no network. If the extension's direct mode needs the same fix, port it to `extension/pipeline.js` or
-`extension/direct.js`.
+[`discovery.py`](https://github.com/HappyHackingSpace/clause/blob/main/src/clause/discovery.py).
+The candidate score is `_score_candidate`; the tests in `tests/test_discovery_speed.py` and
+`tests/test_terms.py` show how to stub pages, so a fix comes with a test and no network. If the extension's
+direct mode needs the same fix, port it to `extension/pipeline.js` or `extension/direct.js`.
 
-**A new named clause.** Add it to [`clauses.py`](https://github.com/HappyHackingSpace/clause/blob/main/src/clause/clauses.py) with its rating; map it to the
-matching ToS;DR case in `TOSDR_CASES` (`tosdr_audit.py`) where one exists; add a test; regenerate the extension data; and add it to the clause tables
-in [`docs/api.md`](https://github.com/HappyHackingSpace/clause/blob/main/docs/api.md#named-clauses).
+**A new named clause.** Add it to
+[`clauses.py`](https://github.com/HappyHackingSpace/clause/blob/main/src/clause/clauses.py)
+with its rating, and map it to the matching ToS;DR case in `TOSDR_CASES` (`tosdr_audit.py`) where one
+exists. Add a test, regenerate the extension data, and add the clause to the tables in
+[`docs/api.md`](https://github.com/HappyHackingSpace/clause/blob/main/docs/api.md#named-clauses).
 
 **A new legal checklist.** Follow the existing ones in [`disclosures.py`](https://github.com/HappyHackingSpace/clause/blob/main/src/clause/disclosures.py)
 and `tests/test_laws.py`. Each item adds to every chunk's prompt, so new checklists are opt-in with `--law`.
@@ -146,8 +148,9 @@ and `tests/test_laws.py`. Each item adds to every chunk's prompt, so new checkli
 
 - One change per pull request, with an issue it fixes (`Fixes #123` in the description).
 - A bug fix comes with a test that fails without the fix.
-- Add a line under `## [Unreleased]` in [`docs/changelog.md`](https://github.com/HappyHackingSpace/clause/blob/main/docs/changelog.md), and update the README
-  or the docs when the change makes them wrong.
+- Add a line under `## [Unreleased]` in
+  [`docs/changelog.md`](https://github.com/HappyHackingSpace/clause/blob/main/docs/changelog.md),
+  and update the README or the docs when the change makes them wrong.
 - Commit messages are one line in the conventional style the history uses: `fix: ...`, `feat: ...`,
   `docs: ...`, `test: ...`, `refactor: ...`, `perf: ...`.
 - Comments explain why the code does something, not what it does.
@@ -156,7 +159,9 @@ Reviews usually include an automated pass from CodeRabbit and CodeQL; answer or 
 
 ## Conduct and security
 
-Everyone taking part follows the [Code of Conduct](https://github.com/HappyHackingSpace/clause/blob/main/CODE_OF_CONDUCT.md). Report security problems
-privately as described in [SECURITY.md](https://github.com/HappyHackingSpace/clause/blob/main/SECURITY.md), not in a public issue.
+Everyone taking part follows the
+[Code of Conduct](https://github.com/HappyHackingSpace/clause/blob/main/CODE_OF_CONDUCT.md).
+Report security problems privately as described in
+[SECURITY.md](https://github.com/HappyHackingSpace/clause/blob/main/SECURITY.md), not in a public issue.
 
 Contributions are released under the project's [MIT license](https://github.com/HappyHackingSpace/clause/blob/main/LICENSE).

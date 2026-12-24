@@ -5,6 +5,12 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        exclude: ^mkdocs\.yaml$
+      # mkdocs.yaml needs a !!python/name tag for Mermaid, which safe loading rejects: check its syntax only.
+      - id: check-yaml
+        name: check yaml (mkdocs.yaml, syntax only)
+        args: [--unsafe]
+        files: ^mkdocs\.yaml$
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: debug-statements
