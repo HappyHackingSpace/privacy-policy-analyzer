@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Tests and lint only read the code; nothing here needs to write to the repository.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'hhs' }}
