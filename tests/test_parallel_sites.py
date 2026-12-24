@@ -66,10 +66,11 @@ def test_watch_analyzes_sites_at_once(monkeypatch, tmp_path):
 
 def test_ctrl_c_drops_sites_not_started_yet(tmp_path):
     # Each site prints when it starts. Counting starts, rather than timing the exit, keeps
-    # the test exact on a loaded CI runner where the interpreter itself starts slowly.
+    # the test exact on a loaded CI runner where the interpreter itself starts slowly; the
+    # 3 s sites leave room for the child to get CPU time and act on the Ctrl-C.
     code = (
         "import time; from clause import watch; from clause.cache import AnalysisCache;"
-        "watch.analyze = lambda site, **kw: (print('start', flush=True), time.sleep(1.0));"
+        "watch.analyze = lambda site, **kw: (print('start', flush=True), time.sleep(3.0));"
         f"cache = AnalysisCache({str(tmp_path)!r});"
         "watch.watch_sites([f's{i}.example' for i in range(8)], ['privacy'], cache=cache, jobs=2)"
     )
