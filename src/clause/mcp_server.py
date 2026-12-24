@@ -56,7 +56,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
     """Build the server; ``public_only=False`` also allows private and local addresses."""
     cache = cache or AnalysisCache()
     set_public_only(public_only)
-    server = MCPServer("policy-analyzer", version=__version__, instructions=INSTRUCTIONS)
+    server = MCPServer("clause", version=__version__, instructions=INSTRUCTIONS)
     # Not marked read-only: clients may run read-only tools without asking, and an analysis
     # spends model tokens (and updates the local cache). It changes nothing on the site.
     spends_tokens = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)

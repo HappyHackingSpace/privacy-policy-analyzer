@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The MCP server introduces itself as `clause`, and the extension package is `clause-extension.zip`; the
+  Firefox add-on ID stays, so installed copies keep updating.
 - Renamed the project to Clause: the package is `clause`, and one `clause` command replaces the `ppa-*`
   commands (`clause <url>`, `clause ask`, `clause serve`, ...).
 - Environment variables are now `CLAUSE_*` (for example `CLAUSE_CACHE_DIR`, `CLAUSE_MAX_REPLY_TOKENS`);
