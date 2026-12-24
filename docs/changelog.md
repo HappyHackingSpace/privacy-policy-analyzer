@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- `clause find`: print a site's privacy policy and terms links, found without a model or API key.
 - Named clauses for ID or face-scan checks (`requires_id_or_face_scan`) and ad-blocker bans (`bans_ad_blockers`).
 - `clause history`: how a document changed over time, from Wayback Machine captures, with no model needed.
 - `clause history --clauses`: the grade of each version and the named clauses that appeared or went away.

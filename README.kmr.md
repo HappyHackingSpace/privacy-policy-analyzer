@@ -73,6 +73,7 @@ clause/
 │   ├── changes.py                 # Differences between two versions
 │   ├── cache.py                   # On-disk cache (URLs, chunk scores, last versions)
 │   ├── reading.py                 # Reading time
+│   ├── find.py                    # `clause find`
 │   ├── questions.py               # `clause ask`
 │   ├── compare.py                 # `clause compare`
 │   ├── watch.py                   # `clause watch`

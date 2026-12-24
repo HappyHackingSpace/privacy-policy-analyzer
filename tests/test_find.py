@@ -1,0 +1,61 @@
+"""`clause find` (discovery stubbed)."""
+
+import json
+
+from click.testing import CliRunner
+
+from clause import find
+from clause.cli import run as cli
+
+
+def _resolve(found):
+    def resolve(url, doc_type="privacy"):
+        hit = found.get((url, doc_type))
+        return (hit, url) if hit else (url, None)
+
+    return resolve
+
+
+def test_statuses_tell_found_given_and_missing_apart(monkeypatch):
+    monkeypatch.setattr(
+        find,
+        "resolve_document_url",
+        _resolve({("https://e.com", "privacy"): "https://e.com/privacy"}),
+    )
+    report = find.find_documents("https://e.com")
+    assert report["documents"] == {
+        "privacy": {"status": "found", "url": "https://e.com/privacy"},
+        "terms": {"status": "not_found", "url": None},
+    }
+    # A URL that already is the policy is reported as given, not as missing.
+    given = find.find_documents("https://e.com/privacy-policy", ("privacy",))
+    assert given["documents"]["privacy"] == {
+        "status": "given",
+        "url": "https://e.com/privacy-policy",
+    }
+
+
+def test_cli_adds_https_dedupes_and_prints_json(monkeypatch):
+    calls = []
+
+    def resolve(url, doc_type="privacy"):
+        calls.append((url, doc_type))
+        return (f"{url}/{doc_type}", url)
+
+    monkeypatch.setattr(find, "resolve_document_url", resolve)
+    out = CliRunner().invoke(
+        cli, ["find", "e.com", "https://e.com", "--type", "terms", "--json"]
+    )
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.output) == {
+        "site": "https://e.com",
+        "documents": {"terms": {"status": "found", "url": "https://e.com/terms"}},
+    }
+    assert calls == [("https://e.com", "terms")]
+
+
+def test_cli_text_marks_missing_documents(monkeypatch):
+    monkeypatch.setattr(find, "resolve_document_url", _resolve({}))
+    out = CliRunner().invoke(cli, ["find", "e.com", "f.com"])
+    assert out.exit_code == 0, out.output
+    assert out.output.count("not found") == 4 and "https://f.com" in out.output

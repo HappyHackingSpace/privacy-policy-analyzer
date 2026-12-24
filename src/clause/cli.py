@@ -275,6 +275,7 @@ def _run_all(jobs: list[Callable[[], Any]]) -> list[Any]:
 # modules need optional extras, and `clause <url>` should not pay for them.
 SUBCOMMANDS = {
     "ask": ("questions", "Answer a question from a policy, quoting the text."),
+    "find": ("find", "Find a site's privacy policy and terms links, without a model."),
     "compare": ("compare", "Line up several sites' grades and named clauses."),
     "watch": ("watch", "Re-check sites and report changed documents."),
     "serve": ("server", "Run the HTTP API (needs the server extra)."),
