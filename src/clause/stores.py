@@ -21,6 +21,7 @@ from clause.analysis import analyze
 from clause.cache import AnalysisCache
 from clause.fetching import _fetch_text
 from clause.models import AnalyzerError
+from clause.parallel import map_bounded
 
 _STORE_TIMEOUT = 20
 
@@ -168,6 +169,14 @@ def parse_google_play(html: str) -> dict[str, Any]:
     return {"sections": sections, "security": security}
 
 
+def _parsed(parse: Any, html: str | None) -> dict[str, Any] | None:
+    # The page structure is the store's to change: one that no longer parses is unavailable, not a crash.
+    try:
+        return parse(html) if html else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def store_label(url: str) -> dict[str, Any]:
     """Fetch and read an app's privacy label from its App Store or Google Play page.
 
@@ -189,11 +198,11 @@ def store_label(url: str) -> dict[str, Any]:
         # en-US titles, so the category names match the rest of the report.
         page = f"https://apps.apple.com/us/app/id{app_id}?l=en-US"
         html = _fetch_text(page, timeout=_STORE_TIMEOUT)
-        label = parse_app_store(html) if html else None
+        label = _parsed(parse_app_store, html)
     else:
         page = f"https://play.google.com/store/apps/datasafety?id={app_id}&hl=en&gl=US"
         html = _fetch_text(page, timeout=_STORE_TIMEOUT)
-        label = parse_google_play(html) if html else None
+        label = _parsed(parse_google_play, html)
         details = _fetch_text(
             f"https://play.google.com/store/apps/details?id={app_id}&hl=en&gl=US",
             timeout=_STORE_TIMEOUT,
@@ -242,6 +251,53 @@ def label_lines(report: dict[str, Any]) -> list[str]:
                 why = f" ({', '.join(item['purposes'])})" if item["purposes"] else ""
                 lines.append(f"{title}: {what}{why}")
     return lines
+
+
+# The strongest declaration wins a cell: data used to track you is also collected.
+_CELL_ORDER = {
+    "app_store": ("tracking", "linked", "not_linked"),
+    "google_play": ("shared", "collected"),
+}
+
+
+def compare_labels(labels: list[dict[str, Any]]) -> dict[str, Any]:
+    """Line up store labels from one store: for each data category, what each app declares.
+
+    Returns:
+        ``{"store", "apps": [{"app_id", "name", "url", "status"}], "rows": [{"category",
+        "found": {app_id: section or None}}]}``. A cell is the strongest section the
+        category appears in (``tracking``, ``linked``, ``not_linked`` on the App Store;
+        ``shared``, ``collected`` on Google Play), or None when the app does not declare it.
+        Rows with the most apps in the strongest sections come first. An app whose page
+        could not be read has no cells.
+
+    Raises:
+        ValueError: If the labels come from different stores.
+    """
+    stores = {label["store"] for label in labels}
+    if len(stores) != 1:
+        raise ValueError("compare apps from one store: the App Store and Google Play use different categories")
+    store = stores.pop()
+    order = _CELL_ORDER[store]
+    apps = [{k: label.get(k) for k in ("app_id", "name", "url", "status")} for label in labels]
+    cells: dict[str, dict[str, str]] = {}
+    for label in labels:
+        if label["status"] != "ok":
+            continue
+        for section in reversed(order):  # stronger sections overwrite weaker ones
+            for cat in label["sections"].get(section, []):
+                cells.setdefault(cat["category"], {})[label["app_id"]] = section
+    ok = [label["app_id"] for label in labels if label["status"] == "ok"]
+
+    def weight(category: str) -> tuple[int, ...]:
+        found = cells[category].values()
+        return tuple(-sum(1 for s in found if s == section) for section in order) + (0,)
+
+    rows = [
+        {"category": c, "found": {app: cells[c].get(app) for app in ok}}
+        for c in sorted(cells, key=lambda c: (weight(c), c))
+    ]
+    return {"store": store, "apps": apps, "rows": rows}
 
 
 def format_label(report: dict[str, Any]) -> list[str]:
@@ -369,8 +425,52 @@ def check_policy(
     return {**label, "policy": policy, "mismatches": label_mismatches(label, clauses)}
 
 
+_CELL_TEXT = {
+    "tracking": "tracks you",
+    "linked": "linked",
+    "not_linked": "not linked",
+    "shared": "shared",
+    "collected": "collected",
+    None: "-",
+}
+
+
+def _one_link_per_app(urls: tuple[str, ...]) -> list[str]:
+    """The first link to each app: different links to one app would otherwise be two columns."""
+    first: dict[tuple[str, str], str] = {}
+    for url in urls:
+        try:
+            first.setdefault(parse_store_url(url), url)
+        except ValueError as e:
+            raise click.BadParameter(f"{url}: {e}", param_hint="URL") from None
+    return list(first.values())
+
+
+def _compare_main(urls: list[str], as_json: bool) -> None:
+    labels = map_bounded(store_label, urls, 4)
+    try:
+        comparison = compare_labels(labels)
+    except ValueError as e:
+        raise click.UsageError(str(e)) from None
+    if as_json:
+        click.echo(json.dumps(comparison, ensure_ascii=False, indent=2))
+    else:
+        ok = [a for a in comparison["apps"] if a["status"] == "ok"]
+        names = [(a["name"] or a["app_id"])[:18] for a in ok]
+        width = max([len("Category"), *(len(r["category"]) for r in comparison["rows"])])
+        click.echo("  ".join(["Category".ljust(width), *(n.ljust(18) for n in names)]).rstrip())
+        for row in comparison["rows"]:
+            cells = [_CELL_TEXT[row["found"][a["app_id"]]].ljust(18) for a in ok]
+            click.echo("  ".join([row["category"].ljust(width), *cells]).rstrip())
+        for a in comparison["apps"]:
+            if a["status"] != "ok":
+                click.echo(f"Not read: {a['url']}")
+    if not any(a["status"] == "ok" for a in comparison["apps"]):
+        raise SystemExit(1)
+
+
 @click.command()
-@click.argument("url")
+@click.argument("urls", metavar="URL...", nargs=-1, required=True)
 @click.option("--json", "as_json", is_flag=True, help="Print only the JSON report.")
 @click.option(
     "--check",
@@ -384,9 +484,23 @@ def check_policy(
     "--cache-dir", type=click.Path(file_okay=False), help="Cache directory for --check."
 )
 def main(
-    url: str, as_json: bool, check: bool, model: str | None, cache_dir: str | None
+    urls: tuple[str, ...],
+    as_json: bool,
+    check: bool,
+    model: str | None,
+    cache_dir: str | None,
 ) -> None:
-    """Show an app's privacy label from its App Store or Google Play page."""
+    """Show an app's privacy label from its App Store or Google Play page.
+
+    With several links from one store, line up what each app declares per data category.
+    """
+    apps = _one_link_per_app(urls)
+    if len(apps) > 1:
+        if check:
+            raise click.UsageError("--check takes one app link")
+        _compare_main(apps, as_json)
+        return
+    url = apps[0]
     try:
         report = store_label(url)
     except ValueError as e:

@@ -594,6 +594,19 @@ developer, not proof that the label is false.
 uv run clause app "https://play.google.com/store/apps/details?id=com.example.app" --check --model gpt-4o-mini
 ```
 
+Several links from one store line the apps up instead (no `--check`):
+
+```bash
+uv run clause app https://apps.apple.com/us/app/id874139669 https://apps.apple.com/us/app/id310633997
+```
+
+`--json` then prints `{"store", "apps": [{"app_id", "name", "url", "status"}], "rows": [{"category",
+"found": {app_id: section}}]}`. A cell is the strongest section the category appears in for that app
+(`tracking`, then `linked`, then `not_linked` on the App Store; `shared`, then `collected` on Google Play),
+or `null` when the app does not declare it. Rows with the most apps in the strongest sections come first.
+An app whose page could not be read is listed with its `status` and has no cells. Links from both stores
+are refused, because their categories differ. Library: `clause.stores.compare_labels(labels)`.
+
 Library: `clause.stores.check_policy(label, model=...)` and `label_mismatches(label, clauses)`. Pass
 `fetch_method="http"` to `check_policy` when the store link comes from someone you do not trust: the policy
 link is the developer's choice, and only plain requests go through the public-address guard.

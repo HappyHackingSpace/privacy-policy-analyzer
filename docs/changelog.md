@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP server's `app_label` and `check_app_label` tools, the same reports for AI assistants.
 - `GET /v1/app` in the HTTP API.
 - `clause watch` reports changes to an app's store label when the list has App Store or Google Play links.
+- `clause app` with several links from one store lines up what each app declares per data category.
 - The extension checks an app's store label against its policy on App Store and Google Play pages (server
   mode).
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
