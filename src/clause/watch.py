@@ -59,6 +59,8 @@ def change_entry(site: str, result_dict: dict[str, Any], *, include_minor: bool 
         "removed_count": changes.get("removed_count", 0),
         "added": changes.get("added", [])[:_LISTED],
         "removed": changes.get("removed", [])[:_LISTED],
+        "clauses_added": changes.get("clauses_added", []),
+        "clauses_removed": changes.get("clauses_removed", []),
         "seen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
 
@@ -67,7 +69,15 @@ def _title(entry: dict[str, Any]) -> str:
     grade = entry["grade"] or "?"
     if entry["previous_grade"] and entry["previous_grade"] != grade:
         grade = f"{entry['previous_grade']} to {grade}"
-    return f"{entry['site']} {entry['doc_type']} changed (grade {grade}): +{entry['added_count']} / -{entry['removed_count']} sentences"
+    title = f"{entry['site']} {entry['doc_type']} changed (grade {grade}): +{entry['added_count']} / -{entry['removed_count']} sentences"
+    # Entries stored before clause tracking have no clause keys.
+    new = [c["label"] for c in entry.get("clauses_added", [])]
+    gone = [c["label"] for c in entry.get("clauses_removed", [])]
+    if new:
+        title += f"; now: {', '.join(new)}"
+    if gone:
+        title += f"; no longer found: {', '.join(gone)}"
+    return title
 
 
 def render_atom(entries: list[dict[str, Any]]) -> str:
@@ -89,7 +99,9 @@ def render_atom(entries: list[dict[str, Any]]) -> str:
         )
         ET.SubElement(node, "updated").text = e["seen_at"]
         ET.SubElement(node, "link", href=_xml_safe(e["document_url"]))
-        lines = [f"+ {s}" for s in e["added"]] + [f"- {s}" for s in e["removed"]]
+        lines = [f"Now: {c['label']}: \"{c['evidence']}\"" for c in e.get("clauses_added", [])]
+        lines += [f"No longer found: {c['label']}" for c in e.get("clauses_removed", [])]
+        lines += [f"+ {s}" for s in e["added"]] + [f"- {s}" for s in e["removed"]]
         ET.SubElement(node, "summary").text = _xml_safe("\n".join(lines))
     return ET.tostring(feed, encoding="unicode", xml_declaration=True)
 

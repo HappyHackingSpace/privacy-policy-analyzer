@@ -19,7 +19,7 @@ from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wai
 from clause.cache import AnalysisCache, content_hash
 from clause.changes import diff_texts
 from clause.discovery import get_profile, resolve_document_url
-from clause.clauses import aggregate_clauses
+from clause.clauses import CLAUSES, aggregate_clauses
 from clause.disclosures import DEFAULT_LAWS, aggregate_disclosures, normalize_laws
 from clause.gpc import check_gpc
 from clause.evidence import is_verbatim, verify_evidence
@@ -457,7 +457,7 @@ def analyze(
         agg["source"] = ota_doc["source"]
     changes = None
     if cache:
-        changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg)
+        changes = _track_changes(cache, resolved_url, doc_type, content, digest, agg, model)
     # Badges show the grade per site. Only an analysis started from the homepage speaks for the
     # site: anyone could analyze github.com/someone/repo/privacy.md and claim github.com's badge.
     if cache and _is_site_root(url):
@@ -506,6 +506,7 @@ def _track_changes(
     text: str,
     digest: str,
     aggregate: dict[str, Any],
+    model: str = "",
 ) -> dict[str, Any] | None:
     """Compare with the last-seen version of this document and remember this one.
 
@@ -526,6 +527,9 @@ def _track_changes(
             "seen_at": now,
             "overall_score": aggregate.get("overall_score"),
             "grade": aggregate.get("grade"),
+            "clauses": [c["key"] for c in aggregate.get("clauses", [])],
+            "clause_catalog": list(CLAUSES[doc_type]),
+            "model": model,
         },
     )
     if not previous:
@@ -537,6 +541,35 @@ def _track_changes(
         "previous_overall_score": previous.get("overall_score"),
         "previous_grade": previous.get("grade"),
         **diff_texts(previous.get("text", ""), text),
+        **_clause_changes(previous, aggregate.get("clauses", []), doc_type, model),
+    }
+
+
+def _clause_changes(
+    previous: dict[str, Any], clauses: list[dict[str, Any]], doc_type: str, model: str
+) -> dict[str, Any]:
+    """Named clauses found now but not in the previous version, and the reverse.
+
+    Only clauses both runs could report are compared: a clause added to the catalog
+    since, or a different model, would otherwise read as a change in the document.
+    Snapshots from before clause tracking have no list and yield nothing.
+    """
+    if not isinstance(previous.get("clauses"), list) or previous.get("model") != model:
+        return {}
+    catalog = {k: v for k, v in CLAUSES[doc_type].items() if k in set(previous.get("clause_catalog") or ())}
+    before = set(previous["clauses"])
+    now = {c["key"] for c in clauses if c["key"] in catalog}
+    return {
+        "clauses_added": [
+            {k: c[k] for k in ("key", "label", "polarity", "evidence")}
+            for c in clauses
+            if c["key"] in now and c["key"] not in before
+        ],
+        "clauses_removed": [
+            {"key": key, "label": catalog[key][1], "polarity": catalog[key][0]}
+            for key in previous["clauses"]
+            if key not in now and key in catalog
+        ],
     }
 
 

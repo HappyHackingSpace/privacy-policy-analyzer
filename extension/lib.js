@@ -87,7 +87,11 @@ export function errorMessage(status, body, apiBase) {
 export function changeSummary(changes) {
   if (!changes || !changes.changed) return null;
   const since = (changes.since || "").slice(0, 10);
-  return `Changed since ${since}: +${changes.added_count} / -${changes.removed_count} sentences (was ${changes.previous_grade ?? "?"}).`;
+  let text = `Changed since ${since}: +${changes.added_count} / -${changes.removed_count} sentences (was ${changes.previous_grade ?? "?"}).`;
+  const labels = (list) => (list || []).map((c) => c.label).join(", ");
+  if (labels(changes.clauses_added)) text += ` Now: ${labels(changes.clauses_added)}.`;
+  if (labels(changes.clauses_removed)) text += ` No longer found: ${labels(changes.clauses_removed)}.`;
+  return text;
 }
 
 // Text fragments match whole words; a start and end anchor survive small

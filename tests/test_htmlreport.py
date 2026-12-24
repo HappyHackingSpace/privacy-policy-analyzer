@@ -86,3 +86,18 @@ def test_cli_writes_html_for_both_documents_including_errors(monkeypatch, tmp_pa
     page = out.read_text(encoding="utf-8")
     assert "Privacy policy: 61/100" in page
     assert "Not analyzed: fetch_failed" in page
+
+
+def test_changed_report_lists_clauses_that_appeared_or_went_away():
+    changes = {
+        "changed": True,
+        "since": "2026-12-01T00:00:00+00:00",
+        "added_count": 1,
+        "removed_count": 0,
+        "previous_grade": "B",
+        "clauses_added": [{"key": "sells_personal_data", "label": HOSTILE, "polarity": "blocker", "evidence": "x"}],
+        "clauses_removed": [{"key": "breach_notification", "label": "Tells you about breaches", "polarity": "good"}],
+    }
+    page = render_html("https://example.com", {"privacy": _report(changes=changes)})
+    assert "<li>Now: &lt;script&gt;alert(1)&lt;/script&gt;&quot;</li>" in page
+    assert "<li>No longer found: Tells you about breaches</li>" in page

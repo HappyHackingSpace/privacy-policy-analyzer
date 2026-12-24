@@ -5,6 +5,7 @@ import pytest
 import clause
 from clause import AnalysisCache, analysis
 from clause.changes import diff_texts, split_sentences
+from clause.clauses import CLAUSES
 
 V1 = "We collect your email address. We keep data for 30 days.\n\nYou can delete your account at any time."
 V2 = "We collect your email address.  We keep data for 2 years.\n\nYou can delete your account at any time. We may sell data to partners."
@@ -112,3 +113,73 @@ def test_only_a_changed_date_line_is_minor():
 )
 def test_other_changes_are_never_minor(old, new):
     assert not diff_texts(old, new)["minor"]
+
+
+def _stub_clauses(monkeypatch, text, clauses):
+    _stub(monkeypatch, text)
+    monkeypatch.setattr(
+        analysis,
+        "analyze_chunk_json",
+        lambda chunk, model, doc_type, laws=None: {
+            "scores": {k: 7 for k in clause.SCORING_WEIGHTS},
+            "rationales": {},
+            "clauses": clauses,
+        },
+    )
+
+
+def test_changes_name_clauses_that_appeared_or_went_away(monkeypatch, tmp_path):
+    with AnalysisCache(tmp_path) as cache:
+        _stub_clauses(monkeypatch, V1, {"account_and_data_deletion": "You can delete your account at any time"})
+        analysis.analyze("https://example.com", model="m", cache=cache)
+        _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+        changed = analysis.analyze("https://example.com", model="m", cache=cache)
+
+    c = changed.changes
+    assert c["clauses_added"] == [
+        {"key": "sells_personal_data", "label": "Sells your personal data", "polarity": "blocker", "evidence": "We may sell data to partners"}
+    ]
+    assert c["clauses_removed"] == [{"key": "account_and_data_deletion", "label": "Lets you delete your data", "polarity": "good"}]
+    assert changed.to_dict(report="summary")["changes"]["clauses_added"][0]["key"] == "sells_personal_data"
+
+
+def test_snapshots_from_before_clause_tracking_report_no_clause_changes(monkeypatch, tmp_path):
+    with AnalysisCache(tmp_path) as cache:
+        cache.set_snapshot("https://example.com/privacy", "privacy", {"sha256": "old", "text": V1, "seen_at": "2026-01-01"})
+        _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+        changed = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert changed.changes["changed"] is True
+    assert "clauses_added" not in changed.changes and "clauses_removed" not in changed.changes
+
+
+def test_a_clause_new_to_the_catalog_is_not_reported_as_added(monkeypatch, tmp_path):
+    with AnalysisCache(tmp_path) as cache:
+        catalog = [k for k in CLAUSES["privacy"] if k != "sells_personal_data"]
+        snapshot = {"sha256": "old", "text": V1, "seen_at": "2026-01-01", "clauses": [], "clause_catalog": catalog, "model": "m"}
+        cache.set_snapshot("https://example.com/privacy", "privacy", snapshot)
+        _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+        changed = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert changed.changes["clauses_added"] == [] and changed.changes["clauses_removed"] == []
+
+
+def test_a_different_model_reports_no_clause_changes(monkeypatch, tmp_path):
+    with AnalysisCache(tmp_path) as cache:
+        _stub_clauses(monkeypatch, V1, {"account_and_data_deletion": "You can delete your account at any time"})
+        analysis.analyze("https://example.com", model="m", cache=cache)
+        _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+        changed = analysis.analyze("https://example.com", model="other", cache=cache)
+    assert changed.changes["changed"] is True and "clauses_added" not in changed.changes
+
+
+def test_cli_names_clause_changes(monkeypatch, tmp_path):
+    from click.testing import CliRunner
+
+    from clause.cli import main
+
+    args = ["https://example.com", "--model", "m", "--cache-dir", str(tmp_path)]
+    _stub_clauses(monkeypatch, V1, {"account_and_data_deletion": "You can delete your account at any time"})
+    assert CliRunner().invoke(main, args).exit_code == 0
+    _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+    changed = CliRunner().invoke(main, args)
+    assert "Now: Sells your personal data" in changed.stderr
+    assert "No longer found: Lets you delete your data" in changed.stderr

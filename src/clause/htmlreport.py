@@ -63,6 +63,7 @@ th { font-weight:500; color:var(--quiet); font-size:13px; }
 .bar i { display:block; height:4px; border-radius:2px; background:var(--ink); }
 .error { color:var(--bad); }
 .change { background:var(--raised); border-radius:10px; padding:6px 10px; }
+.change-clauses { margin:6px 0 0; padding-left:22px; }
 .change::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--blue); margin:0 8px 2px 0; }
 .matrix th .grade { width:28px; height:28px; font-size:15px; vertical-align:middle; margin-right:6px; }
 .matrix td blockquote { margin-left:0; }
@@ -143,6 +144,12 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
             f"+{int(changes.get('added_count') or 0)} / -{int(changes.get('removed_count') or 0)} sentences "
             f"(was {escape(str(changes.get('previous_grade') or '?'))}).</p>"
         )
+        moved = [("Now", c["label"]) for c in changes.get("clauses_added") or []]
+        moved += [("No longer found", c["label"]) for c in changes.get("clauses_removed") or []]
+        if moved:
+            parts.append(
+                '<ul class="change-clauses">' + "".join(f"<li>{w}: {escape(label)}</li>" for w, label in moved) + "</ul>"
+            )
     clauses = doc.get("clauses") or []
     if clauses:
         items = "".join(

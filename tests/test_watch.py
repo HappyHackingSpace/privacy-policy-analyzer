@@ -223,3 +223,39 @@ def test_date_only_edits_are_skipped_unless_asked_for(monkeypatch, tmp_path):
     assert watch.watch_sites(site, ["privacy"], model="m", cache=cache) == ([], [])
     entries, _ = watch.watch_sites(site, ["privacy"], model="m", cache=cache, include_minor=True)
     assert len(entries) == 1
+
+
+def test_entries_name_clauses_that_appeared_or_went_away(tmp_path):
+    result = {
+        "doc_type": "terms",
+        "resolved_url": "https://a.example/terms",
+        "grade": "D",
+        "changes": {
+            "changed": True,
+            "previous_grade": "C",
+            "added_count": 1,
+            "removed_count": 0,
+            "added": ["We may train AI on your <content>."],
+            "removed": [],
+            "clauses_added": [{"key": "trains_ai_on_user_content", "label": "Trains AI on your content", "polarity": "bad", "evidence": "train AI on your <content>"}],
+            "clauses_removed": [{"key": "notice_before_changes", "label": "Gives notice before changes", "polarity": "good"}],
+        },
+    }
+    entry = watch.change_entry("a.example", result)
+    feed = tmp_path / "changes.xml"
+    watch._update_feed(feed, [entry])
+    node = ET.fromstring(feed.read_text()).find(f"{ATOM}entry")
+    assert node.find(f"{ATOM}title").text.endswith(
+        "; now: Trains AI on your content; no longer found: Gives notice before changes"
+    )
+    summary = node.find(f"{ATOM}summary").text
+    assert summary.startswith('Now: Trains AI on your content: "train AI on your <content>"\nNo longer found: Gives notice')
+
+
+def test_feed_entries_stored_before_clause_tracking_still_render(tmp_path):
+    old = {
+        "site": "a.example", "doc_type": "privacy", "document_url": "https://a.example/privacy", "grade": "B",
+        "previous_grade": "B", "added_count": 1, "removed_count": 0, "added": ["x."], "removed": [],
+        "seen_at": "2026-12-01T00:00:00+00:00",
+    }
+    assert "<entry>" in watch.render_atom([old])
