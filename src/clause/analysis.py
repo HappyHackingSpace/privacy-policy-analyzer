@@ -10,7 +10,7 @@ from functools import lru_cache
 from collections.abc import Callable, Iterable
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
@@ -297,6 +297,108 @@ def _in_background(fn: Callable[..., Any], *args: Any) -> "Future[Any]":
     return future
 
 
+class ScoredText(NamedTuple):
+    aggregate: dict[str, Any]
+    chunk_results: list[dict[str, Any]]
+    content_sha256: str
+    cached: bool
+    num_chunks: int
+    seconds: float
+
+
+def score_text(
+    content: str,
+    *,
+    doc_type: str,
+    model: str,
+    chunk_size: int = 10000,
+    chunk_overlap: int = 350,
+    max_chunks: int = 30,
+    max_workers: int = 5,
+    cache: AnalysisCache | None = None,
+    laws: tuple[str, ...] = DEFAULT_LAWS,
+    emit: ProgressCallback | None = None,
+    url: str = "",
+    resolved_url: str | None = None,
+) -> "ScoredText":
+    """Chunk, score and aggregate one document's text.
+
+    The part of ``analyze`` after fetching, for text that comes from elsewhere (an
+    archived version, for example). Model replies are cached by content hash as in
+    ``analyze``; ``url`` and ``resolved_url`` only label errors.
+
+    Raises:
+        AnalysisError: If the text yields no chunk or no valid model reply.
+    """
+    emit = emit or (lambda event, payload: None)
+    chunks = split_text_into_chunks(
+        content, chunk_size=chunk_size, chunk_overlap=chunk_overlap
+    )
+    if not chunks:
+        raise AnalysisError("no_chunks", url, resolved_url)
+
+    # Merge overflow chunks into the last allowed slot
+    if len(chunks) > max_chunks:
+        head = chunks[: max_chunks - 1]
+        tail = " ".join(chunks[max_chunks - 1 :])
+        chunks = head + [tail]
+
+    # --- Phase 3: LLM analysis ---
+    digest = content_hash(content)
+    cache_key = AnalysisCache.results_key(
+        digest,
+        doc_type=doc_type,
+        model=model,
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        max_chunks=max_chunks,
+        laws=laws,
+    )
+    cached_results = cache.get_results(cache_key) if cache else None
+    emit("analyze_start", {"num_chunks": len(chunks), "cached": cached_results is not None})
+    start_analysis = time.time()
+    raw: list[dict[str, Any]] = cached_results or []
+
+    truncated = 0
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(analyze_chunk_json, chunk, model, doc_type, laws): i
+            for i, chunk in enumerate(chunks, 1)
+            if cached_results is None
+        }
+        for future in futures:
+            try:
+                res = future.result()
+            except ReplyTruncatedError:
+                truncated += 1
+                continue
+            if res:
+                res["index"] = futures[future]
+                raw.append(res)
+
+    # Cache the model's raw replies and only complete runs: checks below run on
+    # every read, so verifier fixes also apply to cached policies, and a partial
+    # run would pin a degraded score.
+    if cache and cached_results is None and len(raw) == len(chunks):
+        cache.set_results(cache_key, raw)
+
+    rubric = echo_rubric(doc_type, laws)
+    # Check quotes against the whole document, not the chunk: a cache hit can come from
+    # text that differs only in whitespace, which splits into different chunks.
+    results = [_check_reply(dict(res), content, doc_type, rubric) for res in raw]
+
+    analysis_time = time.time() - start_analysis
+    emit("analyzed", {"seconds": analysis_time, "valid_chunks": len(results)})
+
+    if not results:
+        # Every reply cut off usually means a reasoning model spent the budget thinking.
+        raise AnalysisError("reply_limit" if truncated else "no_valid_scores", url, resolved_url)
+
+    agg = aggregate_report(results, doc_type, laws)
+    agg["reading"] = reading_time(content)
+    return ScoredText(agg, results, digest, cached_results is not None, len(chunks), analysis_time)
+
+
 def analyze(
     url: str,
     *,
@@ -378,77 +480,27 @@ def analyze(
         url, doc_type, fetch_method=fetch_method, discover=discover, cache=cache, source=source, emit=_emit
     )
 
-    chunks = split_text_into_chunks(
-        content, chunk_size=chunk_size, chunk_overlap=chunk_overlap
-    )
-    if not chunks:
-        raise AnalysisError("no_chunks", url, resolved_url)
-
-    # Merge overflow chunks into the last allowed slot
-    if len(chunks) > max_chunks:
-        head = chunks[: max_chunks - 1]
-        tail = " ".join(chunks[max_chunks - 1 :])
-        chunks = head + [tail]
-
     # The site checks fetch the homepage and /.well-known/gpc.json; they need only the
     # text, so they run while the model scores instead of after it.
     third_parties_job = _in_background(check_third_parties, url, content) if doc_type == "privacy" else None
     gpc_job = _in_background(check_gpc, url, content) if doc_type == "privacy" else None
 
-    # --- Phase 3: LLM analysis ---
-    digest = content_hash(content)
-    cache_key = AnalysisCache.results_key(
-        digest,
+    scored = score_text(
+        content,
         doc_type=doc_type,
         model=model,
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
         max_chunks=max_chunks,
+        max_workers=max_workers,
+        cache=cache,
         laws=laws,
+        emit=_emit,
+        url=url,
+        resolved_url=resolved_url,
     )
-    cached_results = cache.get_results(cache_key) if cache else None
-    _emit("analyze_start", {"num_chunks": len(chunks), "cached": cached_results is not None})
-    start_analysis = time.time()
-    raw: list[dict[str, Any]] = cached_results or []
-
-    truncated = 0
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = {
-            executor.submit(analyze_chunk_json, chunk, model, doc_type, laws): i
-            for i, chunk in enumerate(chunks, 1)
-            if cached_results is None
-        }
-        for future in futures:
-            try:
-                res = future.result()
-            except ReplyTruncatedError:
-                truncated += 1
-                continue
-            if res:
-                res["index"] = futures[future]
-                raw.append(res)
-
-    # Cache the model's raw replies and only complete runs: checks below run on
-    # every read, so verifier fixes also apply to cached policies, and a partial
-    # run would pin a degraded score.
-    if cache and cached_results is None and len(raw) == len(chunks):
-        cache.set_results(cache_key, raw)
-
-    rubric = echo_rubric(doc_type, laws)
-    # Check quotes against the whole document, not the chunk: a cache hit can come from
-    # text that differs only in whitespace, which splits into different chunks.
-    results = [_check_reply(dict(res), content, doc_type, rubric) for res in raw]
-
-    analysis_time = time.time() - start_analysis
+    agg, digest, analysis_time = scored.aggregate, scored.content_sha256, scored.seconds
     total_time = time.time() - start_total
-    _emit("analyzed", {"seconds": analysis_time, "valid_chunks": len(results)})
-
-    if not results:
-        # Every reply cut off usually means a reasoning model spent the budget thinking.
-        raise AnalysisError("reply_limit" if truncated else "no_valid_scores", url, resolved_url)
-
-    agg = aggregate_report(results, doc_type, laws)
-    agg["reading"] = reading_time(content)
     if third_parties_job and gpc_job:
         if (third_parties := third_parties_job.result()) is not None:
             agg["third_parties"] = third_parties
@@ -479,11 +531,11 @@ def analyze(
         model=model,
         doc_type=doc_type,
         content_sha256=digest,
-        cached=cached_results is not None,
-        num_chunks=len(chunks),
-        valid_chunks=len(results),
+        cached=scored.cached,
+        num_chunks=scored.num_chunks,
+        valid_chunks=len(scored.chunk_results),
         aggregate=agg,
-        chunk_results=results,
+        chunk_results=scored.chunk_results,
         changes=changes,
         timings={
             "discovery": discovery_time,

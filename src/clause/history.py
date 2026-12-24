@@ -7,6 +7,7 @@ model is involved, and captures never change, so their text is cached for good.
 """
 
 import json
+import os
 import re
 import time
 from typing import Any, Callable
@@ -14,9 +15,14 @@ from urllib.parse import urlencode
 
 import click
 
+from clause.analysis import score_text
 from clause.cache import AnalysisCache
 from clause.changes import diff_texts
+from clause.disclosures import DEFAULT_LAWS
+from clause.evidence import is_verbatim
 from clause.discovery import DOC_TYPES, resolve_document_url
+from clause.models import AnalyzerError
+from clause.clauses import CLAUSES
 from clause.fetching import _extract_text_http, _http_get, _response_text
 
 __all__ = ["document_history", "list_captures", "main"]
@@ -111,6 +117,8 @@ def document_history(
     live: bool = True,
     on_capture: Callable[[int, int], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    doc_type: str = "privacy",
+    model: str | None = None,
 ) -> dict[str, Any]:
     """The versions of ``url`` whose text changed, oldest first.
 
@@ -122,6 +130,12 @@ def document_history(
         live: Also compare the newest capture with the live page.
         on_capture: Called with (done, total) after each capture, for progress output.
         sleep: How to wait between archive requests (tests pass a no-op).
+        doc_type: "privacy" or "terms", for the rubric when ``model`` is given.
+        model: When given, each version is also graded and its named clauses found,
+            so a version reports ``grade``, ``clauses``, and against the previous graded
+            version ``clauses_added`` and ``clauses_removed`` (a clause counts as added only
+            if its quote is new text, and as removed only if its old quote is gone). Replies are cached by
+            content hash, so only versions not seen before cost model calls.
 
     Returns:
         ``{"url", "captures", "checked", "readable", "versions": [...]}``, where
@@ -156,6 +170,7 @@ def document_history(
 
     versions: list[dict[str, Any]] = []
     previous: str | None = None
+    graded: tuple[dict[str, str], str] | None = None
     for entry, text in candidates:
         if not text:
             continue
@@ -167,6 +182,8 @@ def document_history(
                 continue
             versions.append({**entry, "changes": diff})
         previous = text
+        if model:
+            graded = _grade_version(versions[-1], text, doc_type, model, cache, graded)
     return {
         "status": "ok",
         "url": url,
@@ -175,6 +192,50 @@ def document_history(
         "readable": sum(1 for text in texts if text),
         "versions": versions,
     }
+
+
+def _grade_version(
+    version: dict[str, Any],
+    text: str,
+    doc_type: str,
+    model: str,
+    cache: AnalysisCache | None,
+    before: tuple[dict[str, str], str] | None,
+) -> tuple[dict[str, str], str] | None:
+    """Grade one version and compare its clauses with ``before`` (evidence by clause, text).
+
+    Returns the state the next version compares against, or ``before`` if grading failed.
+    """
+    try:
+        # No privacy checklists: the clauses and grade are what change over time, and a
+        # shorter prompt keeps a long history cheap. Terms ignore laws; analyze uses the
+        # default for them, so this shares its cache entries.
+        laws = () if doc_type == "privacy" else DEFAULT_LAWS
+        agg = score_text(text, doc_type=doc_type, model=model, cache=cache, laws=laws).aggregate
+    except AnalyzerError as exc:
+        version["grade_error"] = exc.reason
+        return before
+    found = {c["key"]: c for c in agg.get("clauses", [])}
+    version["grade"] = agg.get("grade")
+    version["clauses"] = list(found)
+    evidence = {k: c.get("evidence") or "" for k, c in found.items()}
+    if before is not None:
+        prev_evidence, prev_text = before
+        catalog = CLAUSES[doc_type]
+        # A model can miss a clause in one run and find it in the next. Every clause comes
+        # with a verified quote, so a clause is new only if its quote was not in the
+        # previous version, and gone only if its old quote is no longer in this one.
+        version["clauses_added"] = [
+            {k: c[k] for k in ("key", "label", "polarity", "evidence")}
+            for k, c in found.items()
+            if k not in prev_evidence and not is_verbatim(evidence[k], prev_text)
+        ]
+        version["clauses_removed"] = [
+            {"key": k, "label": catalog[k][1], "polarity": catalog[k][0]}
+            for k, quote in prev_evidence.items()
+            if k not in found and k in catalog and not is_verbatim(quote, text)
+        ]
+    return evidence, text
 
 
 def _short(sentence: str, width: int = 110) -> str:
@@ -195,6 +256,13 @@ def _short(sentence: str, width: int = 110) -> str:
 @click.option("--no-discover", is_flag=True, help="Treat URL as the document itself.")
 @click.option("--no-live", is_flag=True, help="Do not compare the newest capture with the live page.")
 @click.option("--json", "as_json", is_flag=True, help="Print only the JSON report.")
+@click.option(
+    "--clauses",
+    "grade",
+    is_flag=True,
+    help="Also grade each version and show the named clauses that appeared or went away (uses the model).",
+)
+@click.option("--model", help="LLM model name for --clauses (default: $OPENAI_MODEL or gpt-4o).")
 @click.option("--cache-dir", type=click.Path(file_okay=False), help="Cache directory for capture texts.")
 def main(
     url: str,
@@ -204,6 +272,8 @@ def main(
     no_discover: bool,
     no_live: bool,
     as_json: bool,
+    grade: bool,
+    model: str | None,
     cache_dir: str | None,
 ) -> None:
     """Show how a site's privacy policy (or terms) changed, from Wayback Machine captures."""
@@ -220,6 +290,8 @@ def main(
             cache=cache,
             live=not no_live,
             on_capture=None if as_json else lambda i, n: click.echo(f"  capture {i}/{n}", err=True),
+            doc_type=doc_type,
+            model=(model or os.getenv("OPENAI_MODEL", "gpt-4o")) if grade else None,
         )
     if as_json:
         click.echo(json.dumps(report, ensure_ascii=False, indent=2))
@@ -233,10 +305,19 @@ def main(
             click.echo("No readable capture.")
         for v in report["versions"]:
             changes = v.get("changes")
+            graded = f"  grade {v['grade'] or '?'}" if "grade" in v else ""
             if changes is None:
-                click.echo(f"\n{v['date']}  first version checked")
+                click.echo(f"\n{v['date']}  first version checked{graded}")
+            else:
+                click.echo(f"\n{v['date']}  +{changes['added_count']} / -{changes['removed_count']} sentences{graded}")
+            for c in v.get("clauses_added", []):
+                click.secho(f"  now: {c['label']}: \"{_short(c['evidence'] or '', 90)}\"", fg="yellow")
+            for c in v.get("clauses_removed", []):
+                click.secho(f"  no longer found: {c['label']}", fg="yellow")
+            if "grade_error" in v:
+                click.echo(f"  not graded: {v['grade_error']}")
+            if changes is None:
                 continue
-            click.echo(f"\n{v['date']}  +{changes['added_count']} / -{changes['removed_count']} sentences")
             for s in changes["added"][:3]:
                 click.secho(f"  + {_short(s)}", fg="green")
             for s in changes["removed"][:3]:
