@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clause app`: an app's App Store or Google Play privacy label, and the policy link the store shows.
 - `clause app --check`: analyzes the linked policy and lists what it says, with a verified quote, that
   the store label leaves out (ad sharing, selling data, precise location).
+- The MCP server's `app_label` and `check_app_label` tools, the same reports for AI assistants.
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
   which privacy notice checklists to report.
 - India's DPDP Act checklist (`dpdp_disclosures`), opt-in with `--law dpdp`.

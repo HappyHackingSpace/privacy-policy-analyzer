@@ -587,7 +587,9 @@ developer, not proof that the label is false.
 uv run clause app "https://play.google.com/store/apps/details?id=com.example.app" --check --model gpt-4o-mini
 ```
 
-Library: `clause.stores.check_policy(label, model=...)` and `label_mismatches(label, clauses)`.
+Library: `clause.stores.check_policy(label, model=...)` and `label_mismatches(label, clauses)`. Pass
+`fetch_method="http"` to `check_policy` when the store link comes from someone you do not trust: the policy
+link is the developer's choice, and only plain requests go through the public-address guard.
 
 ## Comparing sites
 
@@ -654,9 +656,16 @@ the `mcp` extra). Tools:
   report, the versions whose sentences changed with links to their Wayback Machine captures. No model is
   used; it takes a minute or two because the archive only allows slow requests.
 - `tosdr_grade(url)`: the site's ToS;DR community grade (sends only the domain).
+- `app_label(url)`: the [`clause app`](#app-store-labels) label of an App Store or Google Play app, and the
+  policy link the store shows. No model is used.
+- `check_app_label(url)`: the same with `--check`, so the linked policy is analyzed and `mismatches` lists
+  what it says that the label leaves out. The developer chooses the policy link, so it gets the same
+  public-address guard as a URL from the client, and a refused link comes back as
+  `policy: {"status": "error", "reason": "url_not_allowed"}`.
 
-`analyze_document` and `ask_document` are deliberately not marked read-only, because they spend model
-tokens: clients that run read-only tools without asking will still ask before each call. `tosdr_grade` and `document_history` are read-only.
+`analyze_document`, `ask_document` and `check_app_label` are deliberately not marked read-only, because they
+spend model tokens: clients that run read-only tools without asking will still ask before each call.
+`tosdr_grade`, `document_history` and `app_label` are read-only.
 
 The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
 the HTTP API. `--allow-private` (or `CLAUSE_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model

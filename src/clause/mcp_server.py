@@ -23,6 +23,7 @@ from clause.history import _SINCE, document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
 from clause.questions import ask
+from clause.stores import check_policy, store_label
 from clause.tosdr import lookup_tosdr
 
 __all__ = ["create_server", "main"]
@@ -34,7 +35,9 @@ was checked against the document text; scores and grades are a language model's
 judgment, not legal advice. Cite quotes when telling the user what a document says.
 A missing clause means it was not seen, not that the document rules it out.
 To answer one specific question, use ask_document: it answers only with verified quotes.
-To see how a document changed over the years, use document_history (no model, but slow)."""
+To see how a document changed over the years, use document_history (no model, but slow).
+For a mobile app, app_label shows its App Store or Google Play privacy label, and
+check_app_label also compares the label with the app's privacy policy."""
 
 _ERRORS = {
     "fetch_failed": "Could not find or fetch the document on that site.",
@@ -151,6 +154,50 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
         if report["status"] != "ok":
             raise ToolError("The Wayback Machine could not be reached; try again later.")
         return report
+
+    def _label(url: str) -> dict[str, Any]:
+        try:
+            report = store_label(url)
+        except ValueError as exc:
+            raise ToolError("url must be an App Store (apps.apple.com) or Google Play (play.google.com) app link.") from exc
+        if report["status"] != "ok":
+            raise ToolError("The store page could not be read; check the link or try again later.")
+        return report
+
+    @server.tool(annotations=lookup_only)
+    def app_label(url: str) -> dict[str, Any]:
+        """An app's privacy label from its App Store or Google Play page, and the policy link the store shows.
+
+        No model is used. App Store sections are tracking, linked and not_linked (categories
+        with purposes); Google Play sections are shared and collected (data types with
+        purposes), where an empty list means the developer declared none.
+
+        Args:
+            url: The app's App Store (apps.apple.com) or Google Play (play.google.com) link.
+        """
+        return _label(url)
+
+    @server.tool(annotations=spends_tokens)
+    def check_app_label(url: str) -> dict[str, Any]:
+        """Compare an app's store privacy label with its privacy policy.
+
+        Analyzes the policy the store links and lists mismatches: clauses the policy backs
+        with a verified quote (data shared for targeted ads, data sold, precise location)
+        that the label does not declare. A mismatch is a question for the developer, not
+        proof that the label is false: the policy may also cover a website.
+
+        Args:
+            url: The app's App Store (apps.apple.com) or Google Play (play.google.com) link.
+        """
+        label = _label(url)
+        policy_url = label.get("policy_url")
+        if policy_url and public_only:
+            # The developer chose this link, so it gets the same guard as a URL from the client.
+            try:
+                ensure_public_url(policy_url)
+            except UnsafeURLError:
+                return {**label, "policy": {"url": policy_url, "status": "error", "reason": "url_not_allowed"}, "mismatches": []}
+        return check_policy(label, cache=cache, fetch_method="http")
 
     @server.tool(annotations=lookup_only)
     def tosdr_grade(url: str) -> dict[str, Any]:

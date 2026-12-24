@@ -467,7 +467,7 @@ location. See [App store labels](docs/api.md#app-store-labels).
 ## Use from AI assistants (MCP)
 
 `clause mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants such as
-Claude can check a site's policy or terms while answering you. It needs the `mcp`
+Claude can check a site's policy or terms, or an app's store label, while answering you. It needs the `mcp`
 extra. For Claude Code:
 
 ```bash
