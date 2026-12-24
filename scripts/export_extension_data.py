@@ -13,13 +13,12 @@ either file is stale; regenerate with:
 import inspect
 import json
 from pathlib import Path
-from textwrap import dedent
 from typing import Any
 
 from clause import analysis, discovery, fetching, grading, prompts, questions, reading
 from clause.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
 from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
-from clause.disclosures import CHECKLISTS
+from clause.disclosures import CHECKLISTS, DEFAULT_LAWS
 from clause.evidence import _MIN_FRAGMENT, is_verbatim, normalize
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
 
@@ -37,8 +36,8 @@ def build_shared() -> dict[str, Any]:
     return {
         "_generated_by": "scripts/export_extension_data.py; do not edit by hand",
         "system_prompt": prompts.SYSTEM_SCORER,
-        "prompts": {dt: dedent(template) for dt, template in prompts._PROMPTS.items()},
-        "echo_rubrics": {dt: prompts.echo_rubric(dt) for dt in prompts._PROMPTS},
+        "prompts": {dt: prompts.build_user_prompt("{chunk}", doc_type=dt) for dt in prompts._TEMPLATES},
+        "echo_rubrics": {dt: prompts.echo_rubric(dt) for dt in prompts._TEMPLATES},
         "prompt_max_len": _defaults(prompts.build_user_prompt, "max_len")["max_len"],
         "weights": WEIGHTS_BY_DOC_TYPE,
         "red_flags": {
@@ -47,7 +46,9 @@ def build_shared() -> dict[str, Any]:
         },
         "checklists": {
             law: {"name": name, "items": {k: list(v) for k, v in items.items()}, "field": field, "coverage_field": cov}
+            # The exported prompt asks for the default laws only; other checklists would read 0%.
             for law, (name, items, field, cov) in CHECKLISTS.items()
+            if law in DEFAULT_LAWS
         },
         "clauses": {dt: {key: list(v) for key, v in c.items()} for dt, c in CLAUSES.items()},
         "clause_law": CLAUSE_LAW,

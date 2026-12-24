@@ -16,7 +16,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Caching](#caching)
 - [Change Tracking](#change-tracking)
 - [Named Clauses](#named-clauses)
-- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist) and [CCPA/CPRA](#ccpacpra-checklist)
+- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist), [CCPA/CPRA](#ccpacpra-checklist) and [LGPD](#lgpd-checklist)
 - [Open Terms Archive](#open-terms-archive)
 - [ToS;DR Cross-check](#tosdr-cross-check)
 - [Benchmark](#benchmark)
@@ -46,9 +46,10 @@ else:
 ```
 
 `analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
-fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site")` returns an
+fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site",
+laws=("gdpr", "ccpa"))` returns an
 `AnalysisResult`. It raises `FetchError` (`fetch_failed`, or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
-`no_valid_scores`, or `reply_limit` when every reply hit `CLAUSE_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`.
+`no_valid_scores`, or `reply_limit` when every reply hit `CLAUSE_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`, `source`, or law.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
 `fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
@@ -87,6 +88,9 @@ python -m clause [OPTIONS] [URL]
   Analyze the given URL as-is (skip auto-discovery).
 - `--no-cache`, `--cache-dir DIR`
   Disable the on-disk cache, or move it. Without the cache there is no change tracking.
+- `--law gdpr|ccpa|lgpd|none`
+  Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`; `none`
+  reports none and cannot be combined with a law.
 - `--tosdr`
   Add the site's ToS;DR community grade (sends only the domain to `api.tosdr.org`).
 - `--json`
@@ -148,6 +152,8 @@ Adds:
   read at 238 words per minute (the average adult reading speed for non-fiction). Words are split on
   whitespace, so languages written without spaces between words count low.
 - `ccpa_disclosures`, `ccpa_disclosure_coverage` (privacy only): the same for the [CCPA/CPRA checklist](#ccpacpra-checklist)
+- `lgpd_disclosures`, `lgpd_disclosure_coverage` (privacy only, with `laws` including `"lgpd"`): the same for the
+  [LGPD checklist](#lgpd-checklist). Each checklist field appears only for the chosen laws.
 - `third_parties` (privacy only, absent when the homepage cannot be fetched): `{ "checked_url": string, "services": [{ "name": string, "hosts": string[], "named_in_policy": bool }], "not_named": string[], "unrecognized_hosts": string[], "note": string }`. The summary report carries `third_parties_not_named`.
 - `gpc` (privacy only): `{ "declared": bool, "checked_url": string, "mentioned_in_policy": bool }`. `declared` is
   true only when `/.well-known/gpc.json` holds `{"gpc": true}`; the file is optional, so `false` does not
@@ -316,6 +322,18 @@ to opt out, non-discrimination, request methods and verification, authorized age
 signals, retention, and the last-updated date. Whether the CCPA applies to a business depends on its size
 and activities, which the analyzer cannot know.
 
+### LGPD Checklist
+
+Brazil's Lei Geral de Proteção de Dados (Lei 13.709/2018), opt-in. The chosen laws replace the default
+pair, so all three are `--law gdpr --law ccpa --law lgpd` on the command line,
+`laws=("gdpr", "ccpa", "lgpd")` in the library, and `law=gdpr&law=ccpa&law=lgpd` in the API. Reported as `lgpd_disclosures` with keys
+prefixed `lgpd_`: the information Art. 9 says the data subject must be given (purpose, how and for how
+long data is processed, the controller's identity and contact, shared use and its purpose, the processing
+agents' responsibilities, and the Art. 18 rights) and the data protection officer's identity and contact
+(Art. 41 §1). Small processing agents can be exempt from appointing that officer (ANPD Resolution
+CD/ANPD 2/2022), so `not_found` there is not necessarily a gap. Checklists are opt-in beyond GDPR and CCPA because each item adds a line to every chunk's
+prompt and possibly a quote to its reply.
+
 ## Open Terms Archive
 
 With `--source ota` or `--source auto`, the document text comes from
@@ -475,7 +493,7 @@ be found or fetched, or the model's reply hit the token limit (`reply_limit`).
 `clause mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
 the `mcp` extra; Python 3.11+). Tools:
 
-- `analyze_document(url, doc_type="privacy", report="detailed", source="site")`: the same report as the
+- `analyze_document(url, doc_type="privacy", report="detailed", source="site", laws=None)`: the same report as the
   CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not
   found, no usable scores) come back as tool errors with a readable message.
 - `ask_document(url, question, doc_type="privacy", source="site")`: the [`clause ask`](#asking-a-question)
@@ -519,8 +537,9 @@ uv run clause serve            # http://127.0.0.1:8000, interactive docs at /doc
   changes the host's badge. It never starts an
   analysis, so it needs no `X-Clause-Client` header and an `<img>` tag cannot spend model tokens. Cached
   by clients for an hour.
-- `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false`:
-  returns the same JSON as the CLI. Send an `X-Clause-Client` header with any value.
+- `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false&law=…`:
+  returns the same JSON as the CLI. `law` is `gdpr`, `ccpa`, `lgpd` or `none`, repeatable, default `gdpr`
+  and `ccpa`. Send an `X-Clause-Client` header with any value.
 - `POST /v1/ask` with a JSON body `{"url": …, "q": …, "doc_type": "privacy" | "terms"}`: the
   [`clause ask`](#asking-a-question) answer, with the same header, guards, and errors. The question goes in
   the body rather than the URL because access logs record URLs. It is at most 500 characters, and every

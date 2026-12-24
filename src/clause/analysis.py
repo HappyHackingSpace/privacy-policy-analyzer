@@ -7,7 +7,7 @@ import re
 import time
 from datetime import datetime, timezone
 from functools import lru_cache
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
@@ -20,7 +20,7 @@ from clause.cache import AnalysisCache, content_hash
 from clause.changes import diff_texts
 from clause.discovery import get_profile, resolve_document_url
 from clause.clauses import aggregate_clauses
-from clause.disclosures import aggregate_disclosures
+from clause.disclosures import DEFAULT_LAWS, aggregate_disclosures, normalize_laws
 from clause.gpc import check_gpc
 from clause.evidence import is_verbatim, verify_evidence
 from clause.fetching import fetch_policy_text
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 # A full reply (10 scores, rationales and quotes, plus 29 GDPR and CCPA disclosure quotes for
 # privacy, and named clauses) can pass 3000 tokens; 4096 is the output cap of the smallest
-# common models.
+# common models. Opting into more laws (37 items with LGPD) makes the limit likelier to bite.
 _MAX_REPLY_TOKENS = 4096
 
 
@@ -202,7 +202,7 @@ def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
 
 
 def analyze_chunk_json(
-    text_chunk: str, model: str, doc_type: str = "privacy"
+    text_chunk: str, model: str, doc_type: str = "privacy", laws: tuple[str, ...] = DEFAULT_LAWS
 ) -> dict[str, Any] | None:
     """Analyze a text chunk with the LLM and return one JSON object.
 
@@ -214,6 +214,7 @@ def analyze_chunk_json(
         text_chunk: The text content chunk to analyze.
         model: The LLM model name to use.
         doc_type: "privacy" or "terms"; selects the rubric.
+        laws: Disclosure checklists to ask for (privacy only).
 
     Returns:
         The scored and analyzed dictionary if successful, None otherwise.
@@ -221,7 +222,7 @@ def analyze_chunk_json(
     Raises:
         ReplyTruncatedError: If the reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
     """
-    return complete_json(SYSTEM_SCORER, build_user_prompt(text_chunk, doc_type=doc_type), model)
+    return complete_json(SYSTEM_SCORER, build_user_prompt(text_chunk, doc_type=doc_type, laws=laws), model)
 
 
 def _load_document(
@@ -310,6 +311,7 @@ def analyze(
     on_progress: ProgressCallback | None = None,
     cache: AnalysisCache | None = None,
     source: str = "site",
+    laws: Iterable[str] = DEFAULT_LAWS,
 ) -> AnalysisResult:
     """Analyze a site's privacy policy or terms of service end to end.
 
@@ -337,13 +339,15 @@ def analyze(
         source: ``"site"`` discovers and fetches the document on the site;
             ``"ota"`` reads the latest Open Terms Archive version instead;
             ``"auto"`` tries Open Terms Archive first and falls back to the site.
+        laws: Disclosure checklists for privacy policies, from ``"gdpr"``, ``"ccpa"``
+            and ``"lgpd"``; each adds its items to every chunk's prompt. Empty asks for none.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
         and per-phase timings.
 
     Raises:
-        ValueError: If ``doc_type`` is unknown or ``max_chunks`` is less than 1.
+        ValueError: If ``doc_type``, ``source`` or a law is unknown, or ``max_chunks`` is less than 1.
         FetchError: If the policy content could not be fetched (``fetch_failed``),
             or with ``source="ota"``, Open Terms Archive does not track it (``not_in_ota``).
         AnalysisError: If no chunks were produced (``no_chunks``) or the model
@@ -355,6 +359,10 @@ def analyze(
             on_progress(event, payload)
 
     get_profile(doc_type)  # fail fast on an unknown doc_type, before any network call
+    laws = normalize_laws(laws)
+    if doc_type != "privacy":
+        # Terms of service have no disclosure checklists; dropping the laws keeps one cache entry.
+        laws = DEFAULT_LAWS
     if "://" not in url:
         # Discovery and fetching need a scheme: "example.com" alone resolves to nothing.
         url = f"https://{url}"
@@ -396,6 +404,7 @@ def analyze(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
         max_chunks=max_chunks,
+        laws=laws,
     )
     cached_results = cache.get_results(cache_key) if cache else None
     _emit("analyze_start", {"num_chunks": len(chunks), "cached": cached_results is not None})
@@ -405,7 +414,7 @@ def analyze(
     truncated = 0
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(analyze_chunk_json, chunk, model, doc_type): i
+            executor.submit(analyze_chunk_json, chunk, model, doc_type, laws): i
             for i, chunk in enumerate(chunks, 1)
             if cached_results is None
         }
@@ -425,7 +434,7 @@ def analyze(
     if cache and cached_results is None and len(raw) == len(chunks):
         cache.set_results(cache_key, raw)
 
-    rubric = echo_rubric(doc_type)
+    rubric = echo_rubric(doc_type, laws)
     # Check quotes against the whole document, not the chunk: a cache hit can come from
     # text that differs only in whitespace, which splits into different chunks.
     results = [_check_reply(dict(res), content, doc_type, rubric) for res in raw]
@@ -438,7 +447,7 @@ def analyze(
         # Every reply cut off usually means a reasoning model spent the budget thinking.
         raise AnalysisError("reply_limit" if truncated else "no_valid_scores", url, resolved_url)
 
-    agg = aggregate_report(results, doc_type)
+    agg = aggregate_report(results, doc_type, laws)
     agg["reading"] = reading_time(content)
     if third_parties_job and gpc_job:
         if (third_parties := third_parties_job.result()) is not None:
@@ -574,12 +583,14 @@ def _drop_rubric_echoes(result: dict[str, Any], rubric: str, doc_type: str = "pr
     return dropped
 
 
-def aggregate_report(results: list[dict[str, Any]], doc_type: str) -> dict[str, Any]:
-    """Scores, named clauses, and (for privacy) the GDPR and CCPA checklists from checked replies."""
+def aggregate_report(
+    results: list[dict[str, Any]], doc_type: str, laws: tuple[str, ...] = DEFAULT_LAWS
+) -> dict[str, Any]:
+    """Scores, named clauses, and (for privacy) the chosen disclosure checklists from checked replies."""
     agg = aggregate_chunk_results(results, WEIGHTS_BY_DOC_TYPE[doc_type])
     agg["clauses"] = aggregate_clauses(results, doc_type)
     if doc_type == "privacy":
-        agg.update(aggregate_disclosures(results))
+        agg.update(aggregate_disclosures(results, laws))
     return agg
 
 

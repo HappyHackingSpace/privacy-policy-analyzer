@@ -47,7 +47,7 @@ def test_terms_skip_the_site_checks(monkeypatch):
     )
     scores = {"scores": {k: 7 for k in clause.TERMS_SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
-        analysis, "analyze_chunk_json", lambda chunk, model, doc_type: dict(scores)
+        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(scores)
     )
 
     def never(*a, **k):

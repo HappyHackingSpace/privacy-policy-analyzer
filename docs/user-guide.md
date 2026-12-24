@@ -131,6 +131,9 @@ CLI flags that control analysis:
   Read the document from the site (default), from Open Terms Archive, or from Open Terms Archive with the
   site as fallback.
 
+- `--law {gdpr|ccpa|lgpd|none}`  
+  Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`.
+
 - `--no-cache`, `--cache-dir DIR`  
   Skip or relocate the content-hash cache (unchanged policies are not re-sent to the model).
 

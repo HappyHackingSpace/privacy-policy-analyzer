@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from diskcache import Cache, JSONDisk
 
 from clause.prompts import SYSTEM_SCORER, build_user_prompt
+from clause.disclosures import DEFAULT_LAWS
 
 __all__ = ["AnalysisCache", "content_hash", "default_cache_dir"]
 
@@ -49,8 +50,8 @@ def content_hash(text: str) -> str:
 _PROMPT_REVISION = "2"
 
 
-def _prompt_version(doc_type: str) -> str:
-    template = _PROMPT_REVISION + SYSTEM_SCORER + build_user_prompt("", doc_type=doc_type)
+def _prompt_version(doc_type: str, laws: tuple[str, ...]) -> str:
+    template = _PROMPT_REVISION + SYSTEM_SCORER + build_user_prompt("", doc_type=doc_type, laws=laws)
     return hashlib.sha256(template.encode("utf-8")).hexdigest()[:16]
 
 
@@ -103,9 +104,11 @@ class AnalysisCache:
         chunk_size: int,
         chunk_overlap: int,
         max_chunks: int,
+        laws: tuple[str, ...] = DEFAULT_LAWS,
     ) -> str:
+        # The laws reach the key through the prompt, so the default key is what it always was.
         params = json.dumps(
-            [doc_type, model, _prompt_version(doc_type), chunk_size, chunk_overlap, max_chunks]
+            [doc_type, model, _prompt_version(doc_type, laws), chunk_size, chunk_overlap, max_chunks]
         )
         return f"results:{digest}:{hashlib.sha256(params.encode()).hexdigest()[:16]}"
 

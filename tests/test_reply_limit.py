@@ -64,7 +64,7 @@ def test_malformed_reply_limit_falls_back_to_the_default(monkeypatch, caplog, ra
 
 
 def test_all_replies_cut_off_gives_a_reason_that_names_the_fix(monkeypatch):
-    def cut_off(chunk, model, doc_type):
+    def cut_off(chunk, model, doc_type, laws=None):
         raise analysis.ReplyTruncatedError(model)
 
     monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))

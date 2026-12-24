@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from clause.disclosures import CHECKLISTS
+
 __all__ = ["AnalysisResult", "AnalyzerError", "FetchError", "AnalysisError"]
 
 
@@ -163,7 +165,7 @@ class AnalysisResult:
                 summary["clauses"] = [
                     {"label": c["label"], "polarity": c["polarity"]} for c in self.aggregate["clauses"]
                 ]
-            for coverage in ("disclosure_coverage", "ccpa_disclosure_coverage"):
+            for *_, coverage in CHECKLISTS.values():
                 if coverage in self.aggregate:
                     summary[coverage] = self.aggregate[coverage]
             if "third_parties" in self.aggregate:

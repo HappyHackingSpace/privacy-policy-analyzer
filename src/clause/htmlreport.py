@@ -10,6 +10,8 @@ from html import escape
 from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
+from clause.disclosures import CHECKLISTS
+
 __all__ = ["quote_link", "render_compare_html", "render_html"]
 
 DOC_LABELS = {"privacy": "Privacy policy", "terms": "Terms of service"}
@@ -180,10 +182,8 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
             + "".join(f"<li>{escape(str(t))}</li>" for t in third)
             + "</ul>"
         )
-    for law, field, coverage_field, prefix in (
-        ("GDPR", "disclosures", "disclosure_coverage", ""),
-        ("CCPA", "ccpa_disclosures", "ccpa_disclosure_coverage", "ccpa_"),
-    ):
+    for key, (law, _, field, coverage_field) in CHECKLISTS.items():
+        prefix = "" if key == "gdpr" else f"{key}_"
         disclosures = doc.get(field) or {}
         if not disclosures:
             continue

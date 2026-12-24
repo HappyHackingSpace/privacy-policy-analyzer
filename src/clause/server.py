@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from clause import __version__
+from clause.disclosures import DEFAULT_LAWS
 from clause.analysis import analyze
 from clause.badge import render_badge
 from clause.cache import AnalysisCache
@@ -130,6 +131,9 @@ def create_app(
         doc_type: str = Query("privacy", pattern="^(privacy|terms)$"),
         report: str = Query("summary", pattern="^(summary|detailed|full)$"),
         tosdr: bool = Query(False, description="Include the site's ToS;DR grade"),
+        law: list[Literal["gdpr", "ccpa", "lgpd", "none"]] | None = Query(
+            None, description="Privacy notice checklist to report; repeat for several (default: gdpr and ccpa)"
+        ),
         client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
     ) -> dict[str, Any]:
         if not client_header:
@@ -143,6 +147,8 @@ def create_app(
             ensure_public_url(url)
         except UnsafeURLError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if law and "none" in law and len(set(law)) > 1:
+            raise HTTPException(status_code=422, detail="law=none cannot be combined with a law")
 
         def on_progress(event: str, payload: dict[str, Any]) -> None:
             # Spend a rate-limit token only when the LLM is actually about to run.
@@ -157,6 +163,7 @@ def create_app(
                 fetch_method="http",
                 cache=cache,
                 on_progress=on_progress,
+                laws=DEFAULT_LAWS if law is None else [x for x in law if x != "none"],
             )
         except _RateLimited:
             raise HTTPException(status_code=429, detail="rate limit exceeded; try again later") from None

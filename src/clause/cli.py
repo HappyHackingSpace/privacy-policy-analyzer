@@ -21,6 +21,7 @@ import click
 
 from clause.analysis import SOURCES, analyze
 from clause.cache import AnalysisCache
+from clause.disclosures import CHECKLISTS, DEFAULT_LAWS, normalize_laws
 from clause.discovery import DOC_TYPES
 from clause.htmlreport import render_html
 from clause.models import AnalyzerError
@@ -38,6 +39,13 @@ from clause.tosdr import lookup_tosdr
 @click.option("--report", type=click.Choice(["summary", "detailed", "full"]), default="summary", help="Report detail level.")
 @click.option("--fetch", "fetch_method", type=click.Choice(["auto", "http", "selenium"]), default="auto", help="Fetch method preference.")
 @click.option("--source", type=click.Choice(SOURCES), default="site", help="Document text from the site, from Open Terms Archive (ota), or OTA with the site as fallback (auto).")
+@click.option(
+    "--law",
+    "laws",
+    multiple=True,
+    type=click.Choice([*CHECKLISTS, "none"]),
+    help="Privacy notice checklist to report; repeat for several. Replaces the default (gdpr and ccpa); none skips them.",
+)
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
 @click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $CLAUSE_CACHE_DIR or ~/.cache/clause).")
@@ -55,6 +63,7 @@ def main(
     report: str,
     fetch_method: str,
     source: str,
+    laws: tuple[str, ...],
     no_discover: bool,
     no_cache: bool,
     cache_dir: str | None,
@@ -132,6 +141,9 @@ def main(
         ),
     }
 
+    if "none" in laws and len(set(laws)) > 1:
+        raise click.UsageError("--law none cannot be combined with a law.")
+    chosen_laws = normalize_laws([law for law in laws if law != "none"]) if laws else DEFAULT_LAWS
     results = {}
     errors: dict[str, AnalyzerError] = {}
     cache = None if no_cache else AnalysisCache(cache_dir)
@@ -150,6 +162,7 @@ def main(
                 on_progress=progress_for(dt),
                 cache=cache,
                 source=source,
+                laws=chosen_laws,
             )
         except AnalyzerError as exc:
             return dt, None, exc
