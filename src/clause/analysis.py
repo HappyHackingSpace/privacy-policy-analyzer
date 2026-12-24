@@ -469,9 +469,9 @@ def analyze(
             ``"auto"`` tries Open Terms Archive first and falls back to the site.
         laws: Disclosure checklists for privacy policies, from ``"gdpr"``, ``"ccpa"``,
             ``"lgpd"`` and ``"dpdp"``; each adds its items to every chunk's prompt. Empty asks for none.
-        language: Language name (``"Turkish"``, ``"pt-BR"``) to translate the rationales, red
-            flags and recommendations into, with one more model call. Quotes, clause names and
-            per-chunk results stay as they are. None keeps English.
+        language: Language code or name (``"tr"``, ``"Turkish"``, ``"Türkçe"``, ``"pt-BR"``) to
+            translate the rationales, red flags and recommendations into, with one more model
+            call. Quotes, clause names and per-chunk results stay as they are. None keeps English.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
