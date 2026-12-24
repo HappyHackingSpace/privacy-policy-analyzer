@@ -70,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clause history` no longer waits about 40 seconds retrying a refusal that cannot change, such as a site
   excluded from the Wayback Machine (403) or a missing capture (404). It still retries 429, 5xx and dropped
   connections.
+- Sitemap discovery picks the best match, not the first one listed, so a `/blog/privacy-tips` post no longer
+  wins over `/privacy-policy`.
 - Sitemaps without the sitemaps.org namespace, gzipped ones at URLs without `.gz`, and `.gz` ones the server
   already decoded were read as empty, so discovery missed the policies they list.
 - A change to a policy in Chinese, Russian or another non-Latin script is no longer marked minor, so `clause watch`
