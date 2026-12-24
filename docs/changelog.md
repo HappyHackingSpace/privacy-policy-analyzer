@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The README is now a short introduction with a banner (`scripts/draw_banner.py`), and the setup, tests,
+  architecture and project layout moved to `CONTRIBUTING.md`, which the docs site includes as its
+  contributing page. Tips and troubleshooting moved to the user guide.
 - Discovery fetches a sitemap index's child sitemaps at once, and `clause find` looks up both document
   types at once: spotify.com takes 8.7 s instead of 15.4 s.
 - The MCP server introduces itself as `clause`, and the extension package is `clause-extension.zip`; the

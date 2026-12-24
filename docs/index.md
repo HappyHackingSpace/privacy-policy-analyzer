@@ -135,7 +135,6 @@ This project is licensed under the MIT License - see the [LICENSE](../LICENSE) f
 ## 🆘 Support
 
 - **Issues**: Report bugs or request features on [GitHub Issues](https://github.com/HappyHackingSpace/clause/issues)
-- **Discussions**: Join our community discussions on [GitHub Discussions](https://github.com/HappyHackingSpace/clause/discussions)
 - **Discord**: Join our [Happy Hacking Space Discord](https://discord.gg/happyhackingspace)
 
 ---
