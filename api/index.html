@@ -684,6 +684,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dpdp-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DPDP Checklist
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1222,6 +1233,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#dpdp-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DPDP Checklist
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1450,7 +1472,7 @@ Both analyze a site's <strong>privacy policy</strong>, its <strong>terms of serv
 <li><a href="#caching">Caching</a></li>
 <li><a href="#change-tracking">Change Tracking</a></li>
 <li><a href="#named-clauses">Named Clauses</a></li>
-<li><a href="#gdpr-disclosure-checklist">GDPR Disclosure Checklist</a>, <a href="#ccpacpra-checklist">CCPA/CPRA</a> and <a href="#lgpd-checklist">LGPD</a></li>
+<li><a href="#gdpr-disclosure-checklist">GDPR Disclosure Checklist</a>, <a href="#ccpacpra-checklist">CCPA/CPRA</a>, <a href="#lgpd-checklist">LGPD</a> and <a href="#dpdp-checklist">DPDP</a></li>
 <li><a href="#open-terms-archive">Open Terms Archive</a></li>
 <li><a href="#tosdr-cross-check">ToS;DR Cross-check</a></li>
 <li><a href="#benchmark">Benchmark</a></li>
@@ -1513,7 +1535,7 @@ laws=("gdpr", "ccpa"))</code> returns an
   Analyze the given URL as-is (skip auto-discovery).</li>
 <li><code>--no-cache</code>, <code>--cache-dir DIR</code>
   Disable the on-disk cache, or move it. Without the cache there is no change tracking.</li>
-<li><code>--law gdpr|ccpa|lgpd|none</code>
+<li><code>--law gdpr|ccpa|lgpd|dpdp|none</code>
   Privacy notice checklists to report; repeat for several. Replaces the default <code>gdpr</code> and <code>ccpa</code>; <code>none</code>
   reports none and cannot be combined with a law.</li>
 <li><code>--tosdr</code>
@@ -1570,7 +1592,9 @@ seen before (see <a href="#change-tracking">Change Tracking</a>); in <code>summa
   whitespace, so languages written without spaces between words count low.</li>
 <li><code>ccpa_disclosures</code>, <code>ccpa_disclosure_coverage</code> (privacy only): the same for the <a href="#ccpacpra-checklist">CCPA/CPRA checklist</a></li>
 <li><code>lgpd_disclosures</code>, <code>lgpd_disclosure_coverage</code> (privacy only, with <code>laws</code> including <code>"lgpd"</code>): the same for the
-  <a href="#lgpd-checklist">LGPD checklist</a>. Each checklist field appears only for the chosen laws.</li>
+  <a href="#lgpd-checklist">LGPD checklist</a>.</li>
+<li><code>dpdp_disclosures</code>, <code>dpdp_disclosure_coverage</code> (privacy only, with <code>laws</code> including <code>"dpdp"</code>): the same for the
+  <a href="#dpdp-checklist">DPDP checklist</a>. Each checklist field appears only for the chosen laws.</li>
 <li><code>third_parties</code> (privacy only, absent when the homepage cannot be fetched): <code>{ "checked_url": string, "services": [{ "name": string, "hosts": string[], "named_in_policy": bool }], "not_named": string[], "unrecognized_hosts": string[], "note": string }</code>. The summary report carries <code>third_parties_not_named</code>.</li>
 <li><code>gpc</code> (privacy only): <code>{ "declared": bool, "checked_url": string, "mentioned_in_policy": bool }</code>. <code>declared</code> is
   true only when <code>/.well-known/gpc.json</code> holds <code>{"gpc": true}</code>; the file is optional, so <code>false</code> does not
@@ -1917,6 +1941,15 @@ agents' responsibilities, and the Art. 18 rights) and the data protection office
 (Art. 41 §1). Small processing agents can be exempt from appointing that officer (ANPD Resolution
 CD/ANPD 2/2022), so <code>not_found</code> there is not necessarily a gap. Checklists are opt-in beyond GDPR and CCPA because each item adds a line to every chunk's
 prompt and possibly a quote to its reply.</p>
+<h3 id="dpdp-checklist">DPDP Checklist<a class="headerlink" href="#dpdp-checklist" title="Permanent link">&para;</a></h3>
+<p>India's Digital Personal Data Protection Act, 2023, opt-in with <code>--law dpdp</code> (<code>laws=("dpdp",)</code>,
+<code>law=dpdp</code>). Reported as <code>dpdp_disclosures</code> with keys prefixed <code>dpdp_</code>: an itemised description of the
+personal data and the specified purpose (s. 5(1)(i), with the minimum contents in Rule 3 of the DPDP Rules,
+2025), how to withdraw consent (s. 6(4)), grievance redressal (s. 13), how to complain to the Data
+Protection Board (s. 5(1)(iii)), how to exercise the rights in ss. 11-14 (Rule 3&copy;(ii)), and the business contact of the data protection
+officer or another person who answers questions (s. 8(9)). Section 5 governs the notice given with a
+consent request, which may be separate from the published policy, so <code>not_found</code> is a prompt to check that
+notice too. Most of the Act's obligations apply from May 2027.</p>
 <h2 id="open-terms-archive">Open Terms Archive<a class="headerlink" href="#open-terms-archive" title="Permanent link">&para;</a></h2>
 <p>With <code>--source ota</code> or <code>--source auto</code>, the document text comes from
 <a href="https://opentermsarchive.org">Open Terms Archive</a> (OTA) instead of the site. OTA records the terms of
@@ -2100,7 +2133,7 @@ and cache follow the usual <a href="#environment-variables">environment variable
   analysis, so it needs no <code>X-Clause-Client</code> header and an <code>&lt;img&gt;</code> tag cannot spend model tokens. Cached
   by clients for an hour.</li>
 <li><code>GET /v1/analyze?url=…&amp;doc_type=privacy|terms&amp;report=summary|detailed|full&amp;tosdr=false&amp;law=…</code>:
-  returns the same JSON as the CLI. <code>law</code> is <code>gdpr</code>, <code>ccpa</code>, <code>lgpd</code> or <code>none</code>, repeatable, default <code>gdpr</code>
+  returns the same JSON as the CLI. <code>law</code> is <code>gdpr</code>, <code>ccpa</code>, <code>lgpd</code>, <code>dpdp</code> or <code>none</code>, repeatable, default <code>gdpr</code>
   and <code>ccpa</code>. Send an <code>X-Clause-Client</code> header with any value.</li>
 <li><code>POST /v1/ask</code> with a JSON body <code>{"url": …, "q": …, "doc_type": "privacy" | "terms"}</code>: the
   <a href="#asking-a-question"><code>clause ask</code></a> answer, with the same header, guards, and errors. The question goes in
@@ -2192,7 +2225,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 06:00:36 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 10:18:36 UTC">December 24, 2026</span>
   </span>
 
     
