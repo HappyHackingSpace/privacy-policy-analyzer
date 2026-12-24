@@ -349,17 +349,17 @@ export function pathPart(url) {
 const MAX_SLUG_WORDS = 6;
 const SLUG_EXTENSION = /(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|aspx?|jsp)$/i;
 
-/** As discovery._is_article_slug: a long last path segment is an article title, not a policy. */
+/** As discovery._is_article_slug: a long path segment is an article title, not a policy. */
 export function isArticleSlug(url) {
-  const raw = new URL(url).pathname.replace(/\/+$/, "").split("/").pop();
-  let last = raw;
-  try {
-    last = decodeURIComponent(raw);
-  } catch {
-    // A malformed escape: count the segment as it is.
-  }
-  last = last.replace(SLUG_EXTENSION, "");
-  return (last.match(/[\p{L}\p{N}]+/gu) || []).length > MAX_SLUG_WORDS;
+  return new URL(url).pathname.split("/").some((raw) => {
+    let seg = raw;
+    try {
+      seg = decodeURIComponent(raw);
+    } catch {
+      // A malformed escape: count the segment as it is.
+    }
+    return (seg.replace(SLUG_EXTENSION, "").match(/[\p{L}\p{N}]+/gu) || []).length > MAX_SLUG_WORDS;
+  });
 }
 
 const MAX_LABEL_WORDS = 8;

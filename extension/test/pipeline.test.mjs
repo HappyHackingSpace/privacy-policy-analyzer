@@ -204,3 +204,8 @@ test("article slugs: titles keep their dots, segments are decoded, URL-only arti
   const links = [{ url: "https://e.com/the-ultimate-guide-to-your-privacy-policy-today", text: "Read more" }];
   assert.deepEqual(rankCandidates(links, shared.discovery.privacy), []);
 });
+
+test("a long title in any path segment marks an article", () => {
+  assert.ok(isArticleSlug("https://e.com/b/Targus-Computer-Screen-Privacy-Filters-for-Universal/170597/bn_9026033"));
+  assert.ok(!isArticleSlug("https://e.com/help/policies/member-behaviour-policies/user-privacy-notice-privacy-policy?id=4260"));
+});

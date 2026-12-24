@@ -327,7 +327,7 @@ def _fetch_sitemap_urls(
     else:
         for loc in locs:
             u = (loc.text or "").strip()
-            if u and _is_document_like(_path_part(u), profile) and not _is_article_slug(u):
+            if u and _names_document(u, profile):
                 urls.append(u)
                 if len(urls) >= max_urls:
                     break
@@ -345,7 +345,7 @@ def _path_part(url: str) -> str:
     return f"{parts.path}?{parts.query}"
 
 
-# A policy's last path segment is a few words ("global-privacy-policy-statement"); a longer
+# A policy's path segments are a few words each ("global-privacy-policy-statement"); a longer
 # one is an article or listing whose title holds the words (booking.com's sitemap lists
 # "private-tour-sintra-cape-town-privacy-policy-estoril").
 _MAX_SLUG_WORDS = 6
@@ -355,9 +355,27 @@ _SLUG_EXTENSION = re.compile(r"(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|asp
 
 
 def _is_article_slug(url: str) -> bool:
+    # Any segment, not only the last: ebay.com's sitemap has
+    # "/b/Targus-Computer-Screen-Privacy-Filters-for-Universal/170597/bn_9026033".
     # Decoded first: "fran%C3%A7ais" is one word, not three.
-    last = unquote(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1])
-    return len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", last))) > _MAX_SLUG_WORDS
+    segments = unquote(urlsplit(url).path).split("/")
+    return any(len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", seg))) > _MAX_SLUG_WORDS for seg in segments)
+
+
+def _names_document(url: str, profile: DocumentProfile) -> bool:
+    """Whether a sitemap URL's path names the document, not just mentions the word.
+
+    A shop's sitemap is mostly listings ("/shop/privacy-cell-phone" on ebay.com), so a URL
+    counts only through a policy-name pattern ("privacy-policy", "terms-of-service") or a
+    segment that is the word itself ("/privacy", "/legal/terms.html", "/datenschutz").
+    """
+    if _is_article_slug(url):
+        return False
+    path = urlsplit(url).path
+    # The bare document word ("privacy", "terms") marks where generic mentions start.
+    if _get_url_priority(path, profile) < _get_url_priority(profile.doc_type, profile):
+        return True
+    return any(_SLUG_EXTENSION.sub("", unquote(seg)).lower() in profile.cues for seg in path.split("/"))
 
 
 def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
