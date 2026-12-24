@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connections.
 - Sitemap discovery picks the best match, not the first one listed, so a `/blog/privacy-tips` post no longer
   wins over `/privacy-policy`.
+- On a site whose hostname contains a cue word (`data-protection.example`), discovery no longer treats every
+  link as a policy candidate: only the path and query are matched.
 - Sitemaps without the sitemaps.org namespace, gzipped ones at URLs without `.gz`, and `.gz` ones the server
   already decoded were read as empty, so discovery missed the policies they list.
 - A change to a policy in Chinese, Russian or another non-Latin script is no longer marked minor, so `clause watch`
