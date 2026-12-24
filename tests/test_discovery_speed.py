@@ -96,3 +96,13 @@ def test_links_are_judged_against_the_site_after_a_redirect(monkeypatch):
     monkeypatch.setattr(discovery, "_http_get", lambda url, **kw: SimpleNamespace(text=page, url="https://www.zoom.com/"))
     monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
     assert discovery.resolve_document_url("https://zoom.us/")[0] == "https://www.zoom.com/en/trust/privacy/"
+
+
+def test_discovery_writes_nothing_to_stderr_and_logs_at_debug(monkeypatch, capsys, caplog):
+    page = '<a href="/privacy">Privacy policy</a>'
+    monkeypatch.setattr(discovery, "_http_get", lambda url, **kw: SimpleNamespace(text=page, url="https://example.com/"))
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
+    with caplog.at_level("DEBUG", logger="clause.discovery"):
+        assert discovery.resolve_document_url("https://example.com/")[0] == "https://example.com/privacy"
+    assert capsys.readouterr().err == ""
+    assert any("Selected https://example.com/privacy" in r.getMessage() for r in caplog.records)
