@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- "Our Privacy Policy" and "Read the Terms of Use" count as exact labels, so on termly.io the site's own policy
+  beats its "Privacy Policy Generator" page.
 - `clause history` no longer reuses capture texts from another text extractor (a trafilatura upgrade), which
   showed sentences that never changed when compared with the live page. Captures are fetched again once.
 - Discovery counts link text only when it is a short label, so a homepage card that says "a privacy-first
