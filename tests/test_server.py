@@ -248,3 +248,45 @@ def test_history_finds_the_document_with_the_usual_guards(tmp_path, monkeypatch)
     assert client.get("/v1/history", params={"url": "example.com"}).status_code == 200
     assert client.get("/v1/history", params={"url": "example.com"}).status_code == 429
     assert len(seen) == 3
+
+
+APP_LABEL = {
+    "status": "ok",
+    "store": "app_store",
+    "app_id": "123456",
+    "url": "https://apps.apple.com/us/app/id123456?l=en-US",
+    "name": "Example Notes",
+    "policy_url": "https://example.com/privacy",
+    "sections": {"not_linked": []},
+}
+
+
+def test_app_label_and_check_with_the_usual_guards(tmp_path, monkeypatch):
+    label = {"value": dict(APP_LABEL)}
+    checked: list[tuple] = []
+    monkeypatch.setattr(server, "store_label", lambda url: dict(label["value"]))
+
+    def fake_check(report, *, cache, fetch_method):
+        checked.append((report["policy_url"], fetch_method))
+        return {**report, "policy": {"status": "ok"}, "mismatches": []}
+
+    monkeypatch.setattr(server, "check_policy", fake_check)
+    client = TestClient(server.create_app(AnalysisCache(tmp_path), analyses_per_hour=2), headers={server.CLIENT_HEADER: "t"})
+    store = "https://apps.apple.com/us/app/example-notes/id123456"
+    r = client.get("/v1/app", params={"url": store})
+    assert r.status_code == 200 and r.json()["name"] == "Example Notes" and checked == []
+    assert client.get("/v1/app", params={"url": "https://example.com/"}).status_code == 400
+    assert TestClient(client.app).get("/v1/app", params={"url": store}).status_code == 403
+    # A private policy link is refused without spending the analysis token.
+    label["value"] = {**APP_LABEL, "policy_url": "http://127.0.0.1/admin"}
+    r = client.get("/v1/app", params={"url": store, "check": "true"})
+    assert r.json()["policy"] == {"url": "http://127.0.0.1/admin", "status": "error", "reason": "url_not_allowed"}
+    label["value"] = dict(APP_LABEL)
+    assert client.get("/v1/app", params={"url": store, "check": "true"}).status_code == 200
+    assert client.get("/v1/app", params={"url": store, "check": "true"}).status_code == 200
+    assert checked == [("https://example.com/privacy", "http")] * 2
+    # Two analyses per hour here; the label alone needs none.
+    assert client.get("/v1/app", params={"url": store, "check": "true"}).status_code == 429
+    assert client.get("/v1/app", params={"url": store}).status_code == 200
+    label["value"] = {"status": "unavailable"}
+    assert client.get("/v1/app", params={"url": store}).status_code == 503

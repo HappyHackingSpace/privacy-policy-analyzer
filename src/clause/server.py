@@ -31,6 +31,7 @@ from clause.history import document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
 from clause.questions import ask
+from clause.stores import check_policy, parse_store_url, store_label
 from clause.tosdr import lookup_tosdr
 
 __all__ = ["CLIENT_HEADER", "app", "create_app", "main"]
@@ -235,6 +236,43 @@ def create_app(
         if report["status"] != "ok":
             raise HTTPException(status_code=503, detail="the Wayback Machine could not be reached; try again later")
         return report
+
+    @app.get("/v1/app")
+    def app_endpoint(
+        request: Request,
+        url: str = Query(..., description="App Store (apps.apple.com) or Google Play (play.google.com) app link"),
+        check: bool = Query(False, description="Also analyze the linked policy and list mismatches (uses the model)"),
+        client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
+    ) -> dict[str, Any]:
+        if not client_header:
+            raise HTTPException(status_code=403, detail=f"missing {CLIENT_HEADER} header")
+        client = request.client.host if request.client else "unknown"
+        if not request_limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        try:
+            parse_store_url(url)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        report = store_label(url)
+        if report["status"] != "ok":
+            raise HTTPException(status_code=503, detail="the store page could not be read; try again later")
+        if not check:
+            return report
+        policy_url = report.get("policy_url")
+        if policy_url:
+            # The developer chose this link, so it gets the same guard as a URL from the caller.
+            try:
+                ensure_public_url(policy_url)
+            except UnsafeURLError:
+                return {**report, "policy": {"url": policy_url, "status": "error", "reason": "url_not_allowed"}, "mismatches": []}
+        if not limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        try:
+            return check_policy(report, cache=cache, fetch_method="http")
+        except RuntimeError as exc:
+            # The model backends raise RuntimeError only for a missing API key; the message
+            # names the server's environment, which callers do not need.
+            raise HTTPException(status_code=502, detail={"reason": "model_not_configured"}) from exc
 
     return app
 
