@@ -714,6 +714,11 @@ uv run clause serve            # http://127.0.0.1:8000, interactive docs at /doc
   model runs, but each request counts toward the rate limit for analyses, because it downloads up to `limit`
   archive captures. The archive's own limit is per address, so concurrent requests share one spacing. 503
   when the Wayback Machine cannot be reached.
+- `GET /v1/app?url=…&check=false`: the [`clause app`](#app-store-labels) label for an App Store or Google
+  Play link, with the same header. 400 for any other link, 503 when the store page cannot be read.
+  `check=true` adds `policy` and `mismatches` as `--check` does and counts toward the rate limit for
+  analyses; the developer chooses the policy link, so a non-public one is not fetched and comes back as
+  `policy: {"status": "error", "reason": "url_not_allowed"}`.
 
 ```bash
 curl -H 'X-Clause-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
