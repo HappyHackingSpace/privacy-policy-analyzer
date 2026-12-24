@@ -292,7 +292,7 @@ python -m clause https://www.example.com/
 | `clause compare <site> <site> ...` | Line up several sites' grades and named clauses |
 | `clause watch <sites.txt>` | Re-check sites and report changed documents as an Atom feed or webhook |
 | `clause history <site>` | Show how a document changed over the years, from Wayback Machine captures |
-| `clause app <store link>` | Show an app's App Store or Google Play privacy label and its policy link |
+| `clause app <store link> ...` | Show an app's App Store or Google Play privacy label, or line up several apps' labels |
 | `clause serve` | Run the HTTP API (needs `uv sync --extra server`) |
 | `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`) |
 | `clause bench <sites.txt>` | Measure how often our grade agrees with ToS;DR's reviewed grades |
@@ -463,7 +463,9 @@ developer declared on the App Store (data used to track you, linked to you, not 
 purposes) or on Google Play (data shared and collected, with data types and purposes), and the privacy
 policy the store links to. No model or browser is needed. `--check` also analyzes that policy and flags what it
 says, with a verified quote, that the label leaves out: data shared for targeted ads, data sold, or precise
-location. See [App store labels](docs/api.md#app-store-labels).
+location. Give several links from one store to line them up: one row per data category, and what each app
+declares for it (tracks you, linked to you, shared, collected). See
+[App store labels](docs/api.md#app-store-labels).
 
 ## Use from AI assistants (MCP)
 

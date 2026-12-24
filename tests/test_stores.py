@@ -395,3 +395,56 @@ def test_label_lines_name_each_declared_item_with_its_section():
     ]
     play = {"store": "google_play", **stores.parse_google_play(PLAY_NOTHING_SHARED)}
     assert stores.label_lines(play) == ["Data shared with third parties: none", "Data collected: none"]
+
+
+def _app(app_id, store="app_store", **sections):
+    return {"status": "ok", "store": store, "app_id": app_id, "name": app_id.title(), "url": f"https://x/{app_id}", "sections": sections}
+
+
+def _cats(*names):
+    return [{"category": n, "purposes": []} for n in names]
+
+
+def test_compare_labels_keeps_the_strongest_section_per_category():
+    out = stores.compare_labels(
+        [
+            _app("a", tracking=_cats("Identifiers"), linked=_cats("Identifiers", "Location")),
+            _app("b", not_linked=_cats("Location", "Diagnostics")),
+            {"status": "unavailable", "store": "app_store", "app_id": "c", "url": "https://x/c"},
+        ]
+    )
+    assert out["store"] == "app_store"
+    assert [a["status"] for a in out["apps"]] == ["ok", "ok", "unavailable"]
+    assert out["rows"] == [
+        {"category": "Identifiers", "found": {"a": "tracking", "b": None}},
+        {"category": "Location", "found": {"a": "linked", "b": "not_linked"}},
+        {"category": "Diagnostics", "found": {"a": None, "b": "not_linked"}},
+    ]
+
+
+def test_compare_labels_on_play_and_refuses_mixed_stores():
+    play = stores.compare_labels(
+        [
+            _app("p", "google_play", shared=[{"category": "Location", "data_types": []}], collected=[{"category": "Location", "data_types": []}]),
+            _app("q", "google_play", shared=[], collected=[{"category": "Location", "data_types": []}]),
+        ]
+    )
+    assert play["rows"] == [{"category": "Location", "found": {"p": "shared", "q": "collected"}}]
+    with pytest.raises(ValueError, match="one store"):
+        stores.compare_labels([_app("a"), _app("p", "google_play")])
+
+
+def test_cli_lines_up_several_apps(monkeypatch):
+    labels = {
+        "https://apps.apple.com/us/app/id1": _app("1", tracking=_cats("Identifiers")),
+        "https://apps.apple.com/us/app/id2": _app("2", linked=_cats("Contact Info")),
+    }
+    monkeypatch.setattr(stores, "store_label", lambda url: labels[url])
+    out = CliRunner().invoke(cli, ["app", *labels])
+    assert out.exit_code == 0, out.output
+    lines = out.output.splitlines()
+    assert lines[0].split() == ["Category", "1", "2"]
+    assert lines[1].split() == ["Identifiers", "tracks", "you", "-"]
+    assert lines[2].split() == ["Contact", "Info", "-", "linked"]
+    assert CliRunner().invoke(cli, ["app", *labels, "--check"]).exit_code == 2
+    assert CliRunner().invoke(cli, ["app", *labels, "https://example.com/"]).exit_code == 2
