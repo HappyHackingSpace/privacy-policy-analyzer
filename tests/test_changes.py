@@ -24,7 +24,7 @@ def test_split_sentences_normalizes_and_splits_list_items():
 
 
 def test_diff_ignores_rewrapping_and_reports_real_edits():
-    assert diff_texts(V1, V1.replace(". ", ".\n")) == {"minor": False, "added": [], "removed": [], "added_count": 0, "removed_count": 0}
+    assert diff_texts(V1, V1.replace(". ", ".\n")) == {"minor": True, "added": [], "removed": [], "added_count": 0, "removed_count": 0}
     d = diff_texts(V1, V2)
     assert d["removed"] == ["We keep data for 30 days."]
     assert d["added"] == ["We keep data for 2 years.", "We may sell data to partners."]
@@ -183,3 +183,18 @@ def test_cli_names_clause_changes(monkeypatch, tmp_path):
     changed = CliRunner().invoke(main, args)
     assert "Now: Sells your personal data" in changed.stderr
     assert "No longer found: Lets you delete your data" in changed.stderr
+
+
+def test_typography_and_rewrapping_alone_do_not_alert_watchers(monkeypatch, tmp_path):
+    from clause.watch import change_entry
+
+    old = "We'd love for you to read it. If you don't, fine. We keep data for 30 days."
+    new = "We’d love for you to read it.\nIf you don’t, fine.  We keep data for 30 days."
+    assert diff_texts(old, new)["added_count"] == 0
+    with AnalysisCache(tmp_path) as cache:
+        _stub(monkeypatch, old)
+        analysis.analyze("https://example.com", model="m", cache=cache)
+        _stub(monkeypatch, new)
+        result = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert result.changes["changed"] is True and result.changes["minor"] is True
+    assert change_entry("example.com", result.to_dict(report="detailed")) is None

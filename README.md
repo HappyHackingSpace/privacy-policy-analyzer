@@ -487,7 +487,7 @@ same prompts, quote checks, and grading in the browser. Load it unpacked; see it
 
 - Every report carries `doc_type`, `content_sha256` (hash of the normalized text, usable as a version id),
   and `cached`. From the second cached run on, it also carries `changes`: `changed`, `since`, and for a
-  changed document `previous_overall_score`, `previous_grade`, `minor` (only a "Last updated" line changed), `added_count`,
+  changed document `previous_overall_score`, `previous_grade`, `minor` (only a "Last updated" line or formatting changed), `added_count`,
   `removed_count` (plus the
   `added` / `removed` sentences in `detailed` and `full`).
 - **summary**: overall score, grade, confidence, top strengths/risks, red-flags count, named clauses

@@ -9,6 +9,8 @@ import re
 from difflib import SequenceMatcher
 from typing import Any
 
+from clause.evidence import normalize
+
 __all__ = ["split_sentences", "diff_texts"]
 
 _SENTENCE_END = re.compile(r"(?<=[.!?。！？])\s+|\n{2,}|\n(?=\s*(?:[-•*]|\d+[.)])\s)")
@@ -51,20 +53,23 @@ def diff_texts(old: str, new: str) -> dict[str, Any]:
 
     Returns:
         ``{"minor": bool, "added": [...], "removed": [...], "added_count": int, "removed_count": int}``;
-        the lists are capped at 50 entries each, the counts are not. ``minor`` means every
-        changed sentence is only a date line such as "Last updated: March 1, 2026".
+        the lists are capped at 50 entries each, the counts are not. Sentences that differ only
+        in case, quote style, dashes or spacing count as unchanged. ``minor`` means no sentence
+        changed except date lines such as "Last updated: March 1, 2026".
     """
     a, b = split_sentences(old), split_sentences(new)
     added: list[str] = []
     removed: list[str] = []
-    for tag, i1, i2, j1, j2 in SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+    # Sites switch between straight and curly quotes without changing a word.
+    keys_a, keys_b = [normalize(s) for s in a], [normalize(s) for s in b]
+    for tag, i1, i2, j1, j2 in SequenceMatcher(a=keys_a, b=keys_b, autojunk=False).get_opcodes():
         if tag in ("delete", "replace"):
             removed.extend(a[i1:i2])
         if tag in ("insert", "replace"):
             added.extend(b[j1:j2])
     return {
-        # Only a "Last updated" style line changed: not worth an alert.
-        "minor": bool(added or removed) and all(_is_date_line(s) for s in added + removed),
+        # Nothing but a "Last updated" style line or formatting changed: not worth an alert.
+        "minor": all(_is_date_line(s) for s in added + removed),
         "added": added[:_MAX_LISTED],
         "removed": removed[:_MAX_LISTED],
         "added_count": len(added),

@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Ctrl-C during `clause watch` or `clause compare` no longer lets queued sites run when it lands while
   the sites are still being queued.
+- Change reports and `clause watch` no longer report sentences that differ only in quote style, case or
+  spacing, and a change with no changed sentence is `minor`.
 
 ### Security
 - Nothing yet
