@@ -54,6 +54,7 @@ def test_only_the_free_lookup_is_marked_read_only(server):
         "tosdr_grade",
         "app_label",
         "check_app_label",
+        "compare_app_labels",
     }
     assert tools["ask_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.read_only_hint is False
@@ -62,6 +63,7 @@ def test_only_the_free_lookup_is_marked_read_only(server):
     assert tools["document_history"].annotations.read_only_hint is True
     assert tools["app_label"].annotations.read_only_hint is True
     assert tools["check_app_label"].annotations.read_only_hint is False
+    assert tools["compare_app_labels"].annotations.read_only_hint is True
     assert tools["analyze_document"].input_schema["properties"]["doc_type"]["enum"] == ["privacy", "terms"]
 
 
@@ -172,3 +174,25 @@ def test_check_app_label_refuses_a_private_policy_link(server, monkeypatch):
     monkeypatch.setattr(mcp_server, "check_policy", lambda *a, **kw: pytest.fail("must not analyze"))
     out = _call(srv, "check_app_label", {"url": "https://play.google.com/store/apps/details?id=com.example.notes"})
     assert out.structured_content["policy"] == {"url": "http://127.0.0.1:8080/admin", "status": "error", "reason": "url_not_allowed"}
+
+
+def test_compare_app_labels_lines_up_apps_once_each(server, monkeypatch):
+    srv, calls = server
+    fetched = []
+
+    def fake(url):
+        fetched.append(url)
+        store, app_id = mcp_server.parse_store_url(url)
+        return {"status": "ok", "store": store, "app_id": app_id, "name": app_id, "url": url,
+                "sections": {"linked": [{"category": "Location", "purposes": []}]}}
+
+    monkeypatch.setattr(mcp_server, "store_label", fake)
+    urls = ["https://apps.apple.com/us/app/id1", "https://apps.apple.com/app/id1", "https://apps.apple.com/us/app/id2"]
+    out = _call(srv, "compare_app_labels", {"urls": urls})
+    assert out.structured_content["rows"] == [{"category": "Location", "found": {"1": "linked", "2": "linked"}}]
+    assert len(fetched) == 2 and calls == []
+    for bad in (["https://apps.apple.com/us/app/id1"], ["https://example.com/", "https://apps.apple.com/us/app/id2"]):
+        with pytest.raises(ToolError):
+            _call(srv, "compare_app_labels", {"urls": bad})
+    with pytest.raises(ToolError, match="one store"):
+        _call(srv, "compare_app_labels", {"urls": ["https://apps.apple.com/us/app/id1", "https://play.google.com/store/apps/details?id=com.example.notes"]})

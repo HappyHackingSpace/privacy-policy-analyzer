@@ -686,10 +686,12 @@ the `mcp` extra). Tools:
   what it says that the label leaves out. The developer chooses the policy link, so it gets the same
   public-address guard as a URL from the client, and a refused link comes back as
   `policy: {"status": "error", "reason": "url_not_allowed"}`.
+- `compare_app_labels(urls)`: the comparison [`clause app`](#app-store-labels) prints for several links, for
+  2 to 10 apps from one store. No model is used.
 
 `analyze_document`, `ask_document` and `check_app_label` are deliberately not marked read-only, because they
 spend model tokens: clients that run read-only tools without asking will still ask before each call.
-`tosdr_grade`, `document_history` and `app_label` are read-only.
+`tosdr_grade`, `document_history`, `app_label` and `compare_app_labels` are read-only.
 
 The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
 the HTTP API. `--allow-private` (or `CLAUSE_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model
