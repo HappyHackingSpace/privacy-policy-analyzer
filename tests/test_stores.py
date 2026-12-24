@@ -467,3 +467,39 @@ def test_a_page_that_does_not_parse_is_unavailable_not_a_crash(monkeypatch):
     out = CliRunner().invoke(cli, ["app", "https://apps.apple.com/us/app/id1", "https://apps.apple.com/us/app/id2"])
     assert out.exit_code == 0, out.output
     assert "Not read: https://apps.apple.com/us/app/id1?l=en-US" in out.output
+
+
+def test_app_page_escapes_store_text_and_shows_mismatches():
+    report = {
+        "status": "ok",
+        "store": "google_play",
+        "app_id": "com.example.notes",
+        "url": "https://play.google.com/store/apps/datasafety?id=com.example.notes",
+        "name": "<script>alert(1)</script>",
+        "policy_url": "javascript:alert(1)",
+        **stores.parse_google_play(PLAY_NOTHING_SHARED),
+        "policy": {"url": "https://notes.example/privacy", "status": "ok", "grade": "D", "clauses": []},
+        "mismatches": [{**SELLS, "store_label": "no data shared with third parties"}],
+    }
+    page = stores.render_app_html(report)
+    assert "<script>" not in page and "&lt;script&gt;" in page
+    assert "javascript:" not in page
+    assert "Sells your personal data" in page and "Label: no data shared with third parties" in page
+    assert "None declared." in page
+    assert "language model" in page  # the model note appears only when the policy was analyzed
+    del report["policy"], report["mismatches"]
+    assert "language model" not in stores.render_app_html(report)
+
+
+def test_cli_writes_the_comparison_page(monkeypatch, tmp_path):
+    labels = {
+        "https://apps.apple.com/us/app/id1": _app("1", tracking=_cats("Identifiers")),
+        "https://apps.apple.com/us/app/id2": {"status": "unavailable", "store": "app_store", "app_id": "2", "url": "https://x/2"},
+    }
+    monkeypatch.setattr(stores, "store_label", lambda url: labels[url])
+    page = tmp_path / "apps.html"
+    out = CliRunner().invoke(cli, ["app", *labels, "--html", str(page)])
+    assert out.exit_code == 0, out.output
+    html = page.read_text()
+    assert "App Store privacy labels compared" in html and "tracks you" in html
+    assert "Not read:" in html

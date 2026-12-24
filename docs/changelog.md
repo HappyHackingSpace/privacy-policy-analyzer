@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /v1/app` in the HTTP API.
 - `clause watch` reports changes to an app's store label when the list has App Store or Google Play links.
 - `clause app` with several links from one store lines up what each app declares per data category.
+- `clause app --html`: the label, the check, or the comparison as one self-contained page.
 - The extension checks an app's store label against its policy on App Store and Google Play pages (server
   mode).
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
