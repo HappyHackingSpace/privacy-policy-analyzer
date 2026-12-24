@@ -521,6 +521,7 @@
     "privacy[-_]policy\\b",
     "\\bprivacy/policy\\b",
     "privacy[-_]policy[-_][a-z]+",
+    "privacy[-_\\s]?(?:statement|notice)\\b",
     "\\bdata[-_]protection\\b",
     "gizlilik|veri[-_\\s]+politikas|aydınlatma[-_\\s]+metni|aydinlatma[-_\\s]+metni|\\bkvkk\\b|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\\s]+(?:sulla[-_\\s]+)?privacy",
     "\\bsecurity[-_]policy\\b",

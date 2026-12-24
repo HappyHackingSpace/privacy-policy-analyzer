@@ -24,6 +24,8 @@ _PRIVACY_REGEX_PATTERNS = [
     re.compile(r"privacy[-_]policy\b", re.IGNORECASE),       # 1. Target: Full legal text (also MediaWiki's Privacy_policy)
     re.compile(r"\bprivacy/policy\b", re.IGNORECASE),        # 2
     re.compile(r"privacy[-_]policy[-_][a-z]+", re.IGNORECASE),  # 3
+    # The other standard names: zoom.com/.../privacy-statement/, microsoft's privacystatement.
+    re.compile(r"privacy[-_\s]?(?:statement|notice)\b", re.IGNORECASE),
     re.compile(r"\bdata[-_]protection\b", re.IGNORECASE),    # 4
     # 5. The same in other languages, in URLs ("veri-politikasi") and anchors ("Gizlilik Politikası").
     #    No \b next to non-ASCII letters: the extension runs these in JavaScript, where \b is ASCII-only.

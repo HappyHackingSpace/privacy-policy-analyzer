@@ -147,7 +147,9 @@ def test_wikipedia_footer_picks_the_privacy_policy_not_the_donor_policy(monkeypa
 def test_privacy_patterns_accept_underscores(url):
     from clause.discovery import _get_url_priority
 
-    assert _get_url_priority(url, get_profile("privacy")) <= 3
+    profile = get_profile("privacy")
+    # Ranked as a policy name, ahead of a generic "privacy" hub page.
+    assert _get_url_priority(url, profile) < _get_url_priority("https://x.example/privacy", profile)
 
 
 def test_the_site_own_policy_beats_a_partner_policy_link():
@@ -216,3 +218,13 @@ def test_eula_inside_a_word_is_not_a_terms_cue():
     page = '<a href="/things-to-do/santa-eulalia">Santa Eulalia</a><a href="/eula">EULA</a>'
     candidates = _collect_link_candidates(page, "https://e.com/", profile=profile)
     assert [url for url, _ in candidates] == ["https://e.com/eula"]
+
+
+def test_a_privacy_statement_url_beats_a_product_page_about_privacy():
+    # zoom.com links "AI privacy and security" before its privacy statement.
+    page = (
+        '<a href="/en/products/ai-assistant/resources/privacy-security/">AI privacy and security</a>'
+        '<a href="/en/trust/privacy/privacy-statement/">Privacy</a>'
+    )
+    candidates = _collect_link_candidates(page, "https://www.zoom.com/", profile=get_profile("privacy"))
+    assert candidates[0][0] == "https://www.zoom.com/en/trust/privacy/privacy-statement/"
