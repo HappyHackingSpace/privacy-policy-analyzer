@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- `clause history` no longer reuses capture texts from another text extractor (a trafilatura upgrade), which
+  showed sentences that never changed when compared with the live page. Captures are fetched again once.
 - Discovery counts link text only when it is a short label, so a homepage card that says "a privacy-first
   platform" no longer outranks the site's privacy link (github.com).
 - `clause history` no longer waits about 40 seconds retrying a refusal that cannot change, such as a site
