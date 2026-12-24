@@ -44,7 +44,7 @@ site's domain (and its subdomains, where policies often live).
   endpoint you set. The policy text is sent to that endpoint for analysis.
 - Pages are fetched without cookies, so the analysis sees the public version of the document.
 - Discovery follows the CLI's rules: the page's links ranked by the same patterns and anchor keywords,
-  then common paths. Unlike the CLI it does not read sitemaps or render JavaScript, and its text
+  then common paths, and a legal hub page ("Legal") is followed to the document it links. Unlike the CLI it does not read sitemaps or render JavaScript, and its text
   extraction is simpler, so a few sites resolve differently.
 - The model's replies are stored in local extension storage, keyed by the document text, model, and
   prompt: while the text is unchanged, **Analyze** rebuilds the report from them at once, without

@@ -362,6 +362,22 @@ export function isArticleSlug(url) {
   });
 }
 
+/** As discovery._names_document: the path names the document ("/privacy", "terms-of-service"), not just the word. */
+export function namesDocument(url, profile, docType) {
+  if (isArticleSlug(url)) return false;
+  const path = new URL(url).pathname;
+  if (urlPriority(path, profile) < urlPriority(docType, profile)) return true;
+  return path.split("/").some((raw) => {
+    let seg = raw;
+    try {
+      seg = decodeURIComponent(raw);
+    } catch {
+      // A malformed escape: compare the segment as it is.
+    }
+    return profile.cues.includes(seg.replace(SLUG_EXTENSION, "").toLowerCase());
+  });
+}
+
 // As discovery._ARCHIVE_SEGMENT: a past version, not the one in force.
 const ARCHIVE_SEGMENT = /^(?:(?:policy-)?archives?|archived|(?:past|previous|prior|old)-versions?|\d{4}-\d{2}-\d{2}|(?:19|20)\d{6})$/i;
 
