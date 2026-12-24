@@ -46,7 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
-- Nothing yet
+- Ctrl-C during `clause watch` or `clause compare` no longer lets queued sites run when it lands while
+  the sites are still being queued.
 
 ### Security
 - Nothing yet

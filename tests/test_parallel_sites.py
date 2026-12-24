@@ -4,8 +4,10 @@ import json
 import signal
 import subprocess
 import sys
+import threading
 import time
 
+import pytest
 from click.testing import CliRunner
 
 from clause import AnalysisResult, compare, watch
@@ -65,23 +67,31 @@ def test_watch_analyzes_sites_at_once(monkeypatch, tmp_path):
 
 
 def test_ctrl_c_drops_sites_not_started_yet(tmp_path):
+    # Each site prints when it starts. Counting starts, rather than timing the exit, keeps
+    # the test exact on a loaded CI runner where the interpreter itself starts slowly.
+    # CI runners start jobs with SIGINT ignored, which children inherit; restore Python's handler.
     code = (
+        "import signal; signal.signal(signal.SIGINT, signal.default_int_handler);"
         "import time; from clause import watch; from clause.cache import AnalysisCache;"
-        "watch.analyze = lambda site, **kw: time.sleep(1.5);"
+        "from clause.models import FetchError\n"
+        # A per-site failure, which watch records and moves past, so only Ctrl-C can stop the run.
+        "def analyze(site, **kw):\n"
+        "    print('start', flush=True); time.sleep(1.0); raise FetchError('fetch_failed', site)\n"
+        "watch.analyze = analyze;"
         f"cache = AnalysisCache({str(tmp_path)!r});"
         "watch.watch_sites([f's{i}.example' for i in range(8)], ['privacy'], cache=cache, jobs=2)"
     )
     proc = subprocess.Popen(
         [sys.executable, "-c", code],
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
+        text=True,
     )
-    time.sleep(1.0)
+    assert proc.stdout.readline().strip() == "start"
     proc.send_signal(signal.SIGINT)
-    started = time.monotonic()
-    proc.wait(timeout=20)
-    # The two running sites finish (about 0.5 s left); the six queued ones never start (6 s).
-    assert time.monotonic() - started < 2.5
+    rest = proc.communicate(timeout=20)[0]
+    # Only the two sites already running finish; the six queued ones never start.
+    assert 1 + rest.count("start") <= 2
 
 
 def test_watch_checks_each_site_once_however_it_is_spelled(monkeypatch, tmp_path):
@@ -114,3 +124,32 @@ def test_watch_keeps_the_first_spelling_and_the_list_order(monkeypatch, tmp_path
     with AnalysisCache(tmp_path) as cache:
         entries, _ = watch.watch_sites(sites, ["privacy"], model="m", cache=cache)
     assert [e["site"] for e in entries] == ["b.example", "a.example"]
+
+
+def test_ctrl_c_while_queuing_cancels_the_queued_items(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from clause import parallel
+
+    release = threading.Event()
+    ran: list[int] = []
+
+    def fn(i):
+        ran.append(i)
+        release.wait(5)
+
+    real_submit = ThreadPoolExecutor.submit
+    calls = []
+
+    def submit(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 4:
+            # Items 0 and 1 hold both workers and item 2 waits in the queue.
+            threading.Timer(0.2, release.set).start()
+            raise KeyboardInterrupt
+        return real_submit(self, *args, **kwargs)
+
+    monkeypatch.setattr(ThreadPoolExecutor, "submit", submit)
+    with pytest.raises(KeyboardInterrupt):
+        parallel.map_bounded(fn, list(range(6)), jobs=2)
+    assert sorted(ran) == [0, 1]
