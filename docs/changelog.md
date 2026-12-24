@@ -77,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- `clause ask` with a question in another language than a long document no longer gets only the
+  document's first passages: one more model call rewrites the question in the document's language to
+  pick the passages.
 - The extension's direct mode follows a legal hub to the document it links, as the Python discovery does,
   instead of analyzing the hub page, and skips a page that redirects to an error page.
 - Discovery's last-resort guesses include `/legal` for terms, and a guessed page goes through the hub step:

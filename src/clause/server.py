@@ -215,7 +215,8 @@ def create_app(
             ensure_public_url(url)
         except UnsafeURLError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        # Every question is one model call, so it always counts against the analysis limit.
+        # Every question reaches the model (twice when it is rewritten to search a document in
+        # another language), so it always counts against the analysis limit, once.
         if not limiter.allow(client):
             raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
         try:

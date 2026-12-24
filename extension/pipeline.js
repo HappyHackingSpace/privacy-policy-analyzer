@@ -474,6 +474,30 @@ export function selectPassages(text, question, shared) {
   return rankPassages(chunks, question, passages, shared).map((i) => chunks[i]);
 }
 
+/** True if at least half of the question's words occur somewhere in the chunks. */
+export function readsLike(question, chunks, shared) {
+  const wanted = new Set(askTerms(question, shared));
+  if (!wanted.size) return true;
+  const vocabulary = new Set(chunks.flatMap((c) => askTerms(c, shared)));
+  return 2 * [...wanted].filter((t) => vocabulary.has(t)).length >= wanted.size;
+}
+
+/** The prompt that asks for `question` in the language of `text`, shown by its first characters. */
+export function buildSearchPrompt(question, text, shared) {
+  // Code points, as Python slices, so a sample never ends inside a surrogate pair.
+  const sample = [...String(text)].slice(0, shared.ask.search_sample).join("");
+  const values = { question, sample: `<excerpt>\n${defang(sample)}\n</excerpt>` };
+  return shared.ask.search_prompt.replace(/\{(question|sample)\}/g, (_, key) => values[key]);
+}
+
+/** The rewritten question from the model's reply, or null if it is unusable. */
+export function searchQuestion(reply, shared) {
+  const rewritten = reply && typeof reply === "object" && !Array.isArray(reply) ? reply.question : null;
+  if (typeof rewritten !== "string") return null;
+  const trimmed = rewritten.replace(TRIM, "");
+  return trimmed && codePoints(trimmed) <= shared.ask.max_search_question ? trimmed : null;
+}
+
 export function buildAskPrompt(question, passages, shared) {
   const excerpts = passages
     .map((p) => `<excerpt>\n${defang(p)}\n</excerpt>`)

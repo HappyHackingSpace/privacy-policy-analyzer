@@ -152,6 +152,47 @@ test("askDirect answers from the document with verified quotes only", async () =
   assert.equal(out.answer.resolved_url, "https://www.example.com/legal/privacy-policy");
 });
 
+test("askDirect rewrites a question in another language than a long document to pick passages", async () => {
+  const selling = "We do not sell your personal information to anyone, and we never rent it out.";
+  const filler = "We use cookies to remember your preferences and measure how the site is used. ".repeat(28);
+  const sections = Array.from({ length: 30 }, (_, i) => `Section ${i}. ${filler}`);
+  sections[22] += selling;
+  const longPages = {
+    ...pages,
+    "https://www.example.com/legal/privacy-policy": { url: "https://www.example.com/legal/privacy-policy", text: sections.join("\n\n"), links: [] },
+  };
+  const deps = (fetchImpl) => ({ shared, loadPage: async (u) => longPages[u] ?? null, fetch: fetchImpl });
+  const answer = reply({ addressed: true, verdict: "no", answer: "No.", quotes: [selling] });
+  const turkish = "Kişisel verilerimi satıyorlar mı?";
+
+  const rewritten = modelReplying(reply({ question: "Do they sell my personal information?" }), answer);
+  const out = await askDirect("https://www.example.com", "privacy", turkish, settings, deps(rewritten.fetchImpl));
+  const [search, ask] = rewritten.calls.map((c) => JSON.parse(c.init.body).messages);
+  assert.equal(search[0].content, shared.ask.search_system);
+  assert.ok(search[1].content.includes(`Question: ${turkish}`));
+  assert.ok(ask[1].content.includes(selling) && ask[1].content.includes(`Question: ${turkish}`));
+  assert.equal(out.answer.found, true);
+
+  // A rewrite that fails after every retry falls back to the question as asked.
+  const failed = modelReplying(500, 500, 500, answer);
+  const fallback = await askDirect("https://www.example.com", "privacy", turkish, settings, { ...deps(failed.fetchImpl), sleep: async () => {} });
+  assert.equal(failed.calls.length, 4);
+  const last = JSON.parse(failed.calls[3].init.body).messages;
+  assert.equal(last[0].content, shared.ask.system);
+  assert.ok(!last[1].content.includes(selling));
+  assert.ok(fallback.answer && !fallback.error);
+
+  // A rewrite that drops a word of the question keeps that word for ranking.
+  const lossy = modelReplying(reply({ question: "Do they keep my information?" }), answer);
+  await askDirect("https://www.example.com", "privacy", "Do they sell datos personales?", settings, deps(lossy.fetchImpl));
+  assert.ok(JSON.parse(lossy.calls[1].init.body).messages[1].content.includes(selling));
+
+  // A question in the document's language goes straight to the answer.
+  const english = modelReplying(answer);
+  await askDirect("https://www.example.com", "privacy", "Do they sell my personal information?", settings, deps(english.fetchImpl));
+  assert.equal(english.calls.length, 1);
+});
+
 test("askDirect reports a missing document, a cut-off reply, and endpoint errors", async () => {
   const deps = (fetchImpl) => ({ shared, loadPage, fetch: fetchImpl, sleep: async () => {} });
   const missing = await askDirect("https://nothing.example", "privacy", "Q?", settings, deps(modelReplying(reply({})).fetchImpl));
