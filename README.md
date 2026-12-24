@@ -482,7 +482,8 @@ See the [API reference](docs/api.md#mcp-server) for the tools and other clients.
 [`extension/`](extension/README.md) is a Manifest V3 extension (Chrome, Edge, Brave, Firefox) that shows
 the grades and weakest categories with verified quotes for the site you are on. It either asks a running
 `clause serve`, or works on its own with your OpenAI-compatible endpoint (OpenAI, Ollama, ...), running the
-same prompts, quote checks, and grading in the browser. Load it unpacked; see its README.
+same prompts, quote checks, and grading in the browser. On an App Store or Google Play page it checks the
+app's store label against its policy instead (server mode). Load it unpacked; see its README.
 
 ## CLI Options (summary)
 

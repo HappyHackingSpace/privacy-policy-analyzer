@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the store label leaves out (ad sharing, selling data, precise location).
 - The MCP server's `app_label` and `check_app_label` tools, the same reports for AI assistants.
 - `GET /v1/app` in the HTTP API.
+- The extension checks an app's store label against its policy on App Store and Google Play pages (server
+  mode).
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
   which privacy notice checklists to report.
 - India's DPDP Act checklist (`dpdp_disclosures`), opt-in with `--law dpdp`.

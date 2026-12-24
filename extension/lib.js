@@ -35,6 +35,53 @@ export function analyzeUrl(apiBase, site, docType, { tosdr = false } = {}) {
   return url.toString();
 }
 
+export const STORE_NAMES = { app_store: "App Store", google_play: "Google Play" };
+
+/** The app on an App Store or Google Play page, or null (same rules as clause.stores.parse_store_url). */
+export function storeApp(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "apps.apple.com" || host === "itunes.apple.com") {
+    const m = parsed.pathname.match(/\/id(\d+)/);
+    return m ? { store: "app_store", appId: m[1] } : null;
+  }
+  if (host === "play.google.com") {
+    const id = parsed.searchParams.get("id") || "";
+    return /^[A-Za-z]\w*(\.\w+)+$/.test(id) ? { store: "google_play", appId: id } : null;
+  }
+  return null;
+}
+
+/** GET /v1/app with check=true: the label, the policy's grade, and what the label leaves out. */
+export function appUrl(apiBase, pageUrl) {
+  const url = new URL("/v1/app", apiBase);
+  url.searchParams.set("url", pageUrl);
+  url.searchParams.set("check", "true");
+  return url.toString();
+}
+
+const LABEL_SECTIONS = {
+  tracking: "Used to track you",
+  linked: "Linked to you",
+  not_linked: "Not linked to you",
+  not_collected: "Not collected",
+  shared: "Shared with third parties",
+  collected: "Collected",
+};
+
+/** One {title, items} per label section; Play items name the data types under each category. */
+export function labelSections(report) {
+  return Object.entries(report?.sections || {}).map(([key, cats]) => ({
+    title: LABEL_SECTIONS[key] ?? humanize(key),
+    items: cats.map((c) => (c.data_types ? `${c.category}: ${c.data_types.map((d) => d.name).join(", ")}` : c.category)),
+  }));
+}
+
 /** The question goes in the body: servers log request URLs, and a question can be personal. */
 export function askRequest(apiBase, site, docType, question) {
   return {
