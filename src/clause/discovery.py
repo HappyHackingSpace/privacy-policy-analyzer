@@ -64,9 +64,13 @@ _PRIVACY_CUES = (
     "privatsphäre",
 )
 
+# Link labels that name the policy itself. "Notice" and "statement" are as standard as
+# "policy" (mozilla.org, microsoft.com, github.com); "cookie settings" is not one.
 _PRIVACY_KEYWORDS = [
     "privacy policy",
     "privacy-policy",
+    "privacy notice",
+    "privacy statement",
 ]
 
 _COMMON_PATHS = [
@@ -128,6 +132,7 @@ _TERMS_KEYWORDS = [
     "terms of service",
     "terms of use",
     "terms and conditions",
+    "terms & conditions",
     "user agreement",
 ]
 

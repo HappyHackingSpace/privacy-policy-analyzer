@@ -192,3 +192,18 @@ def test_our_privacy_policy_beats_a_product_named_after_it():
     )
     candidates = _collect_link_candidates(page, "https://termly.io/", profile=get_profile("privacy"))
     assert candidates[0][0] == "https://termly.io/our-privacy-policy/"
+
+
+@pytest.mark.parametrize(
+    ("label", "doc_type"),
+    [("Privacy Notice", "privacy"), ("Privacy Statement", "privacy"), ("Terms & Conditions", "terms")],
+)
+def test_standard_policy_names_count_as_labels(label, doc_type):
+    # mozilla.org links "Cookie settings" under /privacy/ before "this Privacy Notice".
+    page = (
+        '<a href="/en-US/privacy/websites/cookie-settings/">Cookie settings</a>'
+        '<a href="/pricing-terms">Pricing terms</a>'
+        f'<a href="/doc/1">{label.replace("&", "&amp;")}</a>'
+    )
+    candidates = _collect_link_candidates(page, "https://www.mozilla.org/", profile=get_profile(doc_type))
+    assert candidates[0][0] == "https://www.mozilla.org/doc/1"
