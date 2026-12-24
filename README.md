@@ -407,6 +407,8 @@ curl -H 'X-Clause-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.co
   same cache directory), so a page someone controls on a shared host cannot set the host's badge. It
   never starts an analysis, so it needs no header; a site not analyzed yet shows "not graded".
 - `GET /healthz` returns the status and version.
+- `POST /v1/ask`, `GET /v1/history`, `GET /v1/app` and `GET /v1/find` serve `clause ask`, `history`, `app` and
+  `find`; see the [API reference](docs/api.md#http-api).
 - Results come from the content-hash cache when the policy is unchanged. Uncached analyses are limited
   per client IP (`CLAUSE_RATE_LIMIT`, default 20 per hour; behind a reverse proxy that is the proxy's IP), and
   all requests share a limit five times higher.

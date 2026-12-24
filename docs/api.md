@@ -703,10 +703,12 @@ the `mcp` extra). Tools:
   `policy: {"status": "error", "reason": "url_not_allowed"}`.
 - `compare_app_labels(urls)`: the comparison [`clause app`](#app-store-labels) prints for several links, for
   2 to 10 apps from one store. No model is used.
+- `find_documents(url)`: the [`clause find`](#finding-a-sites-documents) report, the privacy policy and
+  terms links of a site. No model is used.
 
 `analyze_document`, `ask_document` and `check_app_label` are deliberately not marked read-only, because they
 spend model tokens: clients that run read-only tools without asking will still ask before each call.
-`tosdr_grade`, `document_history`, `app_label` and `compare_app_labels` are read-only.
+`tosdr_grade`, `document_history`, `app_label`, `compare_app_labels` and `find_documents` are read-only.
 
 The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
 the HTTP API. `--allow-private` (or `CLAUSE_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model
@@ -760,6 +762,9 @@ uv run clause serve            # http://127.0.0.1:8000, interactive docs at /doc
   `check=true` adds `policy` and `mismatches` as `--check` does and counts toward the rate limit for
   analyses; the developer chooses the policy link, so a non-public one is not fetched and comes back as
   `policy: {"status": "error", "reason": "url_not_allowed"}`.
+- `GET /v1/find?url=…&doc_type=both|privacy|terms`: the [`clause find`](#finding-a-sites-documents)
+  report, with the same header and address guard. No model runs, so it counts only toward the general
+  request limit.
 
 ```bash
 curl -H 'X-Clause-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
