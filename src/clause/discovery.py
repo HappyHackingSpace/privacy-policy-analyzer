@@ -303,7 +303,7 @@ def _fetch_sitemap_urls(
     else:
         for loc in locs:
             u = (loc.text or "").strip()
-            if u and _is_document_like(u, profile):
+            if u and _is_document_like(_path_part(u), profile):
                 urls.append(u)
                 if len(urls) >= max_urls:
                     break
@@ -313,6 +313,12 @@ def _fetch_sitemap_urls(
             seen.add(u)
             uniq.append(u)
     return uniq
+
+
+def _path_part(url: str) -> str:
+    """Path and query of ``url``: on "data-protection.example" the hostname would make every link match."""
+    parts = urlsplit(url)
+    return f"{parts.path}?{parts.query}"
 
 
 def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
@@ -370,10 +376,10 @@ def _collect_link_candidates(
         anchor_text = (a.get_text(strip=True) or "").lower()
 
         # select candidates based on privacy-likeness or priority instead of just any link
-        url_priority = _get_url_priority(full_url, profile)
+        url_priority = _get_url_priority(_path_part(full_url), profile)
         anchor_priority = _get_url_priority(anchor_text, profile)
         if (
-            _is_document_like(full_url, profile)
+            _is_document_like(_path_part(full_url), profile)
             or _is_document_like(anchor_text, profile)
             or url_priority < _NO_MATCH_PRIORITY
             or anchor_priority < _NO_MATCH_PRIORITY
@@ -419,7 +425,7 @@ def _score_candidate(
     # Only a label counts ("Privacy Policy", "Gizlilik Politikası"): a card whose text says
     # "a privacy-first platform" (github.com's homepage) is not a link to a policy.
     label = anchor_lower if len(anchor_lower.split()) <= _MAX_LABEL_WORDS else ""
-    priority = min(_get_url_priority(url, profile), _get_url_priority(label, profile))
+    priority = min(_get_url_priority(_path_part(url), profile), _get_url_priority(label, profile))
     # A reCAPTCHA notice links "Google Privacy Policy" on many sites; it is not the site's own.
     off_site = int(
         site is not None

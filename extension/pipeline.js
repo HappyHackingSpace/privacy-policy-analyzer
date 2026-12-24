@@ -340,15 +340,21 @@ export function urlPriority(url, profile) {
   return idx < 0 ? NO_MATCH : idx;
 }
 
-/** [offSite, priority, anchorBonus], lower is better, as discovery._score_candidate. */
+/** Path and query of a URL, as discovery._path_part: a hostname like "data-protection.example" says nothing. */
+export function pathPart(url) {
+  const u = new URL(url);
+  return `${u.pathname}?${u.search.slice(1)}`;
+}
+
 const MAX_LABEL_WORDS = 8;
 
+/** [offSite, priority, anchorBonus], lower is better, as discovery._score_candidate. */
 export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
   const a = String(anchor || "").toLowerCase();
   // As discovery._score_candidate: only a short label counts, not a card's description.
   const label = a.split(/\s+/).filter(Boolean).length <= MAX_LABEL_WORDS ? a : "";
   const bonus = profile.keywords.includes(a.trim()) ? -2 : profile.keywords.some((k) => a.includes(k)) ? -1 : 0;
-  return [isSameSite(url) ? 0 : 1, Math.min(urlPriority(url, profile), urlPriority(label, profile)), bonus];
+  return [isSameSite(url) ? 0 : 1, Math.min(urlPriority(pathPart(url), profile), urlPriority(label, profile)), bonus];
 }
 
 /**
@@ -360,9 +366,9 @@ export function rankCandidates(links, profile, isSameSite = () => true) {
   for (const { url, text } of links) {
     const anchor = String(text || "").toLowerCase();
     const relevant =
-      isDocumentLike(url, profile) ||
+      isDocumentLike(pathPart(url), profile) ||
       isDocumentLike(anchor, profile) ||
-      urlPriority(url, profile) < NO_MATCH ||
+      urlPriority(pathPart(url), profile) < NO_MATCH ||
       urlPriority(anchor, profile) < NO_MATCH;
     if (!relevant) continue;
     const existing = best.get(url);

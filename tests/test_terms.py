@@ -175,3 +175,9 @@ def test_a_card_that_mentions_privacy_is_not_a_policy_link():
     )
     candidates = _collect_link_candidates(page, "https://github.com/", profile=get_profile("privacy"))
     assert candidates[0][0].endswith("github-general-privacy-statement")
+
+
+def test_a_cue_word_in_the_hostname_does_not_make_every_link_a_candidate():
+    page = '<a href="/about">About</a><a href="/legal/privacy">x</a>'
+    candidates = _collect_link_candidates(page, "https://data-protection.example/", profile=get_profile("privacy"))
+    assert [url for url, _ in candidates] == ["https://data-protection.example/legal/privacy"]

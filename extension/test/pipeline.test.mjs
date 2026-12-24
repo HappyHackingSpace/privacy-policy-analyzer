@@ -162,3 +162,14 @@ test("a card that mentions privacy is not a policy link", () => {
   );
   assert.ok(ranked[0].url.endsWith("github-general-privacy-statement"));
 });
+
+test("a cue word in the hostname does not make every link a candidate", () => {
+  const links = [
+    { url: "https://data-protection.example/about", text: "About" },
+    { url: "https://data-protection.example/legal/privacy", text: "x" },
+  ];
+  assert.deepEqual(
+    rankCandidates(links, shared.discovery.privacy).map((c) => c.url),
+    ["https://data-protection.example/legal/privacy"],
+  );
+});
