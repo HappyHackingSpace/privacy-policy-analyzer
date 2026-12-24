@@ -169,6 +169,14 @@ def parse_google_play(html: str) -> dict[str, Any]:
     return {"sections": sections, "security": security}
 
 
+def _parsed(parse: Any, html: str | None) -> dict[str, Any] | None:
+    # The page structure is the store's to change: one that no longer parses is unavailable, not a crash.
+    try:
+        return parse(html) if html else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def store_label(url: str) -> dict[str, Any]:
     """Fetch and read an app's privacy label from its App Store or Google Play page.
 
@@ -190,11 +198,11 @@ def store_label(url: str) -> dict[str, Any]:
         # en-US titles, so the category names match the rest of the report.
         page = f"https://apps.apple.com/us/app/id{app_id}?l=en-US"
         html = _fetch_text(page, timeout=_STORE_TIMEOUT)
-        label = parse_app_store(html) if html else None
+        label = _parsed(parse_app_store, html)
     else:
         page = f"https://play.google.com/store/apps/datasafety?id={app_id}&hl=en&gl=US"
         html = _fetch_text(page, timeout=_STORE_TIMEOUT)
-        label = parse_google_play(html) if html else None
+        label = _parsed(parse_google_play, html)
         details = _fetch_text(
             f"https://play.google.com/store/apps/details?id={app_id}&hl=en&gl=US",
             timeout=_STORE_TIMEOUT,
@@ -427,13 +435,19 @@ _CELL_TEXT = {
 }
 
 
-def _compare_main(urls: tuple[str, ...], as_json: bool) -> None:
+def _one_link_per_app(urls: tuple[str, ...]) -> list[str]:
+    """The first link to each app: different links to one app would otherwise be two columns."""
+    first: dict[tuple[str, str], str] = {}
     for url in urls:
         try:
-            parse_store_url(url)
+            first.setdefault(parse_store_url(url), url)
         except ValueError as e:
             raise click.BadParameter(f"{url}: {e}", param_hint="URL") from None
-    labels = map_bounded(store_label, list(dict.fromkeys(urls)), 4)
+    return list(first.values())
+
+
+def _compare_main(urls: list[str], as_json: bool) -> None:
+    labels = map_bounded(store_label, urls, 4)
     try:
         comparison = compare_labels(labels)
     except ValueError as e:
@@ -480,12 +494,13 @@ def main(
 
     With several links from one store, line up what each app declares per data category.
     """
-    if len(set(urls)) > 1:
+    apps = _one_link_per_app(urls)
+    if len(apps) > 1:
         if check:
             raise click.UsageError("--check takes one app link")
-        _compare_main(urls, as_json)
+        _compare_main(apps, as_json)
         return
-    url = urls[0]
+    url = apps[0]
     try:
         report = store_label(url)
     except ValueError as e:

@@ -448,3 +448,22 @@ def test_cli_lines_up_several_apps(monkeypatch):
     assert lines[2].split() == ["Contact", "Info", "-", "linked"]
     assert CliRunner().invoke(cli, ["app", *labels, "--check"]).exit_code == 2
     assert CliRunner().invoke(cli, ["app", *labels, "https://example.com/"]).exit_code == 2
+
+
+def test_two_links_to_one_app_show_its_label_once(monkeypatch):
+    fetched = _serve(monkeypatch, {"https://apps.apple.com/": APPLE})
+    out = CliRunner().invoke(
+        cli, ["app", "https://apps.apple.com/us/app/example-notes/id123456", "https://apps.apple.com/app/id123456", "--json"]
+    )
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.output)["app_id"] == "123456"
+    assert len(fetched) == 1
+
+
+def test_a_page_that_does_not_parse_is_unavailable_not_a_crash(monkeypatch):
+    broken = APPLE.replace('"title": "Location"', '"name": "Location"')
+    _serve(monkeypatch, {"https://apps.apple.com/us/app/id1?": broken, "https://apps.apple.com/us/app/id2?": APPLE})
+    assert stores.store_label("https://apps.apple.com/us/app/id1")["status"] == "unavailable"
+    out = CliRunner().invoke(cli, ["app", "https://apps.apple.com/us/app/id1", "https://apps.apple.com/us/app/id2"])
+    assert out.exit_code == 0, out.output
+    assert "Not read: https://apps.apple.com/us/app/id1?l=en-US" in out.output
