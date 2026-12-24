@@ -71,7 +71,7 @@ def test_analyze_adds_third_parties_to_privacy_reports(monkeypatch):
     )
     reply = {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}}
     monkeypatch.setattr(
-        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply)
+        analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None, language=None: dict(reply)
     )
     result = analysis.analyze("https://www.example.com", model="m")
     assert result.aggregate["third_parties"]["not_named"] == ["Hotjar"]

@@ -50,8 +50,8 @@ def content_hash(text: str) -> str:
 _PROMPT_REVISION = "2"
 
 
-def _prompt_version(doc_type: str, laws: tuple[str, ...]) -> str:
-    template = _PROMPT_REVISION + SYSTEM_SCORER + build_user_prompt("", doc_type=doc_type, laws=laws)
+def _prompt_version(doc_type: str, laws: tuple[str, ...], language: str | None = None) -> str:
+    template = _PROMPT_REVISION + SYSTEM_SCORER + build_user_prompt("", doc_type=doc_type, laws=laws, language=language)
     return hashlib.sha256(template.encode("utf-8")).hexdigest()[:16]
 
 
@@ -117,10 +117,11 @@ class AnalysisCache:
         chunk_overlap: int,
         max_chunks: int,
         laws: tuple[str, ...] = DEFAULT_LAWS,
+        language: str | None = None,
     ) -> str:
-        # The laws reach the key through the prompt, so the default key is what it always was.
+        # The laws and language reach the key through the prompt, so the default key is what it always was.
         params = json.dumps(
-            [doc_type, model, _prompt_version(doc_type, laws), chunk_size, chunk_overlap, max_chunks]
+            [doc_type, model, _prompt_version(doc_type, laws, language), chunk_size, chunk_overlap, max_chunks]
         )
         return f"results:{digest}:{hashlib.sha256(params.encode()).hexdigest()[:16]}"
 

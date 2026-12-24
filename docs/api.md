@@ -48,10 +48,12 @@ else:
 
 `analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
 fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site",
-laws=("gdpr", "ccpa"))` returns an
+laws=("gdpr", "ccpa"), language=None)` returns an
 `AnalysisResult`. It raises `FetchError` (`fetch_failed`; `not_found` when a site's homepage links no such
 document, rather than grading the homepage; or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
-`no_valid_scores`, or `reply_limit` when every reply hit `CLAUSE_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`, `source`, or law.
+`no_valid_scores`, or `reply_limit` when every reply hit `CLAUSE_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`, `source`, or law, or a
+`language` that is not a language name. `language` (`"Turkish"`, `"pt-BR"`) sets the language of the
+model's rationales, red flags and notes; quotes stay in the document's language.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
 `fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
@@ -93,6 +95,9 @@ python -m clause [OPTIONS] [URL]
 - `--law gdpr|ccpa|lgpd|dpdp|none`
   Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`; `none`
   reports none and cannot be combined with a law.
+- `--lang LANGUAGE`
+  Language for the rationales, red flags and recommendations (`Turkish`, `pt-BR`). Quotes, clause names
+  and category labels are not translated. Letters only, up to four words and 40 characters.
 - `--tosdr`
   Add the site's ToS;DR community grade (sends only the domain to `api.tosdr.org`).
 - `--json`
@@ -687,8 +692,8 @@ be found or fetched, or the model's reply hit the token limit (`reply_limit`).
 `clause mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
 the `mcp` extra). Tools:
 
-- `analyze_document(url, doc_type="privacy", report="detailed", source="site", laws=None)`: the same report as the
-  CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not
+- `analyze_document(url, doc_type="privacy", report="detailed", source="site", laws=None, language=None)`: the
+  same report as the CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not
   found, no usable scores) come back as tool errors with a readable message.
 - `ask_document(url, question, doc_type="privacy", source="site")`: the [`clause ask`](#asking-a-question)
   answer, with verified quotes, or `found: false` when the document does not back an answer.
@@ -745,9 +750,10 @@ uv run clause serve            # http://127.0.0.1:8000, interactive docs at /doc
   changes the host's badge. It never starts an
   analysis, so it needs no `X-Clause-Client` header and an `<img>` tag cannot spend model tokens. Cached
   by clients for an hour.
-- `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false&law=…`:
+- `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false&law=…&lang=…`:
   returns the same JSON as the CLI. `law` is `gdpr`, `ccpa`, `lgpd`, `dpdp` or `none`, repeatable, default `gdpr`
-  and `ccpa`. Send an `X-Clause-Client` header with any value.
+  and `ccpa`. `lang` works like `--lang`; anything but a language name is refused with 422. Send an
+  `X-Clause-Client` header with any value.
 - `POST /v1/ask` with a JSON body `{"url": …, "q": …, "doc_type": "privacy" | "terms"}`: the
   [`clause ask`](#asking-a-question) answer, with the same header, guards, and errors. The question goes in
   the body rather than the URL because access logs record URLs. It is at most 500 characters, and every

@@ -42,7 +42,7 @@ def _stub(monkeypatch, text):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type, laws=None: {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}},
+        lambda chunk, model, doc_type, laws=None, language=None: {"scores": {k: 7 for k in clause.SCORING_WEIGHTS}, "rationales": {}},
     )
 
 
@@ -124,7 +124,7 @@ def _stub_clauses(monkeypatch, text, clauses):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type, laws=None: {
+        lambda chunk, model, doc_type, laws=None, language=None: {
             "scores": {k: 7 for k in clause.SCORING_WEIGHTS},
             "rationales": {},
             "clauses": clauses,

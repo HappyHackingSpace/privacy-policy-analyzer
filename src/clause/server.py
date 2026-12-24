@@ -31,6 +31,7 @@ from clause.find import find_documents
 from clause.history import document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
+from clause.prompts import normalize_language
 from clause.questions import ask
 from clause.stores import check_policy, parse_store_url, store_label
 from clause.tosdr import lookup_tosdr
@@ -138,6 +139,9 @@ def create_app(
         law: list[Literal["gdpr", "ccpa", "lgpd", "dpdp", "none"]] | None = Query(
             None, description="Privacy notice checklist to report; repeat for several (default: gdpr and ccpa)"
         ),
+        lang: str | None = Query(
+            None, max_length=40, description="Language for rationales, red flags and notes, such as Turkish; quotes stay as written"
+        ),
         client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
     ) -> dict[str, Any]:
         if not client_header:
@@ -153,6 +157,10 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if law and "none" in law and len(set(law)) > 1:
             raise HTTPException(status_code=422, detail="law=none cannot be combined with a law")
+        try:
+            language = normalize_language(lang)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         def on_progress(event: str, payload: dict[str, Any]) -> None:
             # Spend a rate-limit token only when the LLM is actually about to run.
@@ -168,6 +176,7 @@ def create_app(
                 cache=cache,
                 on_progress=on_progress,
                 laws=DEFAULT_LAWS if law is None else [x for x in law if x != "none"],
+                language=language,
             )
         except _RateLimited:
             raise HTTPException(status_code=429, detail="rate limit exceeded; try again later") from None

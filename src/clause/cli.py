@@ -25,7 +25,16 @@ from clause.disclosures import CHECKLISTS, DEFAULT_LAWS, normalize_laws
 from clause.discovery import DOC_TYPES
 from clause.htmlreport import render_html
 from clause.models import AnalyzerError
+from clause.prompts import normalize_language
 from clause.tosdr import lookup_tosdr
+
+
+def _language_option(ctx: click.Context, param: click.Parameter, value: str | None) -> str | None:
+    try:
+        return normalize_language(value)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc)) from exc
+
 
 
 @click.command()
@@ -46,6 +55,13 @@ from clause.tosdr import lookup_tosdr
     type=click.Choice([*CHECKLISTS, "none"]),
     help="Privacy notice checklist to report; repeat for several. Replaces the default (gdpr and ccpa); none skips them.",
 )
+@click.option(
+    "--lang",
+    "language",
+    default=None,
+    callback=_language_option,
+    help="Write rationales, red flags and notes in this language (for example Turkish or pt-BR); quotes stay as written.",
+)
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
 @click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $CLAUSE_CACHE_DIR or ~/.cache/clause).")
@@ -64,6 +80,7 @@ def main(
     fetch_method: str,
     source: str,
     laws: tuple[str, ...],
+    language: str | None,
     no_discover: bool,
     no_cache: bool,
     cache_dir: str | None,
@@ -168,6 +185,7 @@ def main(
                 cache=cache,
                 source=source,
                 laws=chosen_laws,
+                language=language,
             )
         except AnalyzerError as exc:
             return dt, None, exc

@@ -98,7 +98,7 @@ def test_rubric_echoes_are_dropped_from_flags_and_notes(monkeypatch):
     monkeypatch.setattr(
         analysis,
         "analyze_chunk_json",
-        lambda chunk, model, doc_type, laws=None: {
+        lambda chunk, model, doc_type, laws=None, language=None: {
             "scores": {k: 5 for k in clause.SCORING_WEIGHTS},
             "rationales": {},
             # first two are copied from the rubric (seen from llama3.2 in practice)

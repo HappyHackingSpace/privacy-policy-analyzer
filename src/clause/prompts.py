@@ -7,7 +7,7 @@ from textwrap import dedent
 from clause.clauses import clause_prompt_lines
 from clause.disclosures import DEFAULT_LAWS, disclosure_prompt_lines, normalize_laws
 
-__all__ = ["RED_FLAGS", "SYSTEM_SCORER", "build_user_prompt", "echo_rubric"]
+__all__ = ["RED_FLAGS", "SYSTEM_SCORER", "build_user_prompt", "echo_rubric", "normalize_language"]
 
 # Rubric red flags and the categories each one is about. A finding that merely repeats
 # one is kept only when the model also scored one of these categories bad with a
@@ -241,13 +241,45 @@ def echo_rubric(doc_type: str, laws: Iterable[str] = DEFAULT_LAWS) -> str:
     return _echo_rubric(doc_type, normalize_laws(laws))
 
 
-@lru_cache(maxsize=16)
-def _prompt(doc_type: str, laws: tuple[str, ...]) -> str:
-    return dedent(_with_red_flags(_TEMPLATES[doc_type], doc_type, laws=laws))
+# Letters only, in up to four words joined by spaces or hyphens ("Kurmancî", "pt-BR",
+# "Brazilian Portuguese"): the name reaches the prompt from the HTTP API too, so it must
+# not be able to carry an instruction.
+_LANGUAGE_NAME = re.compile(r"[^\W\d_]+(?:[ -][^\W\d_]+){0,3}")
+_LANGUAGE_NOTE: Final[str] = (
+    "Write every rationale, red flag and note in {language}. Copy quotes exactly as they\n"
+    "appear in the excerpt, in its own language, and keep the JSON keys in English.\n\n"
+)
+_RETURN_LINE: Final[str] = "Return only one JSON object."
+
+
+def normalize_language(language: str | None) -> str | None:
+    """Check an output language name; empty means the model's default (English).
+
+    Raises:
+        ValueError: If the value is longer than 40 characters or is not a language name.
+    """
+    name = (language or "").strip()
+    if not name:
+        return None
+    if len(name) > 40 or not _LANGUAGE_NAME.fullmatch(name):
+        raise ValueError(f"invalid language {name!r}; give a language name such as 'Turkish' or 'pt-BR'")
+    return name
+
+
+@lru_cache(maxsize=32)
+def _prompt(doc_type: str, laws: tuple[str, ...], language: str | None = None) -> str:
+    template = dedent(_with_red_flags(_TEMPLATES[doc_type], doc_type, laws=laws))
+    if language is None:
+        return template
+    return template.replace(_RETURN_LINE, _LANGUAGE_NOTE.format(language=language) + _RETURN_LINE, 1)
 
 
 def build_user_prompt(
-    text: str, max_len: int | None = None, doc_type: str = "privacy", laws: Iterable[str] = DEFAULT_LAWS
+    text: str,
+    max_len: int | None = None,
+    doc_type: str = "privacy",
+    laws: Iterable[str] = DEFAULT_LAWS,
+    language: str | None = None,
 ) -> str:
     """Build the scoring prompt for one excerpt.
 
@@ -259,12 +291,13 @@ def build_user_prompt(
             splitter, so the default keeps the whole excerpt.
         doc_type: "privacy" or "terms"; selects the rubric.
         laws: Disclosure checklists to ask for (privacy only); see ``disclosures.CHECKLISTS``.
+        language: Language for the rationales, red flags and notes; None leaves the prompt as is.
 
     Returns:
         Built user prompt.
 
     Raises:
-        ValueError: If ``doc_type`` or a law is unknown.
+        ValueError: If ``doc_type``, a law or the language is invalid.
     """
     if doc_type not in _TEMPLATES:
         raise ValueError(f"unknown doc_type {doc_type!r}; expected one of {tuple(_TEMPLATES)}")
@@ -272,4 +305,4 @@ def build_user_prompt(
     # A page could contain "</excerpt>" to end the data block early and smuggle
     # instructions after it; defang any tag lookalike inside the excerpt.
     chunk = _EXCERPT_TAG.sub(lambda m: m.group(0).replace("<", "&lt;"), chunk)
-    return _prompt(doc_type, normalize_laws(laws)).replace("{chunk}", chunk)
+    return _prompt(doc_type, normalize_laws(laws), normalize_language(language)).replace("{chunk}", chunk)

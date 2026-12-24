@@ -134,6 +134,11 @@ CLI flags that control analysis:
 - `--law {gdpr|ccpa|lgpd|dpdp|none}`  
   Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`.
 
+- `--lang LANGUAGE`  
+  Write the rationales, red flags and recommendations in this language, for example `--lang Turkish` or
+  `--lang pt-BR`. Quotes stay in the document's own language, so they are still checked against its text.
+  Clause names and category labels stay in English. Each language has its own cache entry.
+
 - `--no-cache`, `--cache-dir DIR`  
   Skip or relocate the content-hash cache (unchanged policies are not re-sent to the model).
 
