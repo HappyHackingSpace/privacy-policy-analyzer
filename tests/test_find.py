@@ -61,3 +61,17 @@ def test_cli_text_marks_missing_documents(monkeypatch):
     lines = out.output.splitlines()
     assert out.output.count("not found") == 4
     assert [lines[0], lines[3]] == ["https://e.com", "https://f.com"]
+
+
+def test_both_documents_are_looked_up_at_once(monkeypatch):
+    import time
+
+    def resolve(url, doc_type="privacy"):
+        time.sleep(0.3)
+        return (f"{url}/{doc_type}", url)
+
+    monkeypatch.setattr(find, "resolve_document_url", resolve)
+    start = time.monotonic()
+    report = find.find_documents("https://e.com")
+    assert list(report["documents"]) == ["privacy", "terms"]
+    assert time.monotonic() - start < 0.55  # one after the other takes 0.6 s
