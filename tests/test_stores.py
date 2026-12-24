@@ -1,12 +1,14 @@
 """App store privacy labels, read from trimmed store pages (no network access needed)."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
 
 from clause import stores
 from clause.cli import run as cli
+from clause.models import FetchError
 
 
 def _apple_page(privacy_types):
@@ -234,3 +236,151 @@ def test_cli_refuses_a_link_that_is_not_an_app_page():
     out = CliRunner().invoke(cli, ["app", "https://example.com/"])
     assert out.exit_code == 2
     assert "not an App Store or Google Play app link" in out.output
+
+
+ADS = {
+    "key": "shares_for_targeted_ads",
+    "label": "Shares data for targeted ads",
+    "evidence": "We share data with ad partners.",
+}
+SELLS = {
+    "key": "sells_personal_data",
+    "label": "Sells your personal data",
+    "evidence": "We sell personal information.",
+}
+LOCATION = {
+    "key": "collects_precise_location",
+    "label": "Collects precise location",
+    "evidence": "We collect your GPS location.",
+}
+AI = {
+    "key": "trains_ai_on_user_data",
+    "label": "Trains AI on your data",
+    "evidence": "We train models on your data.",
+}
+
+
+def _keys(mismatches):
+    return [m["key"] for m in mismatches]
+
+
+def test_app_store_label_that_declares_tracking_and_location_matches_the_policy():
+    label = {"store": "app_store", **stores.parse_app_store(APPLE)}
+    assert stores.label_mismatches(label, [ADS, SELLS, LOCATION, AI]) == []
+
+
+def test_app_store_label_without_tracking_or_location_is_flagged():
+    label = {
+        "store": "app_store",
+        "sections": {
+            "not_linked": [
+                {"category": "Contact Info", "purposes": ["App Functionality"]}
+            ]
+        },
+    }
+    mismatches = stores.label_mismatches(label, [ADS, SELLS, LOCATION, AI])
+    assert _keys(mismatches) == [
+        "shares_for_targeted_ads",
+        "sells_personal_data",
+        "collects_precise_location",
+    ]
+    assert mismatches[0] == {
+        **ADS,
+        "store_label": "no data used to track you or for third-party advertising",
+    }
+
+
+def test_play_label_that_shares_nothing_is_flagged_against_ad_sharing_and_sales():
+    label = {"store": "google_play", **stores.parse_google_play(PLAY_NOTHING_SHARED)}
+    mismatches = stores.label_mismatches(label, [ADS, SELLS, LOCATION])
+    assert _keys(mismatches) == [
+        "shares_for_targeted_ads",
+        "sells_personal_data",
+        "collects_precise_location",
+    ]
+    assert {m["store_label"] for m in mismatches[:2]} == {
+        "no data shared with third parties"
+    }
+
+
+def test_play_label_sharing_for_ads_but_only_approximate_location():
+    label = {"store": "google_play", **stores.parse_google_play(PLAY)}
+    mismatches = stores.label_mismatches(label, [ADS, SELLS, LOCATION])
+    assert mismatches == [{**LOCATION, "store_label": "no precise location collected"}]
+
+
+def test_a_section_the_page_did_not_show_is_not_read_as_none():
+    label = {"store": "google_play", "sections": {"collected": []}}
+    assert _keys(stores.label_mismatches(label, [ADS, SELLS, LOCATION])) == [
+        "collects_precise_location"
+    ]
+
+
+def _fake_analyze(monkeypatch, clauses, error=None):
+    calls = []
+
+    def fake(url, **kwargs):
+        calls.append((url, kwargs))
+        if error:
+            raise error
+        return SimpleNamespace(
+            resolved_url=url, aggregate={"grade": "D", "clauses": clauses}
+        )
+
+    monkeypatch.setattr(stores, "analyze", fake)
+    return calls
+
+
+def test_check_analyzes_the_linked_policy_as_is(monkeypatch):
+    calls = _fake_analyze(monkeypatch, [ADS])
+    label = {
+        "store": "google_play",
+        "policy_url": "https://notes.example/privacy",
+        **stores.parse_google_play(PLAY_NOTHING_SHARED),
+    }
+    report = stores.check_policy(label, model="m")
+    assert calls[0][0] == "https://notes.example/privacy"
+    assert calls[0][1]["discover"] is False and calls[0][1]["doc_type"] == "privacy"
+    assert report["policy"]["grade"] == "D"
+    assert _keys(report["mismatches"]) == ["shares_for_targeted_ads"]
+
+
+def test_check_without_a_policy_link_or_with_a_failed_fetch(monkeypatch):
+    _fake_analyze(monkeypatch, [], error=FetchError("fetch_failed", "no text"))
+    assert stores.check_policy(
+        {"store": "app_store", "sections": {}, "policy_url": None}, model="m"
+    )["policy"] == {
+        "status": "error",
+        "reason": "no_policy_link",
+    }
+    report = stores.check_policy(
+        {"store": "app_store", "sections": {}, "policy_url": "https://x.example/p"},
+        model="m",
+    )
+    assert report["policy"] == {
+        "url": "https://x.example/p",
+        "status": "error",
+        "reason": "fetch_failed",
+    }
+    assert report["mismatches"] == []
+
+
+def test_cli_check_prints_the_quote_and_what_the_label_says(monkeypatch, tmp_path):
+    _serve(
+        monkeypatch,
+        {
+            "https://play.google.com/store/apps/datasafety": PLAY_NOTHING_SHARED,
+            "https://play.google.com/store/apps/details": PLAY_DETAILS,
+        },
+    )
+    _fake_analyze(monkeypatch, [SELLS])
+    url = "https://play.google.com/store/apps/details?id=com.example.notes"
+    out = CliRunner().invoke(
+        cli, ["app", url, "--check", "--model", "m", "--cache-dir", str(tmp_path)]
+    )
+    assert out.exit_code == 0, out.output
+    assert (
+        'Policy: Sells your personal data: "We sell personal information."'
+        in out.output
+    )
+    assert "Label: no data shared with third parties" in out.output
