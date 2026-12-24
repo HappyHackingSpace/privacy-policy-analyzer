@@ -23,6 +23,7 @@ from clause.cache import AnalysisCache
 from clause.discovery import DOC_TYPES
 from clause.models import AnalyzerError
 from clause.parallel import map_bounded
+from clause.stores import label_lines, parse_store_url, store_label
 
 __all__ = ["change_entry", "render_atom", "watch_sites"]
 
@@ -65,7 +66,41 @@ def change_entry(site: str, result_dict: dict[str, Any], *, include_minor: bool 
     }
 
 
+def label_change_entry(site: str, cache: AnalysisCache) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """(change entry, error) for an app's store label; the first run only records it."""
+    label = store_label(site)
+    if label["status"] != "ok":
+        return None, {"site": site, "doc_type": "app_label", "status": "error", "reason": "store_unavailable"}
+    lines = label_lines(label)
+    previous = cache.get_snapshot(label["url"], "app_label")
+    cache.set_snapshot(label["url"], "app_label", {"lines": lines})
+    if previous is None:
+        return None, None
+    added = [line for line in lines if line not in previous["lines"]]
+    removed = [line for line in previous["lines"] if line not in lines]
+    if not added and not removed:
+        return None, None
+    return {
+        "site": site,
+        "doc_type": "app_label",
+        "name": label["name"],
+        "document_url": label["url"],
+        "grade": None,
+        "previous_grade": None,
+        "added_count": len(added),
+        "removed_count": len(removed),
+        "added": added[:_LISTED],
+        "removed": removed[:_LISTED],
+        "clauses_added": [],
+        "clauses_removed": [],
+        "seen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }, None
+
+
 def _title(entry: dict[str, Any]) -> str:
+    if entry["doc_type"] == "app_label":
+        name = entry.get("name") or entry["site"]
+        return f"{name} store label changed: +{entry['added_count']} / -{entry['removed_count']} entries"
     grade = entry["grade"] or "?"
     if entry["previous_grade"] and entry["previous_grade"] != grade:
         grade = f"{entry['previous_grade']} to {grade}"
@@ -115,6 +150,14 @@ def _update_feed(path: Path, new: list[dict[str, Any]]) -> None:
     path.write_text(render_atom(entries))
 
 
+def _is_store_link(site: str) -> bool:
+    try:
+        parse_store_url(site)
+    except ValueError:
+        return False
+    return True
+
+
 def _site_key(site: str) -> str:
     parts = urlsplit(site if "://" in site else f"https://{site}")
     return f"{parts.scheme.lower()}://{parts.netloc.lower()}{parts.path.rstrip('/')}?{parts.query}"
@@ -134,6 +177,8 @@ def watch_sites(
     def check(item: tuple[str, str]) -> tuple[dict | None, dict | None]:
         site, doc_type = item
         try:
+            if doc_type == "app_label":
+                return label_change_entry(site, cache)
             result = analyze(site, doc_type=doc_type, model=model, cache=cache)
         except AnalyzerError as exc:
             return None, {"site": site, "doc_type": doc_type, **exc.to_dict()}
@@ -150,7 +195,9 @@ def watch_sites(
     for site in sites:
         first.setdefault(_site_key(site), site)
     unique = list(first.values())
-    outcomes = map_bounded(check, [(site, dt) for site in unique for dt in doc_types], jobs)
+    # An app store link is watched for label changes: its documents are the store's, not the app's.
+    items = [(site, "app_label") if _is_store_link(site) else (site, dt) for site in unique for dt in doc_types]
+    outcomes = map_bounded(check, list(dict.fromkeys(items)), jobs)
     entries = [entry for entry, _ in outcomes if entry]
     errors = [error for _, error in outcomes if error]
     return entries, errors
@@ -200,7 +247,10 @@ def main(
     cache_dir: str | None,
     jobs: int,
 ) -> None:
-    """Re-check the sites in SITES_FILE (one per line, # comments) and report changed policies."""
+    """Re-check the sites in SITES_FILE (one per line, # comments) and report changed policies.
+
+    App Store and Google Play app links are checked for changes to the app's privacy label.
+    """
     sites = [
         s
         for line in Path(sites_file).read_text().splitlines()

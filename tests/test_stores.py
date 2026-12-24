@@ -384,3 +384,14 @@ def test_cli_check_prints_the_quote_and_what_the_label_says(monkeypatch, tmp_pat
         in out.output
     )
     assert "Label: no data shared with third parties" in out.output
+
+
+def test_label_lines_name_each_declared_item_with_its_section():
+    apple = {"store": "app_store", **stores.parse_app_store(APPLE)}
+    assert stores.label_lines(apple) == [
+        "Data used to track you: Identifiers",
+        "Data linked to you: Location (Third-Party Advertising, App Functionality)",
+        "Data linked to you: Contact Info (App Functionality)",
+    ]
+    play = {"store": "google_play", **stores.parse_google_play(PLAY_NOTHING_SHARED)}
+    assert stores.label_lines(play) == ["Data shared with third parties: none", "Data collected: none"]

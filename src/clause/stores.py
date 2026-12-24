@@ -225,6 +225,25 @@ _SECTION_TITLES = {
 }
 
 
+def label_lines(report: dict[str, Any]) -> list[str]:
+    """One self-contained line per declared item, such as "Data collected: Location: Precise location (Analytics)".
+
+    Comparing these between two runs shows what a developer added to or removed from the label.
+    """
+    lines = []
+    for key, cats in report["sections"].items():
+        title = _SECTION_TITLES.get(key, key)
+        if not cats:
+            lines.append(f"{title}: none")
+        for cat in cats:
+            items = cat.get("data_types") or [cat]
+            for item in items:
+                what = f"{cat['category']}: {item['name']}" if "data_types" in cat else cat["category"]
+                why = f" ({', '.join(item['purposes'])})" if item["purposes"] else ""
+                lines.append(f"{title}: {what}{why}")
+    return lines
+
+
 def format_label(report: dict[str, Any]) -> list[str]:
     """Plain-text lines for a store label report."""
     lines = []

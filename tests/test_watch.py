@@ -259,3 +259,43 @@ def test_feed_entries_stored_before_clause_tracking_still_render(tmp_path):
         "seen_at": "2026-12-01T00:00:00+00:00",
     }
     assert "<entry>" in watch.render_atom([old])
+
+
+def _label(collected):
+    return {
+        "status": "ok",
+        "store": "google_play",
+        "app_id": "com.example.notes",
+        "url": "https://play.google.com/store/apps/datasafety?id=com.example.notes&hl=en&gl=US",
+        "name": "Example Notes",
+        "policy_url": None,
+        "sections": {
+            "shared": [],
+            "collected": [{"category": "Personal info", "data_types": collected}],
+        },
+        "security": [],
+    }
+
+
+EMAIL = {"name": "Email address", "optional": False, "purposes": ["Account management"]}
+LOCATION = {"name": "Precise location", "optional": False, "purposes": ["Advertising or marketing"]}
+
+
+def test_store_links_are_watched_for_label_changes(monkeypatch, tmp_path):
+    labels = iter([_label([EMAIL]), _label([EMAIL]), _label([LOCATION]), {"status": "unavailable"}])
+    monkeypatch.setattr(watch, "store_label", lambda url: next(labels))
+    monkeypatch.setattr(watch, "analyze", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("not a site")))
+    cache = clause.AnalysisCache(tmp_path / "c")
+    app = "https://play.google.com/store/apps/details?id=com.example.notes"
+    for _ in range(2):  # first sight, then unchanged
+        assert watch.watch_sites([app], ["privacy", "terms"], cache=cache) == ([], [])
+    (entry,), errors = watch.watch_sites([app], ["privacy", "terms"], cache=cache)
+    assert errors == []
+    assert entry["doc_type"] == "app_label" and entry["name"] == "Example Notes"
+    assert entry["added"] == ["Data collected: Personal info: Precise location (Advertising or marketing)"]
+    assert entry["removed"] == ["Data collected: Personal info: Email address (Account management)"]
+    assert watch._title(entry) == "Example Notes store label changed: +1 / -1 entries"
+    # An unreadable store page is an error and keeps the stored label.
+    entries, (error,) = watch.watch_sites([app], ["privacy"], cache=cache)
+    assert entries == [] and error["reason"] == "store_unavailable"
+    assert cache.get_snapshot(_label([])["url"], "app_label")["lines"][-1].endswith("(Advertising or marketing)")
