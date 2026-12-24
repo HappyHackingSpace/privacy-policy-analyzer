@@ -17,7 +17,7 @@ provides guidelines and information for contributors.
 
 ### Prerequisites
 
-- Python 3.10.11 or higher
+- Python 3.11.5 or higher
 - Git
 - uv (recommended) or pip
 - OpenAI API key (for testing)

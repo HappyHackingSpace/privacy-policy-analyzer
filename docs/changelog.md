@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PPA_*` ones are no longer read.
 - The cache moved to `~/.cache/clause`; the old `~/.cache/privacy-policy-analyzer` can be deleted.
 - The HTTP API's client header is now `X-Clause-Client`, so update the extension and server together.
+- Clause needs Python 3.11.5 or newer: 3.10 is past end of life, and patched filelock and soupsieve
+  releases no longer support it.
 
 ### Added
 - Named clauses for ID or face-scan checks (`requires_id_or_face_scan`) and ad-blocker bans (`bans_ad_blockers`).

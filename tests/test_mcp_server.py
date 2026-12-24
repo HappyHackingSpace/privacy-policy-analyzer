@@ -1,4 +1,4 @@
-"""MCP server tools (analysis stubbed). Needs the [mcp] extra, so Python 3.11+."""
+"""MCP server tools (analysis stubbed). Needs the [mcp] extra."""
 
 import asyncio
 
