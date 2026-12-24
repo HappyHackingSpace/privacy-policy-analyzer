@@ -17,7 +17,9 @@ from clause import __version__
 from clause.disclosures import DEFAULT_LAWS
 from clause.analysis import analyze
 from clause.cache import AnalysisCache
+from clause.discovery import resolve_document_url
 from clause.fetching import set_public_only
+from clause.history import _SINCE, document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
 from clause.questions import ask
@@ -31,7 +33,8 @@ example "Trains AI on your content" or "Forces arbitration"). Every quote in a r
 was checked against the document text; scores and grades are a language model's
 judgment, not legal advice. Cite quotes when telling the user what a document says.
 A missing clause means it was not seen, not that the document rules it out.
-To answer one specific question, use ask_document: it answers only with verified quotes."""
+To answer one specific question, use ask_document: it answers only with verified quotes.
+To see how a document changed over the years, use document_history (no model, but slow)."""
 
 _ERRORS = {
     "fetch_failed": "Could not find or fetch the document on that site.",
@@ -118,6 +121,36 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             return ask(url, question, doc_type=doc_type, fetch_method="http", cache=cache, source=source)
         except AnalyzerError as exc:
             raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc
+
+    @server.tool(name="document_history", annotations=lookup_only)
+    def document_history_tool(
+        url: str,
+        doc_type: Literal["privacy", "terms"] = "privacy",
+        since: str | None = None,
+        limit: int = 12,
+    ) -> dict[str, Any]:
+        """How a site's privacy policy or terms changed over time, from Wayback Machine captures.
+
+        Returns the versions whose sentences changed, oldest first, each with the added and
+        removed sentences and a link to the capture. No model is used. Takes a minute or two,
+        since the archive only allows slow requests.
+
+        Args:
+            url: Site homepage (the document is found automatically) or a direct document URL.
+            doc_type: "privacy" for the privacy policy, "terms" for the terms of service.
+            since: Only captures from this date on: YYYY, YYYY-MM or YYYY-MM-DD.
+            limit: Most captures to compare (2 to 50), spread evenly over the period.
+        """
+        url = _checked(url)
+        if since and not _SINCE.fullmatch(since):
+            raise ToolError("since must be YYYY, YYYY-MM or YYYY-MM-DD.")
+        if not 2 <= limit <= 50:
+            raise ToolError("limit must be between 2 and 50.")
+        doc_url = resolve_document_url(url, doc_type)[0]
+        report = document_history(doc_url, since=since, limit=limit, cache=cache)
+        if report["status"] != "ok":
+            raise ToolError("The Wayback Machine could not be reached; try again later.")
+        return report
 
     @server.tool(annotations=lookup_only)
     def tosdr_grade(url: str) -> dict[str, Any]:

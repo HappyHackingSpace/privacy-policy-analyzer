@@ -603,10 +603,13 @@ the `mcp` extra; Python 3.11+). Tools:
   found, no usable scores) come back as tool errors with a readable message.
 - `ask_document(url, question, doc_type="privacy", source="site")`: the [`clause ask`](#asking-a-question)
   answer, with verified quotes, or `found: false` when the document does not back an answer.
+- `document_history(url, doc_type="privacy", since=None, limit=12)`: the [`clause history`](#document-history)
+  report, the versions whose sentences changed with links to their Wayback Machine captures. No model is
+  used; it takes a minute or two because the archive only allows slow requests.
 - `tosdr_grade(url)`: the site's ToS;DR community grade (sends only the domain).
 
 `analyze_document` and `ask_document` are deliberately not marked read-only, because they spend model
-tokens: clients that run read-only tools without asking will still ask before each call. `tosdr_grade` is read-only.
+tokens: clients that run read-only tools without asking will still ask before each call. `tosdr_grade` and `document_history` are read-only.
 
 The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
 the HTTP API. `--allow-private` (or `CLAUSE_ALLOW_PRIVATE=1`) lifts that for trusted local use. The model
