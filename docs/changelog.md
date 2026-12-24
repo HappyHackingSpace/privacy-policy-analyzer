@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The docs site's home page matches the README: banner, a first command that needs no key, what Clause
+  checks, and cards to the guides. Links to the API reference's category tables now resolve.
 - `clause ask` answers in the language of the question; quotes stay in the document's language.
 - The README is now a short introduction with a banner (`scripts/draw_banner.py`), and the setup, tests,
   architecture and project layout moved to `CONTRIBUTING.md`, which the docs site includes as its
