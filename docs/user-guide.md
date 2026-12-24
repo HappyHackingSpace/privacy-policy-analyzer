@@ -221,7 +221,8 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Comparison**: `clause compare <site> <site> ...` lines up grades and named clauses
 - **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents
 - **History**: `clause history <site> --since 2023` shows how a document changed, from Wayback Machine captures
-- **App store labels**: `clause app <store link>` shows what an app declares on the App Store or Google Play
+- **App store labels**: `clause app <store link>` shows what an app declares on the App Store or Google Play;
+  `--check` flags what its policy says that the label leaves out
 - **Accuracy**: `clause bench` compares grades with ToS;DR, and `clause eval` scores the named clauses on LexGLUE UNFAIR-ToS
 - **HTTP API** with `uv sync --extra server && uv run clause serve`, and a browser extension in `extension/`
 - **MCP server** for AI assistants with `uv sync --extra mcp && uv run clause mcp`

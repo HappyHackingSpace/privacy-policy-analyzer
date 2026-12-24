@@ -36,6 +36,7 @@ uv run clause ask github.com "Do they sell my data?"
 | Privacy policies and terms | Both | Both | Mostly both | Privacy only |
 | Change tracking with clause-level alerts | Yes (Atom feed, webhook) | Partial | No | Paid monitoring |
 | Regulation checklists | GDPR, CCPA/CPRA, LGPD, DPDP | No | No | Partial |
+| App store label vs policy | Yes (App Store, Google Play) | No | No | No |
 | Local model, no vendor backend | Yes | n/a | Rarely | No |
 | CLI, library, HTTP API, MCP | All four | API | No | No |
 | Open source | MIT | Yes | Rarely | No |
@@ -459,7 +460,9 @@ counting a clause only when its quoted text actually changed. See
 `uv run clause app https://apps.apple.com/us/app/signal-private-messenger/id874139669` prints what the
 developer declared on the App Store (data used to track you, linked to you, not linked to you, with
 purposes) or on Google Play (data shared and collected, with data types and purposes), and the privacy
-policy the store links to. No model or browser is needed. See [App store labels](docs/api.md#app-store-labels).
+policy the store links to. No model or browser is needed. `--check` also analyzes that policy and flags what it
+says, with a verified quote, that the label leaves out: data shared for targeted ads, data sold, or precise
+location. See [App store labels](docs/api.md#app-store-labels).
 
 ## Use from AI assistants (MCP)
 

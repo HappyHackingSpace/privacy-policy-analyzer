@@ -9,6 +9,7 @@ class names.
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -16,7 +17,10 @@ from urllib.parse import parse_qs, urlparse
 import click
 from bs4 import BeautifulSoup
 
+from clause.analysis import analyze
+from clause.cache import AnalysisCache
 from clause.fetching import _fetch_text
+from clause.models import AnalyzerError
 
 _STORE_TIMEOUT = 20
 
@@ -239,15 +243,127 @@ def format_label(report: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _apple_declares(sections: dict[str, Any], clause: str) -> tuple[bool, str] | None:
+    shown = [
+        c for key in ("tracking", "linked", "not_linked") for c in sections.get(key, [])
+    ]
+    purposes = {p for c in shown for p in c["purposes"]}
+    tracks = bool(sections.get("tracking"))
+    if clause == "shares_for_targeted_ads":
+        return (
+            tracks or "Third-Party Advertising" in purposes,
+            "no data used to track you or for third-party advertising",
+        )
+    if clause == "sells_personal_data":
+        # Apple counts sharing data with data brokers as tracking.
+        return tracks, "no data used to track you"
+    if clause == "collects_precise_location":
+        return any(c["category"] == "Location" for c in shown), "no location data"
+    return None
+
+
+def _play_declares(sections: dict[str, Any], clause: str) -> tuple[bool, str] | None:
+    if (
+        clause in ("shares_for_targeted_ads", "sells_personal_data")
+        and "shared" in sections
+    ):
+        shared = sections["shared"]
+        if clause == "sells_personal_data" or not shared:
+            return bool(shared), "no data shared with third parties"
+        ads = any(
+            "Advertising or marketing" in dt["purposes"]
+            for c in shared
+            for dt in c["data_types"]
+        )
+        return ads, "no data shared for advertising or marketing"
+    if clause == "collects_precise_location" and "collected" in sections:
+        types = {dt["name"] for c in sections["collected"] for dt in c["data_types"]}
+        return "Precise location" in types, "no precise location collected"
+    return None
+
+
+def label_mismatches(
+    label: dict[str, Any], clauses: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Named clauses the policy backs with a quote that the store label does not declare.
+
+    Only clauses a label can express are checked (ad sharing, selling data, precise location);
+    a section the page did not show is not taken to mean "none".
+    """
+    declares = _apple_declares if label["store"] == "app_store" else _play_declares
+    out = []
+    for c in clauses:
+        verdict = declares(label["sections"], c["key"])
+        if verdict is not None and not verdict[0]:
+            out.append(
+                {
+                    "key": c["key"],
+                    "label": c["label"],
+                    "evidence": c["evidence"],
+                    "store_label": verdict[1],
+                }
+            )
+    return out
+
+
+def check_policy(
+    label: dict[str, Any], *, model: str, cache: AnalysisCache | None = None
+) -> dict[str, Any]:
+    """Analyze the policy the store links and add ``policy`` and ``mismatches`` to the label report."""
+    url = label.get("policy_url")
+    if not url:
+        return {
+            **label,
+            "policy": {"status": "error", "reason": "no_policy_link"},
+            "mismatches": [],
+        }
+    try:
+        result = analyze(
+            url, doc_type="privacy", model=model, discover=False, cache=cache
+        )
+    except AnalyzerError as exc:
+        return {
+            **label,
+            "policy": {"url": url, "status": "error", "reason": exc.reason},
+            "mismatches": [],
+        }
+    clauses = result.aggregate.get("clauses", [])
+    policy = {
+        "url": result.resolved_url,
+        "status": "ok",
+        "grade": result.aggregate.get("grade"),
+        "clauses": clauses,
+    }
+    return {**label, "policy": policy, "mismatches": label_mismatches(label, clauses)}
+
+
 @click.command()
 @click.argument("url")
 @click.option("--json", "as_json", is_flag=True, help="Print only the JSON report.")
-def main(url: str, as_json: bool) -> None:
+@click.option(
+    "--check",
+    is_flag=True,
+    help="Also analyze the linked policy and flag what it says that the label leaves out (uses the model).",
+)
+@click.option(
+    "--model", help="LLM model name for --check (default: $OPENAI_MODEL or gpt-4o)."
+)
+@click.option(
+    "--cache-dir", type=click.Path(file_okay=False), help="Cache directory for --check."
+)
+def main(
+    url: str, as_json: bool, check: bool, model: str | None, cache_dir: str | None
+) -> None:
     """Show an app's privacy label from its App Store or Google Play page."""
     try:
         report = store_label(url)
     except ValueError as e:
         raise click.BadParameter(str(e), param_hint="URL") from None
+    if check and report["status"] == "ok":
+        with AnalysisCache(cache_dir) as cache:
+            report = check_policy(
+                report, model=model or os.getenv("OPENAI_MODEL", "gpt-4o"), cache=cache
+            )
     if as_json:
         click.echo(json.dumps(report, ensure_ascii=False, indent=2))
     elif report["status"] == "ok":
@@ -255,6 +371,18 @@ def main(url: str, as_json: bool) -> None:
         for line in format_label(report):
             click.echo(line)
         click.echo(f"Privacy policy: {report['policy_url'] or 'not linked'}")
+        policy = report.get("policy")
+        if policy and policy["status"] == "ok":
+            click.echo(f"Policy grade: {policy['grade'] or '?'}")
+            for m in report["mismatches"]:
+                click.secho(f'  Policy: {m["label"]}: "{m["evidence"]}"', fg="yellow")
+                click.secho(f"  Label: {m['store_label']}", fg="yellow")
+            if not report["mismatches"]:
+                click.echo(
+                    "No mismatch found between the label and the policy's named clauses."
+                )
+        elif policy:
+            click.echo(f"Policy not analyzed: {policy['reason']}")
     if report["status"] != "ok":
         if not as_json:
             raise click.ClickException(

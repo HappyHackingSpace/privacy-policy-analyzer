@@ -567,6 +567,28 @@ A link that is not an app page on either store is refused. When the page cannot 
 `status` is `"unavailable"` and the command exits with status 1. Library:
 `clause.stores.store_label(url)`.
 
+`--check` (with `--model`) also analyzes the linked policy as `clause <url> --no-discover` would, and adds
+`policy` (`url`, `status`, `grade`, `clauses`; or `status: "error"` and a `reason`, such as
+`no_policy_link`) and `mismatches`. A mismatch is a [named clause](#named-clauses) the policy backs with a
+verified quote that the label does not declare, with `key`, `label`, `evidence` and `store_label` (what the
+label says instead):
+
+| Clause | App Store label must show | Google Play label must show |
+| --- | --- | --- |
+| `shares_for_targeted_ads` | data used to track you, or a Third-Party Advertising purpose | shared data with the purpose Advertising or marketing |
+| `sells_personal_data` | data used to track you (Apple counts sharing with data brokers as tracking) | some shared data |
+| `collects_precise_location` | a Location category | Precise location under data collected |
+
+Other clauses have no label equivalent and are not compared, and a section the page did not show is not read
+as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
+developer, not proof that the label is false.
+
+```bash
+uv run clause app "https://play.google.com/store/apps/details?id=com.example.app" --check --model gpt-4o-mini
+```
+
+Library: `clause.stores.check_policy(label, model=...)` and `label_mismatches(label, clauses)`.
+
 ## Comparing sites
 
 `clause compare` analyzes the same document type for two or more sites and lines them up:
