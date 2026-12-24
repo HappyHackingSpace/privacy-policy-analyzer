@@ -503,6 +503,30 @@ the others. `--jobs` (default 4) sets how many documents are checked at once; lo
 provider rate-limits you. The last-seen versions live in the cache, so keep `--cache-dir` the same between
 runs.
 
+## Document history
+
+`clause history <site>` shows how a document changed before you started watching it, from the Internet
+Archive's Wayback Machine. It discovers the document (or takes the URL as is with `--no-discover`), lists its
+captures (`--since YYYY`, `YYYY-MM` or `YYYY-MM-DD`), downloads at most `--limit` of them (default 12, spread
+evenly and always including the oldest and newest), extracts each one's text as a live fetch would, and
+compares each with the previous version. Captures whose sentences did not change, or changed only in a "Last
+updated" style line, are left out; the newest capture is also compared with the live page unless
+`--no-live`.
+
+```bash
+uv run clause history reddit.com --since 2023
+uv run clause history https://example.com/terms --no-discover --doc-type terms --json
+```
+
+`--json` prints `{"status", "url", "captures", "checked", "readable", "versions": [...]}`: each version has
+`timestamp`, `date`, `archive_url` (`null` for the live page) and, after the first, `changes` in the same
+shape as a change report (`added`, `removed`, `added_count`, `removed_count`, `minor`). `readable` counts the
+checked captures whose text could be extracted. The archive refuses clients that send much more than about
+15 requests a minute, so requests are spaced 4 seconds apart and a refused one is retried; a first run with
+the default limit takes one to two minutes. Captures never change, so their texts are cached for good and reruns
+only fetch the capture list. When the archive cannot be reached, `status` is `"unavailable"` and the command
+exits with status 1. No model is involved. Library: `clause.history.document_history(url, since=..., limit=...)`.
+
 ## Comparing sites
 
 `clause compare` analyzes the same document type for two or more sites and lines them up:

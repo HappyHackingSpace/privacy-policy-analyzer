@@ -93,6 +93,15 @@ class AnalysisCache:
     def forget_resolved_url(self, url: str, doc_type: str) -> None:
         self._cache.delete(f"url:{doc_type}:{_site_key(url)}")
 
+    # --- Wayback Machine capture texts; a capture never changes, so no expiry ---
+
+    def get_capture_text(self, timestamp: str, url: str) -> str | None:
+        value = self._cache.get(f"wayback:{timestamp}:{url}")
+        return value if isinstance(value, str) else None
+
+    def set_capture_text(self, timestamp: str, url: str, text: str) -> None:
+        self._cache.set(f"wayback:{timestamp}:{url}", text)
+
     # --- per-chunk LLM results keyed by content hash (#41) ---
 
     @staticmethod

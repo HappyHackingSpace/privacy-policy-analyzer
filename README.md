@@ -174,6 +174,7 @@ clause/
 │   ├── questions.py               # `clause ask`
 │   ├── compare.py                 # `clause compare`
 │   ├── watch.py                   # `clause watch`
+│   ├── history.py                 # `clause history` (Wayback Machine)
 │   ├── server.py                  # `clause serve` (HTTP API)
 │   ├── mcp_server.py              # `clause mcp` (MCP server)
 │   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
@@ -288,6 +289,7 @@ python -m clause https://www.example.com/
 | `clause ask <site> "<question>"` | Answer a question from the document, quoting the sentences behind the answer |
 | `clause compare <site> <site> ...` | Line up several sites' grades and named clauses |
 | `clause watch <sites.txt>` | Re-check sites and report changed documents as an Atom feed or webhook |
+| `clause history <site>` | Show how a document changed over the years, from Wayback Machine captures |
 | `clause serve` | Run the HTTP API (needs `uv sync --extra server`) |
 | `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`, Python 3.11+) |
 | `clause bench <sites.txt>` | Measure how often our grade agrees with ToS;DR's reviewed grades |
@@ -442,6 +444,11 @@ site and reports only documents whose text changed since the previous run, as an
 JSON webhook. Run it from cron; unchanged documents are served from the cache, and edits that only change a
 "Last updated" style line are skipped. See the
 [API reference](docs/api.md#watching-for-changes).
+
+`uv run clause history reddit.com --since 2023` looks back instead: it reads the document's Wayback Machine
+captures, keeps the ones whose sentences changed, and prints what was added and removed, with a link to each
+capture. No model is needed, and capture texts are cached, so reruns are fast. See
+[Document history](docs/api.md#document-history).
 
 ## Use from AI assistants (MCP)
 

@@ -167,8 +167,11 @@ def _extract_text_http(url: str) -> str | None:
         _MIN_TEXT_LENGTH_POLICY, otherwise None.
     """
     r = _http_get(url)
-    if not r:
-        return None
+    return _response_text(r) if r else None
+
+
+def _response_text(r: requests.Response) -> str | None:
+    """The document text of an HTML response, or None if too short to be a policy."""
     trafilatura = _trafilatura()
     if trafilatura:
         try:
