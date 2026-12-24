@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
   which privacy notice checklists to report.
+- India's DPDP Act checklist (`dpdp_disclosures`), opt-in with `--law dpdp`.
 - Five terms clauses (`limits_liability`, `removes_content_without_reason`, `distant_court`,
   `foreign_governing_law`, `agreement_by_use`), so the terms list covers all eight CLAUDETTE categories.
 - `clause eval`: precision, recall and F1 of the terms clauses on LexGLUE UNFAIR-ToS, resumable.

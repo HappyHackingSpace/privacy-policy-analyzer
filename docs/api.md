@@ -16,7 +16,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Caching](#caching)
 - [Change Tracking](#change-tracking)
 - [Named Clauses](#named-clauses)
-- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist), [CCPA/CPRA](#ccpacpra-checklist) and [LGPD](#lgpd-checklist)
+- [GDPR Disclosure Checklist](#gdpr-disclosure-checklist), [CCPA/CPRA](#ccpacpra-checklist), [LGPD](#lgpd-checklist) and [DPDP](#dpdp-checklist)
 - [Open Terms Archive](#open-terms-archive)
 - [ToS;DR Cross-check](#tosdr-cross-check)
 - [Benchmark](#benchmark)
@@ -88,7 +88,7 @@ python -m clause [OPTIONS] [URL]
   Analyze the given URL as-is (skip auto-discovery).
 - `--no-cache`, `--cache-dir DIR`
   Disable the on-disk cache, or move it. Without the cache there is no change tracking.
-- `--law gdpr|ccpa|lgpd|none`
+- `--law gdpr|ccpa|lgpd|dpdp|none`
   Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`; `none`
   reports none and cannot be combined with a law.
 - `--tosdr`
@@ -153,7 +153,9 @@ Adds:
   whitespace, so languages written without spaces between words count low.
 - `ccpa_disclosures`, `ccpa_disclosure_coverage` (privacy only): the same for the [CCPA/CPRA checklist](#ccpacpra-checklist)
 - `lgpd_disclosures`, `lgpd_disclosure_coverage` (privacy only, with `laws` including `"lgpd"`): the same for the
-  [LGPD checklist](#lgpd-checklist). Each checklist field appears only for the chosen laws.
+  [LGPD checklist](#lgpd-checklist).
+- `dpdp_disclosures`, `dpdp_disclosure_coverage` (privacy only, with `laws` including `"dpdp"`): the same for the
+  [DPDP checklist](#dpdp-checklist). Each checklist field appears only for the chosen laws.
 - `third_parties` (privacy only, absent when the homepage cannot be fetched): `{ "checked_url": string, "services": [{ "name": string, "hosts": string[], "named_in_policy": bool }], "not_named": string[], "unrecognized_hosts": string[], "note": string }`. The summary report carries `third_parties_not_named`.
 - `gpc` (privacy only): `{ "declared": bool, "checked_url": string, "mentioned_in_policy": bool }`. `declared` is
   true only when `/.well-known/gpc.json` holds `{"gpc": true}`; the file is optional, so `false` does not
@@ -352,6 +354,17 @@ agents' responsibilities, and the Art. 18 rights) and the data protection office
 (Art. 41 §1). Small processing agents can be exempt from appointing that officer (ANPD Resolution
 CD/ANPD 2/2022), so `not_found` there is not necessarily a gap. Checklists are opt-in beyond GDPR and CCPA because each item adds a line to every chunk's
 prompt and possibly a quote to its reply.
+
+### DPDP Checklist
+
+India's Digital Personal Data Protection Act, 2023, opt-in with `--law dpdp` (`laws=("dpdp",)`,
+`law=dpdp`). Reported as `dpdp_disclosures` with keys prefixed `dpdp_`: an itemised description of the
+personal data and the specified purpose (s. 5(1)(i), with the minimum contents in Rule 3 of the DPDP Rules,
+2025), how to withdraw consent (s. 6(4)), grievance redressal (s. 13), how to complain to the Data
+Protection Board (s. 5(1)(iii)), the rights in ss. 11-14, and the business contact of the data protection
+officer or another person who answers questions (s. 8(9)). Section 5 governs the notice given with a
+consent request, which may be separate from the published policy, so `not_found` is a prompt to check that
+notice too. Most of the Act's obligations apply from May 2027.
 
 ## Open Terms Archive
 
@@ -589,7 +602,7 @@ uv run clause serve            # http://127.0.0.1:8000, interactive docs at /doc
   analysis, so it needs no `X-Clause-Client` header and an `<img>` tag cannot spend model tokens. Cached
   by clients for an hour.
 - `GET /v1/analyze?url=…&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false&law=…`:
-  returns the same JSON as the CLI. `law` is `gdpr`, `ccpa`, `lgpd` or `none`, repeatable, default `gdpr`
+  returns the same JSON as the CLI. `law` is `gdpr`, `ccpa`, `lgpd`, `dpdp` or `none`, repeatable, default `gdpr`
   and `ccpa`. Send an `X-Clause-Client` header with any value.
 - `POST /v1/ask` with a JSON body `{"url": …, "q": …, "doc_type": "privacy" | "terms"}`: the
   [`clause ask`](#asking-a-question) answer, with the same header, guards, and errors. The question goes in

@@ -1,4 +1,4 @@
-"""Disclosure checklists for privacy policies: GDPR Art. 13/14, the CCPA/CPRA, and Brazil's LGPD.
+"""Disclosure checklists for privacy policies: GDPR Art. 13/14, the CCPA/CPRA, Brazil's LGPD and India's DPDP Act.
 
 A policy can score well on clarity and still omit something the law requires a
 privacy notice to say. Each checklist item counts as found only when the model
@@ -13,6 +13,7 @@ __all__ = [
     "CCPA_DISCLOSURES",
     "CHECKLISTS",
     "DEFAULT_LAWS",
+    "DPDP_DISCLOSURES",
     "GDPR_DISCLOSURES",
     "LGPD_DISCLOSURES",
     "aggregate_disclosures",
@@ -78,11 +79,33 @@ LGPD_DISCLOSURES: Final[dict[str, tuple[str, str]]] = {
     "lgpd_dpo_contact": ("Art. 41, §1", "the identity and contact details of the data protection officer (encarregado)"),
 }
 
+# India's Digital Personal Data Protection Act, 2023: the notice s. 5(1) requires before consent,
+# with the minimum contents Rule 3 of the DPDP Rules, 2025 adds, the contact s. 8(9) requires
+# publishing, and the rights in ss. 11-14 the notice must explain how to exercise.
+DPDP_DISCLOSURES: Final[dict[str, tuple[str, str]]] = {
+    "dpdp_personal_data": ("s. 5(1)(i)", "an itemised description of the personal data processed"),
+    "dpdp_purpose": ("s. 5(1)(i)", "the specified purpose of processing and the goods, services or uses it enables"),
+    "dpdp_withdraw_consent": ("s. 6(4)", "how to withdraw consent, as easily as it was given"),
+    "dpdp_grievance_redressal": ("s. 13", "how to raise a grievance with the data fiduciary"),
+    "dpdp_complaint_to_board": ("s. 5(1)(iii)", "how to complain to the Data Protection Board of India"),
+    "dpdp_rights": (
+        "ss. 11-14",
+        "the rights to a summary of the personal data processed, to correction, completion, updating and "
+        "erasure, and to nominate someone to exercise them",
+    ),
+    "dpdp_contact": (
+        "s. 8(9)",
+        "business contact details of the data protection officer, or of a person who answers questions "
+        "about the processing",
+    ),
+}
+
 # law -> (name in references, items, report field, coverage field)
 CHECKLISTS: Final[dict[str, tuple[str, dict[str, tuple[str, str]], str, str]]] = {
     "gdpr": ("GDPR", GDPR_DISCLOSURES, "disclosures", "disclosure_coverage"),
     "ccpa": ("CCPA", CCPA_DISCLOSURES, "ccpa_disclosures", "ccpa_disclosure_coverage"),
     "lgpd": ("LGPD", LGPD_DISCLOSURES, "lgpd_disclosures", "lgpd_disclosure_coverage"),
+    "dpdp": ("DPDP Act", DPDP_DISCLOSURES, "dpdp_disclosures", "dpdp_disclosure_coverage"),
 }
 
 # Every item is a prompt line and a possible quote in each chunk's reply, so laws beyond
@@ -125,7 +148,8 @@ def aggregate_disclosures(chunk_results: list[dict[str, Any]], laws: Iterable[st
     Returns:
         For GDPR ``{"disclosures": {key: {"status", "reference", "evidence"}}, "disclosure_coverage": float}``,
         and the same under ``ccpa_disclosures`` / ``ccpa_disclosure_coverage`` and
-        ``lgpd_disclosures`` / ``lgpd_disclosure_coverage``, for the chosen laws only. Status is
+        ``lgpd_disclosures`` / ``lgpd_disclosure_coverage`` and ``dpdp_disclosures`` /
+        ``dpdp_disclosure_coverage``, for the chosen laws only. Status is
         "found" or "not_found"; coverage is the found share.
     """
     found: dict[str, str] = {}

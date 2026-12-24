@@ -131,7 +131,7 @@ def create_app(
         doc_type: str = Query("privacy", pattern="^(privacy|terms)$"),
         report: str = Query("summary", pattern="^(summary|detailed|full)$"),
         tosdr: bool = Query(False, description="Include the site's ToS;DR grade"),
-        law: list[Literal["gdpr", "ccpa", "lgpd", "none"]] | None = Query(
+        law: list[Literal["gdpr", "ccpa", "lgpd", "dpdp", "none"]] | None = Query(
             None, description="Privacy notice checklist to report; repeat for several (default: gdpr and ccpa)"
         ),
         client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),

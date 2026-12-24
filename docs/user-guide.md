@@ -131,7 +131,7 @@ CLI flags that control analysis:
   Read the document from the site (default), from Open Terms Archive, or from Open Terms Archive with the
   site as fallback.
 
-- `--law {gdpr|ccpa|lgpd|none}`  
+- `--law {gdpr|ccpa|lgpd|dpdp|none}`  
   Privacy notice checklists to report; repeat for several. Replaces the default `gdpr` and `ccpa`.
 
 - `--no-cache`, `--cache-dir DIR`  
@@ -178,7 +178,7 @@ In every report (the default `--report summary` included):
 - `reading`: the document's word count and reading time in minutes
 - `clauses`: named practices (such as "Forces arbitration" or "Limits its liability to you") with a
   `good`/`neutral`/`bad`/`blocker` polarity, each found with a verified quote
-- `disclosure_coverage`, `ccpa_disclosure_coverage`, `lgpd_disclosure_coverage` (privacy only): the share
+- `disclosure_coverage`, `ccpa_disclosure_coverage`, `lgpd_disclosure_coverage`, `dpdp_disclosure_coverage` (privacy only): the share
   of each chosen law's checklist the policy states; `--law` picks the laws
 - `third_parties_not_named` (privacy only): services the homepage loads that the policy does not name
 - `changes`: what changed since the last run of the same document
@@ -188,7 +188,7 @@ With `--report detailed` or `full`, also:
 - `category_scores`: per-category `{score (0–10), weight, rationale}`
 - `red_flags` and `recommendations`
 - `clauses` items gain the verified quote (`evidence`) and the provision they touch (`law`)
-- `disclosures`, `ccpa_disclosures`, `lgpd_disclosures` (privacy only): each checklist item with its quote
+- `disclosures`, `ccpa_disclosures`, `lgpd_disclosures`, `dpdp_disclosures` (privacy only): each checklist item with its quote
 - `third_parties`, `gpc` (privacy only): the full third-party check, and whether the site declares Global
   Privacy Control support
 - (`full` only) `chunks`: raw per-chunk outputs
