@@ -7,11 +7,11 @@ import re
 import defusedxml.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from urllib.parse import unquote, urljoin, urlparse, urlsplit
+from urllib.parse import unquote, urldefrag, urljoin, urlparse, urlsplit
 
 from bs4 import BeautifulSoup
 
-from clause.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get
+from clause.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get, _response_text
 from clause.thirdparty import registrable_domain
 
 # Discovery used to print these to stderr on every run; they are for debugging only.
@@ -550,6 +550,45 @@ def _pick_best_verified_candidate(
     return trusted
 
 
+_HUB_MAX_CHARS = 5000
+
+
+def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -> str:
+    """The document a weak pick links to, or the pick itself.
+
+    A pick whose only evidence is the bare word ("Privacy & terms" on dropbox.com's /terms,
+    "Legal" on slack.com) is often a hub that links the document. Its page is fetched once
+    and a clearly better link on it wins; strong picks are returned without a fetch.
+    """
+    score = _score_candidate(url, anchor_text, profile, site)
+    # An exact label ("Privacy Policy") is strong evidence however generic the URL is.
+    if score[1] < _get_url_priority(profile.doc_type, profile) or score[2] <= -2:
+        return url
+    if not (resp := _http_get(url)):
+        return url
+    # A long page is the document itself, named in words the patterns lack (amazon.com's
+    # "Conditions of Use"), unless its URL names the other document type (dropbox.com's
+    # /terms when looking for the privacy policy). Hubs measured under 2,100 characters,
+    # documents over 9,000.
+    others = [p for p in PROFILES.values() if p.doc_type != profile.doc_type]
+    wrong_type = any(_names_document(url, o) for o in others) and not _names_document(url, profile)
+    if len(_response_text(resp) or "") >= _HUB_MAX_CHARS and not wrong_type:
+        return url
+    here = urldefrag(url)[0].rstrip("/")
+    # Same host as the hub or the site: legal.yahoo.com's terms link a regional shop's
+    # terms (tw.buy.yahoo.com) under an exact "Terms of Service" label.
+    hosts = {urlsplit(url).hostname, urlsplit(site).hostname}
+    better = [
+        (u, t)
+        for u, t in _collect_link_candidates(resp.text, resp.url, limit=100, profile=profile)
+        # A link to a section of this page ("/legal/#privacy") is the same document.
+        if urldefrag(u)[0].rstrip("/") != here
+        and urlsplit(u).hostname in hosts
+        and _score_candidate(u, t, profile, site) < score
+    ]
+    return _pick_best_verified_candidate(better, max_verify=5, profile=profile, site=site) or url
+
+
 def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str, str | None]:
     """Resolve a likely legal document URL using link-based discovery, sitemaps, or common paths.
 
@@ -594,7 +633,7 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
         candidates_list = [(url, text) for url, text in candidates_set.items()]
         best_url = _pick_best_verified_candidate(candidates_list, max_verify=5, profile=profile, site=site)
         if best_url:
-            return best_url, input_url
+            return _past_hub(best_url, candidates_set[best_url], profile, site), input_url
 
     # === PHASE 2: Sitemap-based discovery ===
     for sm in _get_sitemaps_from_robots(base):

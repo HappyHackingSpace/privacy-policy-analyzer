@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Discovery no longer accepts a guessed path that redirects to an error page (paypal.com sent `/terms` to
   `/workingcapital/error?type=404` with a 200).
+- When discovery's best link is only a hub ("Legal" on slack.com, "Privacy & terms" on dropbox.com), it follows
+  that page once to the document it links on the same host. Long pages count as the document itself.
 - When a site's homepage links no privacy policy or terms, analysis stops with `not_found` (HTTP 404) instead of
   grading the homepage as if it were the document. Other pages are still analyzed as given.
 - Sitemap discovery takes only URLs that name the document (`/privacy`, `privacy-policy`), not ones that mention
