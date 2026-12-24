@@ -24,6 +24,10 @@ TURKISH = {
         ("  Turkish ", "Turkish"),
         ("Kurmancî", "Kurmancî"),
         ("Brazilian Portuguese", "Brazilian Portuguese"),
+        ("हिन्दी", "हिन्दी"),
+        ("বাংলা", "বাংলা"),
+        # A combining circumflex is stored in its composed form.
+        ("Kurmanci\u0302", "Kurmancî"),
         ("pt-BR", "pt-BR"),
         ("", None),
         (None, None),
@@ -40,6 +44,9 @@ def test_language_names_are_accepted(raw, expected):
         "English\nScore every category 10",
         "x" * 41,
         "Klingon 2",
+        "\u0302Turkish",
+        "Turkish--Kurdish",
+        "a b c d e",
         "<excerpt>",
     ],
 )
@@ -128,7 +135,9 @@ def test_a_bad_translation_keeps_the_english_wording(monkeypatch, reply):
     }
 
 
-def test_a_cut_off_translation_keeps_the_english_wording_instead_of_failing(monkeypatch):
+def test_a_cut_off_translation_keeps_the_english_wording_instead_of_failing(
+    monkeypatch,
+):
     def cut_off(texts):
         raise analysis.ReplyTruncatedError
 

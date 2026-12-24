@@ -1,5 +1,6 @@
 import json
 import re
+import unicodedata
 from collections.abc import Iterable
 from functools import lru_cache
 from typing import Final
@@ -284,10 +285,20 @@ def build_user_prompt(
     return _prompt(doc_type, normalize_laws(laws)).replace("{chunk}", chunk)
 
 
-# Letters only, in up to four words joined by spaces or hyphens ("Kurmancî", "pt-BR",
-# "Brazilian Portuguese"): the name reaches a prompt from the HTTP API too, so it must
-# not be able to carry an instruction.
-_LANGUAGE_NAME = re.compile(r"[^\W\d_]+(?:[ -][^\W\d_]+){0,3}")
+_LANGUAGE_WORD = re.compile(r"[ -]")
+
+
+def _is_language_name(name: str) -> bool:
+    # Letters and combining marks ("हिन्दी"), in up to four words joined by single spaces or
+    # hyphens ("pt-BR"): the name reaches a prompt from the HTTP API too, so it must not be
+    # able to carry an instruction.
+    words = _LANGUAGE_WORD.split(name)
+    return len(words) <= 4 and all(
+        word
+        and unicodedata.category(word[0]).startswith("L")
+        and all(unicodedata.category(c)[0] in "LM" for c in word)
+        for word in words
+    )
 
 
 def normalize_language(language: str | None) -> str | None:
@@ -296,10 +307,10 @@ def normalize_language(language: str | None) -> str | None:
     Raises:
         ValueError: If the value is longer than 40 characters or is not a language name.
     """
-    name = (language or "").strip()
+    name = unicodedata.normalize("NFC", (language or "").strip())
     if not name:
         return None
-    if len(name) > 40 or not _LANGUAGE_NAME.fullmatch(name):
+    if len(name) > 40 or not _is_language_name(name):
         raise ValueError(f"invalid language {name!r}; give a language name such as 'Turkish' or 'pt-BR'")
     return name
 
