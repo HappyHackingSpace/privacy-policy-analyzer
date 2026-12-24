@@ -276,6 +276,7 @@ SUBCOMMANDS = {
     "serve": ("server", "Run the HTTP API (needs the server extra)."),
     "mcp": ("mcp_server", "Run the MCP server for AI assistants (needs the mcp extra)."),
     "bench": ("bench", "Measure agreement with ToS;DR grades."),
+    "eval": ("unfair_eval", "Score clause detection on LexGLUE UNFAIR-ToS."),
     "tosdr-audit": ("tosdr_audit", "Check a site's ToS;DR points against its current text."),
 }
 

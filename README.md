@@ -146,6 +146,7 @@ clause/
 │   ├── server.py                  # `clause serve` (HTTP API)
 │   ├── mcp_server.py              # `clause mcp` (MCP server)
 │   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
+│   ├── unfair_eval.py             # `clause eval` (LexGLUE UNFAIR-ToS scores)
 │   ├── tosdr.py                   # ToS;DR grade lookup
 │   ├── tosdr_audit.py             # `clause tosdr-audit`
 │   ├── htmlreport.py              # Self-contained HTML reports
@@ -260,6 +261,7 @@ python -m clause https://www.example.com/
 | `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`, Python 3.11+) |
 | `clause bench <sites.txt>` | Measure how often our grade agrees with ToS;DR's reviewed grades |
 | `clause tosdr-audit <site>` | Check a site's ToS;DR points against its current text |
+| `clause eval` | Score clause detection on the LexGLUE UNFAIR-ToS sentences |
 
 ### Library usage
 
@@ -376,7 +378,10 @@ curl -H 'X-Clause-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.co
 ## Benchmark
 
 `uv run clause bench benchmarks/tosdr_sites.txt` compares the analyzer's grades with ToS;DR's
-human-reviewed grades and prints the agreement. See the [API reference](docs/api.md#benchmark).
+human-reviewed grades and prints the agreement. `uv run clause eval --progress eval.jsonl` scores the
+named clauses on LexGLUE UNFAIR-ToS, the public set of terms sentences labeled with the eight CLAUDETTE
+unfair-clause categories, and reports precision, recall and F1 per category with the count of quotes not
+found in the text. See the [API reference](docs/api.md#benchmark).
 
 ## Stale ToS;DR points
 
