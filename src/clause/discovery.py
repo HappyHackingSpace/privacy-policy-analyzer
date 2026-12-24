@@ -570,23 +570,28 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
     # "Conditions of Use"), unless its URL names the other document type (dropbox.com's
     # /terms when looking for the privacy policy). Hubs measured under 2,100 characters,
     # documents over 9,000.
+    # Judged by where it landed: /terms may redirect to the privacy policy itself.
+    landed = resp.url or url
     others = [p for p in PROFILES.values() if p.doc_type != profile.doc_type]
-    wrong_type = any(_names_document(url, o) for o in others) and not _names_document(url, profile)
+    wrong_type = any(_names_document(landed, o) for o in others) and not _names_document(landed, profile)
     if len(_response_text(resp) or "") >= _HUB_MAX_CHARS and not wrong_type:
         return url
-    here = urldefrag(url)[0].rstrip("/")
+    here = urldefrag(landed)[0].rstrip("/")
     # Same host as the hub or the site: legal.yahoo.com's terms link a regional shop's
     # terms (tw.buy.yahoo.com) under an exact "Terms of Service" label.
-    hosts = {urlsplit(url).hostname, urlsplit(site).hostname}
-    better = [
-        (u, t)
-        for u, t in _collect_link_candidates(resp.text, resp.url, limit=100, profile=profile)
-        # A link to a section of this page ("/legal/#privacy") is the same document.
-        if urldefrag(u)[0].rstrip("/") != here
-        and urlsplit(u).hostname in hosts
-        and _score_candidate(u, t, profile, site) < score
-    ]
-    return _pick_best_verified_candidate(better, max_verify=5, profile=profile, site=site) or url
+    hosts = {urlsplit(landed).hostname, urlsplit(site).hostname}
+    # Ties keep page order: a hub lists its main document first (slack.com: user terms, then API terms).
+    better = sorted(
+        (
+            (_score_candidate(u, t, profile, site), u)
+            for u, t in _collect_link_candidates(resp.text, landed, limit=100, profile=profile)
+            # A link to a section of this page ("/legal/#privacy") is the same document.
+            if urldefrag(u)[0].rstrip("/") != here and urlsplit(u).hostname in hosts
+        ),
+        key=lambda pair: pair[0],
+    )
+    # Every target is checked, even a strong one: a dead link must not replace a live hub.
+    return _first_verified([u for s, u in better if s < score][:5]) or url
 
 
 def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str, str | None]:

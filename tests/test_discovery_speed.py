@@ -162,3 +162,35 @@ def test_a_long_page_is_the_document_even_when_its_link_looked_weak(monkeypatch)
         },
     )
     assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/help?nodeId=508088"
+
+
+def test_a_hub_keeps_its_place_when_its_links_are_dead(monkeypatch):
+    _pages(monkeypatch, {"https://e.com/": '<a href="/legal">Legal</a>', "https://e.com/legal": '<a href="/terms-of-service">Terms of Service</a>'})
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url != "https://e.com/terms-of-service")
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal"
+
+
+def test_a_hub_is_judged_by_where_it_redirects(monkeypatch):
+    # "Privacy & terms" to /terms, which lands on the full privacy policy.
+    body = "<main>" + "<p>We collect the data you give us and explain how.</p>" * 200 + "</main>"
+    pages = {"https://e.com/": '<a href="/terms">Privacy &amp; terms</a>'}
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
+
+    def get(url, **kw):
+        if url == "https://e.com/terms":
+            return SimpleNamespace(text=body + '<a href="/app/privacy-policy">Privacy policy</a>', url="https://e.com/privacy")
+        return SimpleNamespace(text=pages[url], url=url) if url in pages else None
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/terms"
+
+
+def test_equal_links_on_a_hub_keep_page_order(monkeypatch):
+    _pages(
+        monkeypatch,
+        {
+            "https://e.com/": '<a href="/legal">Legal</a>',
+            "https://e.com/legal": '<a href="/terms-of-service/user">Terms of Service</a><a href="/terms-of-service/api">Terms of Service</a>',
+        },
+    )
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/terms-of-service/user"
