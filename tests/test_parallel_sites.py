@@ -87,9 +87,14 @@ def test_ctrl_c_drops_sites_not_started_yet(tmp_path):
         stderr=subprocess.DEVNULL,
         text=True,
     )
-    assert proc.stdout.readline().strip() == "start"
-    proc.send_signal(signal.SIGINT)
-    rest = proc.communicate(timeout=20)[0]
+    try:
+        assert proc.stdout.readline().strip() == "start"
+        proc.send_signal(signal.SIGINT)
+        rest = proc.communicate(timeout=20)[0]
+    finally:
+        # A timeout must not leave the child running after the test (seen for an hour under load).
+        proc.kill()
+        proc.wait()
     # Only the two sites already running finish; the six queued ones never start.
     assert 1 + rest.count("start") <= 2
 
