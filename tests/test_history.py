@@ -29,6 +29,12 @@ V2 = page("We collect your email address.", "Last updated: March 1, 2024.")
 V3 = page("We collect your email address.", "We use your posts to train AI models.", "Last updated: June 1, 2024.")
 
 
+@pytest.fixture(autouse=True)
+def fresh_pacing(monkeypatch):
+    # The pacing is process-wide; each test starts with no request in flight.
+    monkeypatch.setattr(history, "_next_slot", float("-inf"))
+
+
 @pytest.fixture
 def archive(monkeypatch):
     captures = {"20240101000000": V1, "20240301000000": V2, "20240601000000": V3}
@@ -157,3 +163,13 @@ def test_a_clause_the_model_missed_before_is_not_reported_as_new(archive, monkey
     # The quote was in the first version too, so only the model changed its mind.
     assert report["versions"][1]["clauses"] == ["collects_precise_location"]
     assert report["versions"][1]["clauses_added"] == []
+
+
+def test_concurrent_histories_share_the_spacing(monkeypatch):
+    waits: list[float] = []
+    first, second = history._Archive(sleep=waits.append), history._Archive(sleep=waits.append)
+    monkeypatch.setattr(history, "_http_get", lambda url, timeout=5: response("[]"))
+    first.get("a")
+    second.get("b")
+    # The second client waits for the first's slot even though it never made a request.
+    assert len(waits) == 1 and abs(waits[0] - history._MIN_INTERVAL) < 0.5

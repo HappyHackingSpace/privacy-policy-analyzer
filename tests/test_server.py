@@ -222,3 +222,29 @@ def test_analyze_takes_the_laws_to_check(tmp_path, monkeypatch):
     assert laws_seen == [("lgpd", "gdpr"), (), DEFAULT_LAWS]
     assert client.get("/v1/analyze", params={"url": "example.com", "law": "hipaa"}).status_code == 422
     assert client.get("/v1/analyze", params=[("url", "example.com"), ("law", "none"), ("law", "lgpd")]).status_code == 422
+
+
+def test_history_finds_the_document_with_the_usual_guards(tmp_path, monkeypatch):
+    seen: list[tuple] = []
+    status = {"value": "ok"}
+    monkeypatch.setattr(server, "resolve_document_url", lambda url, doc_type: (url + "/terms", url))
+
+    def fake_history(url, *, since, limit, cache):
+        seen.append((url, since, limit))
+        return {"status": status["value"], "url": url, "captures": 0, "checked": 0, "readable": 0, "versions": []}
+
+    monkeypatch.setattr(server, "document_history", fake_history)
+    client = TestClient(server.create_app(AnalysisCache(tmp_path), analyses_per_hour=3), headers={server.CLIENT_HEADER: "t"})
+    r = client.get("/v1/history", params={"url": "example.com", "doc_type": "terms", "since": "2024-05"})
+    assert r.status_code == 200 and seen == [("https://example.com/terms", "2024-05", 12)]
+    assert client.get("/v1/history", params={"url": "example.com", "since": "May"}).status_code == 422
+    assert client.get("/v1/history", params={"url": "example.com", "limit": 51}).status_code == 422
+    assert client.get("/v1/history", params={"url": "http://127.0.0.1/"}).status_code == 400
+    assert TestClient(client.app).get("/v1/history", params={"url": "example.com"}).status_code == 403
+    status["value"] = "unavailable"
+    assert client.get("/v1/history", params={"url": "example.com"}).status_code == 503
+    # Each history spends an analysis token (3 per hour here); refused requests spend none.
+    status["value"] = "ok"
+    assert client.get("/v1/history", params={"url": "example.com"}).status_code == 200
+    assert client.get("/v1/history", params={"url": "example.com"}).status_code == 429
+    assert len(seen) == 3

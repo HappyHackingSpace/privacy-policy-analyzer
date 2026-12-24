@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clause history`: how a document changed over time, from Wayback Machine captures, with no model needed.
 - `clause history --clauses`: the grade of each version and the named clauses that appeared or went away.
 - The MCP server's `document_history` tool, the same report for AI assistants.
+- `GET /v1/history` in the HTTP API.
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
   which privacy notice checklists to report.
 - India's DPDP Act checklist (`dpdp_disclosures`), opt-in with `--law dpdp`.
