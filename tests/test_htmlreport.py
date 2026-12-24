@@ -101,3 +101,24 @@ def test_changed_report_lists_clauses_that_appeared_or_went_away():
     page = render_html("https://example.com", {"privacy": _report(changes=changes)})
     assert "<li>Now: &lt;script&gt;alert(1)&lt;/script&gt;&quot;</li>" in page
     assert "<li>No longer found: Tells you about breaches</li>" in page
+
+
+def test_translated_findings_are_marked_with_their_language():
+    translated = _report(
+        category_scores={"retention_and_deletion": {"score": 3, "rationale": "Saklama süresi belirsiz.", "evidence": []}},
+        red_flags=["Süresiz saklama."],
+        translation={"language": "pt-BR", "status": "translated"},
+    )
+    page = render_html("https://example.com", {"privacy": translated})
+    assert '<div class="muted" lang="pt-BR">Saklama süresi belirsiz.</div>' in page
+    assert '<li lang="pt-BR">Süresiz saklama.</li>' in page
+    # The labels around them stay English, and a failed translation is English throughout.
+    assert '<html lang="en">' in page
+    failed = _report(translation={"language": "tr", "status": "failed"})
+    assert 'lang="tr"' not in render_html("https://example.com", {"privacy": failed})
+
+
+def test_a_language_code_cannot_break_out_of_its_attribute():
+    hostile = _report(translation={"language": '"><script>x</script>', "status": "translated"})
+    page = render_html("https://example.com", {"privacy": hostile})
+    assert "<script>x" not in page
