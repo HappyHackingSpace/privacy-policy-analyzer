@@ -38,7 +38,10 @@ _DATE_LINE_WORDS = frozenset(
 
 
 def _is_date_line(sentence: str) -> bool:
-    words = re.findall(r"[a-z]+", _DATE.sub(" ", sentence).lower())
+    if not _DATE.search(sentence):
+        return False
+    # Letters in any script: with [a-z] a Chinese or Russian sentence had no words, so it passed.
+    words = re.findall(r"[^\W\d_]+", _DATE.sub(" ", sentence).lower())
     return len(words) <= 6 and all(w in _DATE_LINE_WORDS for w in words)
 
 
