@@ -6,12 +6,13 @@ import re
 import defusedxml.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlsplit
 
 import click
 from bs4 import BeautifulSoup
 
 from clause.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get
+from clause.thirdparty import registrable_domain
 
 # ---------------------------------------------------------------------------
 # Priority-based regex patterns for privacy URL discovery.
@@ -383,43 +384,55 @@ def _collect_link_candidates(
 
     # Keep the best-scoring links, not the first ones: footer links come last, and a site
     # about privacy can have more than `limit` links that mention it before the footer.
-    ranked = sorted(candidates.items(), key=lambda c: _score_candidate(c[0], c[1], profile))
+    ranked = sorted(candidates.items(), key=lambda c: _score_candidate(c[0], c[1], profile, base_url))
     return ranked[:limit]
 
 
 def _score_candidate(
-    url: str, anchor_text: str = "", profile: DocumentProfile = _PRIVACY
-) -> tuple[int, int]:
+    url: str,
+    anchor_text: str = "",
+    profile: DocumentProfile = _PRIVACY,
+    site: str | None = None,
+) -> tuple[int, int, int]:
     """Score a candidate URL and anchor text.
 
     Args:
         url: The candidate URL to score.
         anchor_text: The anchor text associated with the candidate URL. Defaults to "".
         profile: Which document type to score for. Defaults to privacy.
+        site: The page the link was found on; links to another site rank after its own.
 
     Returns:
-        A tuple of (priority_index, anchor_bonus) where lower values are better.
-        anchor_bonus is -2 if the anchor is exactly one of the profile's keywords, -1 if it
-        contains one, otherwise 0.
+        A tuple of (off_site, priority_index, anchor_bonus) where lower values are better.
+        off_site is 1 for a link to another registrable domain than ``site``. The priority
+        is the better of the URL's and the anchor text's, so "Privacy Policy" on "/p/123"
+        beats a bare "/legal". anchor_bonus is -2 if the anchor is exactly one of the
+        profile's keywords, -1 if it contains one, otherwise 0.
     """
-    url_priority = _get_url_priority(url, profile)
+    anchor_lower = (anchor_text or "").lower()
+    priority = min(_get_url_priority(url, profile), _get_url_priority(anchor_lower, profile))
+    # A reCAPTCHA notice links "Google Privacy Policy" on many sites; it is not the site's own.
+    off_site = int(
+        site is not None
+        and registrable_domain(urlsplit(url).hostname or "") != registrable_domain(urlsplit(site).hostname or "")
+    )
     anchor_bonus = 0
 
     # Explicit anchor text ("privacy policy", "terms of service") beats a URL-only match
-    anchor_lower = (anchor_text or "").lower()
     if anchor_lower.strip() in profile.keywords:
         # "Privacy policy" beats "Donor privacy policy" (wikipedia.org lists both).
         anchor_bonus = -2
     elif any(kw in anchor_lower for kw in profile.keywords):
         anchor_bonus = -1  # Lower is better, so -1 boosts the score
 
-    return (url_priority, anchor_bonus)
+    return (off_site, priority, anchor_bonus)
 
 
 def _pick_best_verified_candidate(
     candidates: list[tuple[str, str]],
     max_verify: int = 5,
     profile: DocumentProfile = _PRIVACY,
+    site: str | None = None,
 ) -> str | None:
     """Score candidates, verify top ones, and return the best verified candidate URL.
 
@@ -427,6 +440,7 @@ def _pick_best_verified_candidate(
         candidates: A list of (url, anchor_text) candidates.
         max_verify: Maximum number of candidates to verify. Defaults to 5.
         profile: Which document type to rank for. Defaults to privacy.
+        site: The page the links came from, so its own links rank first.
 
     Returns:
         The best verified document URL, or None if no candidate is verified.
@@ -435,16 +449,16 @@ def _pick_best_verified_candidate(
         return None
 
     # Score all candidates
-    scored = [(url, text, _score_candidate(url, text, profile)) for url, text in candidates]
-    # Sort by (priority, anchor_bonus), ascending
-    scored.sort(key=lambda x: (x[2][0], x[2][1]))
+    scored = [(url, text, _score_candidate(url, text, profile, site)) for url, text in candidates]
+    scored.sort(key=lambda x: x[2])
 
     # Verify the top candidates in rank order; one that already scores very well is
     # taken without a check (sorting puts it first, so nothing is verified then).
     to_verify: list[str] = []
     trusted = None
     for url, _text, score in scored[:max_verify]:
-        if score[0] <= 1:
+        # Only the site's own link is trusted unchecked: an off-site one may be a partner's policy.
+        if score[0] == 0 and score[1] <= 1:
             trusted = url
             break
         to_verify.append(url)
@@ -493,7 +507,7 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
 
     if candidates_set:
         candidates_list = [(url, text) for url, text in candidates_set.items()]
-        best_url = _pick_best_verified_candidate(candidates_list, max_verify=5, profile=profile)
+        best_url = _pick_best_verified_candidate(candidates_list, max_verify=5, profile=profile, site=base)
         if best_url:
             return best_url, input_url
 

@@ -53,12 +53,12 @@ test("registrable domain and permission patterns", () => {
 });
 
 test("candidates: ranked links first, then common paths", async () => {
-  const urls = await candidateUrls("https://www.example.com", shared.discovery.privacy, loadPage);
+  const urls = await candidateUrls("https://www.example.com", shared.discovery.privacy, loadPage, shared);
   assert.equal(urls[0], "https://www.example.com/legal/privacy-policy");
   assert.ok(!urls.includes("https://www.example.com/about"));
   assert.ok(urls.includes("https://www.example.com/privacy"));
   // A URL that already is a policy is analyzed as-is.
-  assert.deepEqual(await candidateUrls("https://x.example/privacy-policy", shared.discovery.privacy, loadPage), ["https://x.example/privacy-policy"]);
+  assert.deepEqual(await candidateUrls("https://x.example/privacy-policy", shared.discovery.privacy, loadPage, shared), ["https://x.example/privacy-policy"]);
 });
 
 test("analyzeDirect finds the policy and reports like the Python pipeline", async () => {

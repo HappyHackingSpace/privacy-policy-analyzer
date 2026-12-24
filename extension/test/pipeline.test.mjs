@@ -131,3 +131,23 @@ test("reading time matches Python", () => {
     assert.deepEqual(readingTime(text, shared), expected, JSON.stringify(text));
   }
 });
+
+test("link ranking prefers the site's own policy and trusts the anchor text", () => {
+  const profile = shared.discovery.privacy;
+  const own = (url) => new URL(url).hostname.endsWith("ex.com");
+  const ranked = (links) => rankCandidates(links, profile, own).map((c) => c.url);
+  assert.equal(
+    ranked([
+      { url: "https://policies.google.com/privacy", text: "Privacy Policy" },
+      { url: "https://ex.com/privacy", text: "Privacy" },
+    ])[0],
+    "https://ex.com/privacy",
+  );
+  assert.equal(
+    ranked([
+      { url: "https://ex.com/legal", text: "Legal" },
+      { url: "https://ex.com/p/123", text: "Privacy Policy" },
+    ])[0],
+    "https://ex.com/p/123",
+  );
+});

@@ -147,3 +147,21 @@ def test_privacy_patterns_accept_underscores(url):
     from clause.discovery import _get_url_priority
 
     assert _get_url_priority(url, get_profile("privacy")) <= 3
+
+
+def test_the_site_own_policy_beats_a_partner_policy_link():
+    # reCAPTCHA notices link Google's policy as "Privacy Policy" on many sites.
+    page = '<a href="/privacy">Privacy</a><a href="https://policies.google.com/privacy-policy">Privacy Policy</a>'
+    profile = get_profile("privacy")
+    candidates = _collect_link_candidates(page, "https://example.org/", profile=profile)
+    assert candidates[0][0] == "https://example.org/privacy"
+    # A partner's link is never taken unchecked, however well its URL scores.
+    only_partner = [("https://policies.google.com/privacy-policy", "privacy policy")]
+    assert _pick_best_verified_candidate(only_partner, profile=profile, site="https://example.org/") is None
+
+
+def test_anchor_text_counts_when_the_url_does_not_name_the_document():
+    page = '<a href="/legal">Legal</a><a href="/terms">Terms</a><a href="/p/123">Privacy Policy</a>'
+    profile = get_profile("privacy")
+    candidates = _collect_link_candidates(page, "https://example.org/", profile=profile)
+    assert candidates[0][0] == "https://example.org/p/123"

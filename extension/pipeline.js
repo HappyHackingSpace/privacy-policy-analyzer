@@ -340,14 +340,18 @@ export function urlPriority(url, profile) {
   return idx < 0 ? NO_MATCH : idx;
 }
 
-export function scoreCandidate(url, anchor, profile) {
+/** [offSite, priority, anchorBonus], lower is better, as discovery._score_candidate. */
+export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
   const a = String(anchor || "").toLowerCase();
   const bonus = profile.keywords.includes(a.trim()) ? -2 : profile.keywords.some((k) => a.includes(k)) ? -1 : 0;
-  return [urlPriority(url, profile), bonus];
+  return [isSameSite(url) ? 0 : 1, Math.min(urlPriority(url, profile), urlPriority(a, profile)), bonus];
 }
 
-/** Relevant links of a page, best first. ``links`` are {url, text} with absolute http(s) URLs. */
-export function rankCandidates(links, profile) {
+/**
+ * Relevant links of a page, best first. ``links`` are {url, text} with absolute http(s) URLs;
+ * ``isSameSite(url)`` says whether a link stays on the page's site, whose own links rank first.
+ */
+export function rankCandidates(links, profile, isSameSite = () => true) {
   const best = new Map();
   for (const { url, text } of links) {
     const anchor = String(text || "").toLowerCase();
@@ -362,8 +366,8 @@ export function rankCandidates(links, profile) {
     if (existing === undefined || (hasKw(anchor) && !hasKw(existing))) best.set(url, anchor);
   }
   return [...best.entries()]
-    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile) }))
-    .sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1])
+    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile, isSameSite) }))
+    .sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.score[2] - b.score[2])
     .map(({ url, text }) => ({ url, text }));
 }
 
