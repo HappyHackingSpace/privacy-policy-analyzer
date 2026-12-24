@@ -460,7 +460,8 @@ def analyze(
         max_workers: Parallel LLM requests.
         on_progress: Optional callback receiving (event, payload) pairs:
             ``resolve_start``, ``resolved``, ``fetch_start``, ``fetched``,
-            ``analyze_start``, ``analyzed``.
+            ``analyze_start``, ``analyzed``, and ``translate_start`` right before an
+            uncached translation call.
         cache: Optional ``AnalysisCache``. When given, the discovered document
             URL and the per-chunk LLM results are reused for unchanged text, and
             the result reports what changed since the previous run.
@@ -557,8 +558,14 @@ def analyze(
     if changes is not None:
         _emit("changes", changes)
     if language:
+
+        def complete_translation(system: str, user: str, model: str) -> dict[str, Any] | None:
+            # Called only on a translation cache miss: the HTTP API charges its budget here.
+            _emit("translate_start", {"language": language})
+            return _complete_or_none(system, user, model)
+
         # After change tracking, so stored snapshots and badges stay in English.
-        translate_findings(agg, language, model, _complete_or_none, cache)
+        translate_findings(agg, language, model, complete_translation, cache)
     return AnalysisResult(
         url=url,
         resolved_url=resolved_url,

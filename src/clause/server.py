@@ -164,11 +164,18 @@ def create_app(
         if language and report == "summary":
             raise HTTPException(status_code=422, detail="lang translates the findings, which only report=detailed or full shows")
 
+        spent = False
+
         def on_progress(event: str, payload: dict[str, Any]) -> None:
-            # Spend a rate-limit token only when the LLM is actually about to run.
-            if event == "analyze_start" and not payload.get("cached"):
+            # Spend a rate-limit token only when the LLM is actually about to run, and at most
+            # one per request: a translation of a cached result costs one, scoring plus its
+            # translation costs one too.
+            nonlocal spent
+            uncached = (event == "analyze_start" and not payload.get("cached")) or event == "translate_start"
+            if uncached and not spent:
                 if not limiter.allow(client):
                     raise _RateLimited
+                spent = True
 
         try:
             result = analyze(

@@ -40,6 +40,8 @@ def _client(tmp_path, monkeypatch, cached=False, limit=2, error=None):
         if error:
             raise error
         on_progress("analyze_start", {"num_chunks": 1, "cached": cached})
+        if language:
+            on_progress("translate_start", {})
         return AnalysisResult(url, url + "/privacy", "m", 1, 1, dict(AGG), doc_type=doc_type, cached=cached)
 
     monkeypatch.setattr(server, "analyze", fake_analyze)
@@ -89,6 +91,21 @@ def test_cached_results_do_not_spend_the_limit(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch, cached=True, limit=1)
     codes = {client.get("/v1/analyze", params={"url": "example.com"}).status_code for _ in range(5)}
     assert codes == {200}
+
+
+def test_a_translation_of_a_cached_result_spends_the_limit(tmp_path, monkeypatch):
+    # Without this, one cached document could be translated into every language for free.
+    client, _ = _client(tmp_path, monkeypatch, cached=True, limit=1)
+    params = {"url": "example.com", "report": "detailed", "lang": "tr"}
+    codes = [client.get("/v1/analyze", params=params).status_code for _ in range(2)]
+    assert codes == [200, 429]
+
+
+def test_an_uncached_analysis_and_its_translation_spend_one_token(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, limit=2)
+    params = {"url": "example.com", "report": "detailed", "lang": "tr"}
+    codes = [client.get("/v1/analyze", params=params).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
 
 
 def test_fetch_failure_maps_to_502(tmp_path, monkeypatch):

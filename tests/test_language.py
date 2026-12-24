@@ -193,6 +193,25 @@ def test_languages_share_the_scoring_cache_and_cache_their_translation(
     assert english.changes is not None and english.changes["changed"] is False
 
 
+def test_only_an_uncached_translation_announces_a_model_call(monkeypatch, tmp_path):
+    # The HTTP API charges its analysis budget on this event.
+    calls: list[tuple[str, str]] = []
+    _stub_site(monkeypatch, calls)
+    runs: list[list[str]] = []
+    with AnalysisCache(tmp_path) as cache:
+        for _ in range(2):
+            events: list[str] = []
+            analysis.analyze(
+                "https://acme.example",
+                model="m",
+                cache=cache,
+                language="tr",
+                on_progress=lambda event, payload: events.append(event),
+            )
+            runs.append(events)
+    assert "translate_start" in runs[0] and "translate_start" not in runs[1]
+
+
 def test_the_default_scoring_prompt_does_not_mention_a_language():
     assert "Turkish" not in prompts.build_user_prompt("x")
 
