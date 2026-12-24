@@ -101,3 +101,59 @@ def test_cli_prints_the_changed_sentences(archive, tmp_path, monkeypatch):
 def test_cli_rejects_a_malformed_since():
     out = CliRunner().invoke(cli, ["history", URL, "--since", "last year"])
     assert out.exit_code == 2 and "YYYY" in out.output
+
+
+def test_clauses_option_reports_clauses_that_appeared_with_their_quote(archive, monkeypatch):
+    from clause.analysis import ScoredText
+    from clause.models import AnalysisError
+
+    def fake_score(text, *, doc_type, model, cache, laws):
+        assert laws == () and model == "m"
+        if "train AI" not in text:
+            return ScoredText({"grade": "B", "clauses": []}, [], "h1", False, 1, 0.0)
+        clause_ = {
+            "key": "trains_ai_on_user_content",
+            "label": "Trains AI on your content",
+            "polarity": "bad",
+            "evidence": "We use your posts to train AI models.",
+        }
+        return ScoredText({"grade": "D", "clauses": [clause_]}, [], "h2", False, 1, 0.0)
+
+    monkeypatch.setattr(history, "score_text", fake_score)
+    report = history.document_history(URL, live=False, sleep=lambda s: None, model="m")
+    first, later = report["versions"]
+    assert first["grade"] == "B" and first["clauses"] == [] and "clauses_added" not in first
+    assert later["grade"] == "D"
+    assert later["clauses_added"][0]["evidence"] == "We use your posts to train AI models."
+    assert later["clauses_removed"] == []
+
+    def failing(*args, **kwargs):
+        raise AnalysisError("no_valid_scores", URL, URL)
+
+    monkeypatch.setattr(history, "score_text", failing)
+    report = history.document_history(URL, live=False, sleep=lambda s: None, model="m")
+    assert all(v["grade_error"] == "no_valid_scores" for v in report["versions"])
+
+
+def test_without_a_model_no_version_is_graded(archive, monkeypatch):
+    monkeypatch.setattr(history, "score_text", lambda *a, **k: pytest.fail("graded without --clauses"))
+    report = history.document_history(URL, live=False, sleep=lambda s: None)
+    assert all("grade" not in v for v in report["versions"])
+
+
+def test_a_clause_the_model_missed_before_is_not_reported_as_new(archive, monkeypatch):
+    from clause.analysis import ScoredText
+
+    runs = iter([[], ["collects_precise_location"]])
+    quote = "We collect your email address."
+
+    def flaky(text, **kwargs):
+        keys = next(runs)
+        found = [{"key": k, "label": "x", "polarity": "bad", "evidence": quote} for k in keys]
+        return ScoredText({"grade": "B", "clauses": found}, [], "h", False, 1, 0.0)
+
+    monkeypatch.setattr(history, "score_text", flaky)
+    report = history.document_history(URL, live=False, sleep=lambda s: None, model="m")
+    # The quote was in the first version too, so only the model changed its mind.
+    assert report["versions"][1]["clauses"] == ["collects_precise_location"]
+    assert report["versions"][1]["clauses_added"] == []

@@ -524,7 +524,22 @@ checked captures whose text could be extracted. The archive refuses clients that
 15 requests a minute, so requests are spaced 4 seconds apart and a refused one is retried; a first run with
 the default limit takes one to two minutes. Captures never change, so their texts are cached for good and reruns
 only fetch the capture list. When the archive cannot be reached, `status` is `"unavailable"` and the command
-exits with status 1. No model is involved. Library: `clause.history.document_history(url, since=..., limit=...)`.
+exits with status 1. Library: `clause.history.document_history(url, since=..., limit=...)`.
+
+Without `--clauses` no model is involved. With it, each version is also graded and its
+[named clauses](#named-clauses) found (with `--model`, as in `clause <url>`), so a version also reports
+`grade`, `clauses`, and against the previous graded version `clauses_added` (with the verified quote) and
+`clauses_removed`; a version that could not be graded has `grade_error`. A model can miss a clause in one run
+and find it in the next, so a clause counts as added only if its quote is not in the previous version, and as
+removed only if its old quote is gone from this one. The privacy checklists are left out of these prompts to
+keep a long history cheap, and replies are cached by content hash like any analysis, so a rerun costs nothing.
+
+```bash
+uv run clause history reddit.com --since 2023 --clauses --model gpt-4o-mini
+```
+
+Library: `score_text(text, doc_type=..., model=...)` in `clause.analysis` grades text that did not come
+from a fetch.
 
 ## Comparing sites
 

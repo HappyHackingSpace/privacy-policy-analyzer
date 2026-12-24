@@ -447,7 +447,9 @@ JSON webhook. Run it from cron; unchanged documents are served from the cache, a
 
 `uv run clause history reddit.com --since 2023` looks back instead: it reads the document's Wayback Machine
 captures, keeps the ones whose sentences changed, and prints what was added and removed, with a link to each
-capture. No model is needed, and capture texts are cached, so reruns are fast. See
+capture. No model is needed, and capture texts are cached, so reruns are fast. `--clauses` also grades each
+version and names the clauses that appeared or went away (such as "Trains AI on your content" with its quote),
+counting a clause only when its quoted text actually changed. See
 [Document history](docs/api.md#document-history).
 
 ## Use from AI assistants (MCP)
