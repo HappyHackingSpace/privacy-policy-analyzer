@@ -3,14 +3,17 @@ import { test } from "node:test";
 
 import {
   analyzeUrl,
+  appUrl,
   askRequest,
   changeSummary,
   errorMessage,
   gradeClass,
+  labelSections,
   normalizeApiBase,
   quoteLink,
   resultStore,
   siteFromUrl,
+  storeApp,
   verdictLabel,
   worstCategories,
 } from "../lib.js";
@@ -136,4 +139,45 @@ test("resultStore keeps the newest results within its limit", async () => {
   assert.deepEqual(Object.keys(data).sort(), ["direct", "result:b", "result:c"]);
   await store.clear();
   assert.deepEqual(Object.keys(data), ["direct"]);
+});
+
+test("storeApp recognizes app pages on both stores, like the Python parser", () => {
+  assert.deepEqual(storeApp("https://apps.apple.com/us/app/example-notes/id123456"), { store: "app_store", appId: "123456" });
+  assert.deepEqual(storeApp("https://play.google.com/store/apps/details?id=com.example.notes&hl=de"), {
+    store: "google_play",
+    appId: "com.example.notes",
+  });
+  for (const url of [
+    "https://apps.apple.com/us/charts",
+    "https://play.google.com/store/apps/details?id=../../etc",
+    "https://play.google.com.evil.example/store/apps/details?id=com.example",
+    "https://example.com/app/id123",
+    "chrome://extensions",
+  ]) {
+    assert.equal(storeApp(url), null, url);
+  }
+});
+
+test("appUrl asks the server to check the label against the policy", () => {
+  const url = new URL(appUrl("http://127.0.0.1:8000", "https://apps.apple.com/us/app/x/id1"));
+  assert.equal(url.pathname, "/v1/app");
+  assert.equal(url.searchParams.get("url"), "https://apps.apple.com/us/app/x/id1");
+  assert.equal(url.searchParams.get("check"), "true");
+});
+
+test("labelSections names each section and the data types under Play categories", () => {
+  assert.deepEqual(
+    labelSections({
+      sections: {
+        tracking: [{ category: "Identifiers", purposes: [] }],
+        shared: [],
+        collected: [{ category: "Personal info", data_types: [{ name: "Email address" }, { name: "Phone number" }] }],
+      },
+    }),
+    [
+      { title: "Used to track you", items: ["Identifiers"] },
+      { title: "Shared with third parties", items: [] },
+      { title: "Collected", items: ["Personal info: Email address, Phone number"] },
+    ],
+  );
 });

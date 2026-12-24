@@ -3,14 +3,18 @@ import {
   DEFAULT_API,
   DOC_LABELS,
   DOC_TYPES,
+  STORE_NAMES,
   analyzeUrl,
+  appUrl,
   askRequest,
   changeSummary,
   errorMessage,
   gradeClass,
+  labelSections,
   quoteLink,
   resultStore,
   siteFromUrl,
+  storeApp,
   verdictLabel,
   worstCategories,
 } from "./lib.js";
@@ -123,6 +127,90 @@ function renderCard(docType, { report, error }) {
     card.append(el("a", { href: report.resolved_url, target: "_blank", rel: "noopener", textContent: "Read the document" }));
   }
   return card;
+}
+
+function renderAppCard(app, { report, error }) {
+  const card = el("section", { className: "card" });
+  if (error) {
+    card.append(el("h2", {}, `${STORE_NAMES[app.store]} label`), el("p", { className: "error", textContent: error }));
+    return card;
+  }
+  card.append(el("h2", {}, `${report.name || app.appId}: ${STORE_NAMES[app.store]} label`));
+  for (const section of labelSections(report)) {
+    card.append(
+      el("div", { className: "label-section" }, el("strong", { textContent: section.title }), el("p", { className: "muted", textContent: section.items.join(" · ") || "None declared" })),
+    );
+  }
+  const policy = report.policy;
+  if (policy?.status === "ok") {
+    const grade = policy.grade || "N/A";
+    card.append(
+      el(
+        "h2",
+        {},
+        el("span", { className: `grade ${gradeClass(grade)}`, textContent: grade.length === 1 ? grade : "?" }),
+        "Privacy policy",
+      ),
+    );
+    const mismatches = report.mismatches || [];
+    card.append(
+      el("p", {
+        className: "muted",
+        textContent: mismatches.length
+          ? "The policy says this, but the label does not declare it:"
+          : "No mismatch found between the label and the policy's named clauses.",
+      }),
+    );
+    if (mismatches.length) {
+      card.append(
+        el(
+          "ul",
+          { className: "clauses" },
+          ...mismatches.map((m) =>
+            el(
+              "li",
+              { className: "clause bad" },
+              el("strong", { textContent: m.label }),
+              renderQuote(policy.url, m.evidence),
+              el("div", { className: "muted law", textContent: `Label: ${m.store_label}` }),
+            ),
+          ),
+        ),
+      );
+    }
+  } else if (policy) {
+    card.append(el("p", { className: "muted", textContent: `Policy not analyzed (${policy.reason}).` }));
+  }
+  const policyUrl = policy?.url || report.policy_url;
+  if (siteFromUrl(policyUrl)) {
+    card.append(el("a", { href: policyUrl, target: "_blank", rel: "noopener", textContent: "Read the privacy policy" }));
+  }
+  return card;
+}
+
+async function checkApp(app, pageUrl, settings) {
+  const docs = document.getElementById("docs");
+  const button = document.getElementById("analyze");
+  if (settings.mode === "direct") {
+    // Direct mode reads pages through the browser, and store pages need the server's parser.
+    docs.replaceChildren(el("p", { className: "error", textContent: "Checking an app's store label needs the Clause server; switch to server mode in the settings." }));
+    return;
+  }
+  button.disabled = true;
+  docs.replaceChildren(el("p", { className: "muted", textContent: "Reading the store label and the app's privacy policy…" }));
+  const base = await apiBase();
+  let result;
+  try {
+    const resp = await fetch(appUrl(base, pageUrl), { headers: CLIENT_HEADERS });
+    const body = await resp.json().catch(() => null);
+    if (resp.ok) result = { report: body };
+    else if (resp.status === 503) result = { error: "The store page could not be read. Try again later." };
+    else result = { error: errorMessage(resp.status, body, base) };
+  } catch {
+    result = { error: errorMessage(0, null, base) };
+  }
+  docs.replaceChildren(renderAppCard(app, result));
+  button.disabled = false;
 }
 
 const DOC_NAMES = { privacy: "privacy policy", terms: "terms of service" };
@@ -270,9 +358,18 @@ async function main() {
     form.hidden = true;
     return;
   }
-  siteLine.textContent = site;
   const { direct } = await ext.storage.local.get({ direct: DEFAULT_DIRECT });
   const settings = { ...DEFAULT_DIRECT, ...direct };
+  const app = storeApp(tab.url);
+  if (app) {
+    // On a store page the store's own policy is not what anyone wants: check the app instead.
+    siteLine.textContent = `App on ${STORE_NAMES[app.store]}`;
+    button.textContent = "Check this app";
+    form.hidden = true;
+    button.addEventListener("click", () => checkApp(app, tab.url, settings));
+    return;
+  }
+  siteLine.textContent = site;
   shared = await loadShared();
   // Explicit click only: each uncached analysis costs LLM tokens.
   const docs = document.getElementById("docs");

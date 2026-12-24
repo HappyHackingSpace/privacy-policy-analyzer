@@ -15,6 +15,10 @@ It works in one of two modes, chosen in the options:
   OpenAI-compatible model endpoint (OpenAI, a local Ollama, Gemini's OpenAI-compatible endpoint, ...).
   No server needed. It uses the same prompts, weights, quote verification, and grading as the CLI.
 
+On an App Store or Google Play app page, **Check this app** shows the app's store privacy label instead,
+and what its privacy policy says (with a verified quote) that the label leaves out, such as selling data
+when the label declares none shared. This needs server mode.
+
 The extension never reads the page you are on. Analyses and questions run only when you click
 **Analyze this site** or **Ask**, because each one costs LLM tokens.
 
