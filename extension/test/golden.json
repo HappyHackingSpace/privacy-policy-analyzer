@@ -1678,8 +1678,8 @@
    "ranked": [
     "https://www.example.org/legal/terms-of-use",
     "https://www.example.org/eula",
-    "https://www.example.org/terms",
-    "https://www.example.org/legal"
+    "https://www.example.org/legal",
+    "https://www.example.org/terms"
    ],
    "document_like": [
     true,
