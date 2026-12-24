@@ -555,7 +555,9 @@
    ],
    "keywords": [
     "privacy policy",
-    "privacy-policy"
+    "privacy-policy",
+    "privacy notice",
+    "privacy statement"
    ],
    "common_paths": [
     "/privacy",
@@ -608,6 +610,7 @@
     "terms of service",
     "terms of use",
     "terms and conditions",
+    "terms & conditions",
     "user agreement"
    ],
    "common_paths": [
