@@ -1,0 +1,1470 @@
+{
+"aa": [
+"Afar",
+"Qafar"
+],
+"ab": [
+"Abkhazian",
+"Аԥсшәа"
+],
+"ady": [
+"Adyghe",
+"адыгабзэ"
+],
+"af": [
+"Afrikaans",
+"Afrikaans"
+],
+"agq": [
+"Aghem",
+"Aghem"
+],
+"ak": [
+"Akan",
+"Akan"
+],
+"am": [
+"Amharic",
+"አማርኛ"
+],
+"an": [
+"Aragonese",
+"aragonés"
+],
+"ann": [
+"Obolo",
+"Obolo"
+],
+"ar": [
+"Arabic",
+"العربية"
+],
+"arn": [
+"Mapuche",
+"Mapudungun"
+],
+"as": [
+"Assamese",
+"অসমীয়া"
+],
+"asa": [
+"Asu",
+"Kipare"
+],
+"ast": [
+"Asturian",
+"asturianu"
+],
+"az": [
+"Azerbaijani",
+"azərbaycan"
+],
+"az-Arab": [
+"Azerbaijani (Arabic)",
+"آذربایجان تۆرکجه‌سی (عربجه)"
+],
+"az-Cyrl": [
+"Azerbaijani (Cyrillic)",
+"азәрбајҹан (Кирил)"
+],
+"az-Latn": [
+"Azerbaijani (Latin)",
+"azərbaycan (latın)"
+],
+"ba": [
+"Bashkir",
+"башҡорт"
+],
+"bal": [
+"Baluchi",
+"بلۆچی"
+],
+"bal-Arab": [
+"Baluchi (Arabic)",
+"بلۆچی (اربی)"
+],
+"bal-Latn": [
+"Baluchi (Latin)",
+"Balóchi (Látin Engrézi (Látin) Engrézi (Látin, Amrikáay Tepákén Están) syáhag: Látini)"
+],
+"bas": [
+"Basaa",
+"Ɓàsàa"
+],
+"be": [
+"Belarusian",
+"беларуская"
+],
+"bem": [
+"Bemba",
+"Ichibemba"
+],
+"bew": [
+"Betawi",
+"Betawi"
+],
+"bez": [
+"Bena",
+"Hibena"
+],
+"bg": [
+"Bulgarian",
+"български"
+],
+"bgc": [
+"Haryanvi",
+"हरियाणवी"
+],
+"bgn": [
+"Western Balochi",
+"بلوچی (رخشانی)"
+],
+"bho": [
+"Bhojpuri",
+"भोजपुरी"
+],
+"blo": [
+"Anii",
+"anii kagɩja"
+],
+"blt": [
+"Tai Dam",
+"ꪼꪕꪒꪾ"
+],
+"bm": [
+"Bambara",
+"bamanakan"
+],
+"bn": [
+"Bangla",
+"বাংলা"
+],
+"bo": [
+"Tibetan",
+"བོད་སྐད་"
+],
+"bqi": [
+"Bakhtiari",
+"لوری بختیاری"
+],
+"br": [
+"Breton",
+"brezhoneg"
+],
+"brh": [
+"Brahui",
+"براہوئی"
+],
+"brx": [
+"Bodo",
+"बर’"
+],
+"bs": [
+"Bosnian",
+"bosanski"
+],
+"bs-Cyrl": [
+"Bosnian (Cyrillic)",
+"босански (ћирилица)"
+],
+"bs-Latn": [
+"Bosnian (Latin)",
+"bosanski (latinica)"
+],
+"bss": [
+"Akoose",
+"Akoose"
+],
+"bua": [
+"Buriat",
+"буряад"
+],
+"byn": [
+"Blin",
+"ብሊን"
+],
+"ca": [
+"Catalan",
+"català"
+],
+"cad": [
+"Caddo",
+"Caddo"
+],
+"cch": [
+"Atsam",
+"Atsam"
+],
+"ccp": [
+"Chakma",
+"𑄌𑄋𑄴𑄟𑄳𑄦"
+],
+"ce": [
+"Chechen",
+"нохчийн"
+],
+"ceb": [
+"Cebuano",
+"Cebuano"
+],
+"cgg": [
+"Chiga",
+"Rukiga"
+],
+"cho": [
+"Choctaw",
+"Chahta"
+],
+"chr": [
+"Cherokee",
+"ᏣᎳᎩ"
+],
+"cic": [
+"Chickasaw",
+"Chikashshanompaʼ"
+],
+"ckb": [
+"Central Kurdish",
+"کوردیی ناوەندی"
+],
+"co": [
+"Corsican",
+"corsu"
+],
+"cop": [
+"Coptic",
+"ϯⲙⲉⲧⲣⲉⲙⲛ̀ⲭⲏⲙⲓ"
+],
+"cs": [
+"Czech",
+"čeština"
+],
+"csw": [
+"Swampy Cree",
+"ᓀᐦᐃᓇᐍᐏᐣ"
+],
+"cu": [
+"Church Slavic",
+"церковнослове́нскїй"
+],
+"cv": [
+"Chuvash",
+"чӑваш чӗлхи"
+],
+"cy": [
+"Welsh",
+"Cymraeg"
+],
+"da": [
+"Danish",
+"dansk"
+],
+"dav": [
+"Taita",
+"Kitaita"
+],
+"de": [
+"German",
+"Deutsch"
+],
+"dje": [
+"Zarma",
+"Zarmaciine"
+],
+"doi": [
+"Dogri",
+"डोगरी"
+],
+"dsb": [
+"Lower Sorbian",
+"dolnoserbšćina"
+],
+"dua": [
+"Duala",
+"duálá"
+],
+"dv": [
+"Divehi",
+"ދިވެހިބަސް"
+],
+"dyo": [
+"Jola-Fonyi",
+"joola"
+],
+"dz": [
+"Dzongkha",
+"རྫོང་ཁ"
+],
+"ebu": [
+"Embu",
+"Kĩembu"
+],
+"ee": [
+"Ewe",
+"eʋegbe"
+],
+"el": [
+"Greek",
+"Ελληνικά"
+],
+"en": [
+"English",
+"English"
+],
+"en-Dsrt": [
+"English (Deseret)",
+"𐐀𐑍𐑊𐐮𐑇 (𐐔𐐯𐑆𐐲𐑉𐐯𐐻)"
+],
+"en-Shaw": [
+"English (Shavian)",
+"𐑦𐑙𐑜𐑤𐑦𐑖"
+],
+"eo": [
+"Esperanto",
+"Esperanto"
+],
+"es": [
+"Spanish",
+"español"
+],
+"et": [
+"Estonian",
+"eesti"
+],
+"eu": [
+"Basque",
+"euskara"
+],
+"ewo": [
+"Ewondo",
+"ewondo"
+],
+"fa": [
+"Persian",
+"فارسی"
+],
+"ff": [
+"Fula",
+"Pulaar"
+],
+"ff-Adlm": [
+"Fula (Adlam)",
+"𞤆𞤵𞤤𞤢𞤪 (𞤀𞤁𞤂𞤢𞤃)"
+],
+"ff-Latn": [
+"Fula (Latin)",
+"Pulaar"
+],
+"fi": [
+"Finnish",
+"suomi"
+],
+"fil": [
+"Filipino",
+"Filipino"
+],
+"fo": [
+"Faroese",
+"føroyskt"
+],
+"fr": [
+"French",
+"français"
+],
+"frr": [
+"Northern Frisian",
+"Nordfriisk"
+],
+"fur": [
+"Friulian",
+"furlan"
+],
+"fy": [
+"Western Frisian",
+"Frysk"
+],
+"ga": [
+"Irish",
+"Gaeilge"
+],
+"gaa": [
+"Ga",
+"Gã"
+],
+"gd": [
+"Scottish Gaelic",
+"Gàidhlig"
+],
+"gez": [
+"Geez",
+"ግዕዝኛ"
+],
+"gl": [
+"Galician",
+"galego"
+],
+"gn": [
+"Guarani",
+"avañe’ẽ"
+],
+"gsw": [
+"Swiss German",
+"Schwiizertüütsch"
+],
+"gu": [
+"Gujarati",
+"ગુજરાતી"
+],
+"guz": [
+"Gusii",
+"Ekegusii"
+],
+"gv": [
+"Manx",
+"Gaelg"
+],
+"ha": [
+"Hausa",
+"Hausa"
+],
+"haw": [
+"Hawaiian",
+"ʻŌlelo Hawaiʻi"
+],
+"he": [
+"Hebrew",
+"עברית"
+],
+"hi": [
+"Hindi",
+"हिन्दी"
+],
+"hi-Latn": [
+"Hindi (Latin)",
+"Hindi (Latin)"
+],
+"hnj": [
+"Hmong Njua",
+"𞄀𞄄𞄰𞄩𞄍𞄜𞄰"
+],
+"hnj-Hmnp": [
+"Hmong Njua (Nyiakeng Puachue Hmong)",
+"𞄀𞄄𞄰𞄩𞄍𞄜𞄰 (𞄐𞄦𞄲𞄤𞄎𞄫𞄰 𞄚𞄜𞄲𞄔𞄬𞄱 𞄀𞄄𞄰𞄩)"
+],
+"hr": [
+"Croatian",
+"hrvatski"
+],
+"hsb": [
+"Upper Sorbian",
+"hornjoserbšćina"
+],
+"ht": [
+"Haitian Creole",
+"Kreyòl Ayisyen"
+],
+"hu": [
+"Hungarian",
+"magyar"
+],
+"hy": [
+"Armenian",
+"հայերեն"
+],
+"ia": [
+"Interlingua",
+"interlingua"
+],
+"id": [
+"Indonesian",
+"Indonesia"
+],
+"ie": [
+"Interlingue",
+"Interlingue"
+],
+"ig": [
+"Igbo",
+"Asụsụ Igbo"
+],
+"ii": [
+"Sichuan Yi",
+"ꆈꌠꉙ"
+],
+"io": [
+"Ido",
+"Ido"
+],
+"is": [
+"Icelandic",
+"íslenska"
+],
+"it": [
+"Italian",
+"italiano"
+],
+"iu": [
+"Inuktitut",
+"ᐃᓄᒃᑎᑐᑦ"
+],
+"ja": [
+"Japanese",
+"日本語"
+],
+"jbo": [
+"Lojban",
+"la .lojban."
+],
+"jgo": [
+"Ngomba",
+"Ndaꞌa"
+],
+"jmc": [
+"Machame",
+"Kimachame"
+],
+"jv": [
+"Javanese",
+"Jawa"
+],
+"ka": [
+"Georgian",
+"ქართული"
+],
+"kaa": [
+"Kara-Kalpak",
+"қарақалпақша"
+],
+"kaa-Cyrl": [
+"Kara-Kalpak (Cyrillic)",
+"қарақалпақша (кирилл жазыўы)"
+],
+"kab": [
+"Kabyle",
+"Taqbaylit"
+],
+"kaj": [
+"Jju",
+"Kaje"
+],
+"kam": [
+"Kamba",
+"Kikamba"
+],
+"kbd": [
+"Kabardian",
+"къэбэрдеибзэ"
+],
+"kcg": [
+"Tyap",
+"Katab"
+],
+"kde": [
+"Makonde",
+"Chimakonde"
+],
+"kea": [
+"Kabuverdianu",
+"kabuverdianu"
+],
+"kek": [
+"Qʼeqchiʼ",
+"Qʼeqchiʼ"
+],
+"ken": [
+"Kenyang",
+"Kɛnyaŋ"
+],
+"kgp": [
+"Kaingang",
+"kanhgág"
+],
+"khq": [
+"Koyra Chiini",
+"Koyra ciini"
+],
+"ki": [
+"Kikuyu",
+"Gĩgĩkũyũ"
+],
+"kk": [
+"Kazakh",
+"қазақ тілі"
+],
+"kk-Arab": [
+"Kazakh (Arabic)",
+"قازاق ءتىلى (اراب جازۋى)"
+],
+"kk-Cyrl": [
+"Kazakh (Cyrillic)",
+"қазақ тілі (кирилл жазуы)"
+],
+"kkj": [
+"Kako",
+"kakɔ"
+],
+"kl": [
+"Kalaallisut",
+"kalaallisut"
+],
+"kln": [
+"Kalenjin",
+"Kalenjin"
+],
+"km": [
+"Khmer",
+"ខ្មែរ"
+],
+"kn": [
+"Kannada",
+"ಕನ್ನಡ"
+],
+"ko": [
+"Korean",
+"한국어"
+],
+"kok": [
+"Konkani",
+"कोंकणी"
+],
+"kok-Deva": [
+"Konkani (Devanagari)",
+"कोंकणी (देवनागरी)"
+],
+"kok-Latn": [
+"Konkani (Latin)",
+"Konknni (Romi)"
+],
+"kpe": [
+"Kpelle",
+"Kpɛlɛɛ"
+],
+"ks": [
+"Kashmiri",
+"کٲشُر"
+],
+"ks-Arab": [
+"Kashmiri (Arabic)",
+"کٲشُر (عربی)"
+],
+"ks-Deva": [
+"Kashmiri (Devanagari)",
+"कॉशुर (देवनागरी)"
+],
+"ksb": [
+"Shambala",
+"Kishambaa"
+],
+"ksf": [
+"Bafia",
+"rikpa"
+],
+"ksh": [
+"Colognian",
+"Kölsch"
+],
+"ku": [
+"Kurdish",
+"kurdî (kurmancî)"
+],
+"ku-Latn": [
+"Kurdish (Latin)",
+"kurdî (kurmancî) (latînî)"
+],
+"kw": [
+"Cornish",
+"kernewek"
+],
+"kxv": [
+"Kuvi",
+"kuvi"
+],
+"kxv-Deva": [
+"Kuvi (Devanagari)",
+"कुवि (देवनागरी)"
+],
+"kxv-Latn": [
+"Kuvi (Latin)",
+"kuvi (laṭin)"
+],
+"kxv-Orya": [
+"Kuvi (Odia)",
+"କୁୱି (ଅଡ଼ିଆ)"
+],
+"kxv-Telu": [
+"Kuvi (Telugu)",
+"కువి (తెలుగు)"
+],
+"ky": [
+"Kyrgyz",
+"кыргызча"
+],
+"la": [
+"Latin",
+"Latina"
+],
+"lag": [
+"Langi",
+"Kɨlaangi"
+],
+"lb": [
+"Luxembourgish",
+"Lëtzebuergesch"
+],
+"lg": [
+"Ganda",
+"Luganda"
+],
+"lij": [
+"Ligurian",
+"ligure"
+],
+"lkt": [
+"Lakota",
+"Lakȟólʼiyapi"
+],
+"lld": [
+"Ladin",
+"ladin"
+],
+"lmo": [
+"Lombard",
+"Lombard"
+],
+"ln": [
+"Lingala",
+"lingála"
+],
+"lo": [
+"Lao",
+"ລາວ"
+],
+"lrc": [
+"Northern Luri",
+"لۊری شومالی"
+],
+"lt": [
+"Lithuanian",
+"lietuvių"
+],
+"ltg": [
+"Latgalian",
+"latgalīšu"
+],
+"lu": [
+"Luba-Katanga",
+"Tshiluba"
+],
+"luo": [
+"Luo",
+"Dholuo"
+],
+"luy": [
+"Luyia",
+"Luluhia"
+],
+"lv": [
+"Latvian",
+"latviešu"
+],
+"lzz": [
+"Laz",
+"Lazuri"
+],
+"mai": [
+"Maithili",
+"मैथिली"
+],
+"mas": [
+"Masai",
+"Maa"
+],
+"mdf": [
+"Moksha",
+"мокшень кяль"
+],
+"mer": [
+"Meru",
+"Kĩmĩrũ"
+],
+"mfe": [
+"Morisyen",
+"kreol morisien"
+],
+"mg": [
+"Malagasy",
+"Malagasy"
+],
+"mgh": [
+"Makhuwa-Meetto",
+"Makua"
+],
+"mgo": [
+"Metaʼ",
+"metaʼ"
+],
+"mi": [
+"Māori",
+"Māori"
+],
+"mic": [
+"Mi'kmaw",
+"Lʼnuiʼsuti"
+],
+"mk": [
+"Macedonian",
+"македонски"
+],
+"ml": [
+"Malayalam",
+"മലയാളം"
+],
+"mn": [
+"Mongolian",
+"монгол"
+],
+"mni": [
+"Manipuri",
+"মৈতৈলোন্"
+],
+"mni-Beng": [
+"Manipuri (Bangla)",
+"মৈতৈলোন্ (বাংলা)"
+],
+"mni-Mtei": [
+"Manipuri (Meitei Mayek)",
+"ꯃꯤꯇꯩꯂꯣꯟ (ꯃꯤꯇꯩ ꯃꯌꯦꯛ)"
+],
+"moh": [
+"Mohawk",
+"Kanienʼkéha"
+],
+"mr": [
+"Marathi",
+"मराठी"
+],
+"ms": [
+"Malay",
+"Melayu"
+],
+"ms-Arab": [
+"Malay (Arabic)",
+"بهاس ملايو (عرب)"
+],
+"mt": [
+"Maltese",
+"Malti"
+],
+"mua": [
+"Mundang",
+"MUNDAŊ"
+],
+"mus": [
+"Muscogee",
+"Mvskoke"
+],
+"my": [
+"Burmese",
+"မြန်မာ"
+],
+"myv": [
+"Erzya",
+"эрзянь кель"
+],
+"mzn": [
+"Mazanderani",
+"مازرونی"
+],
+"naq": [
+"Nama",
+"Khoekhoegowab"
+],
+"nb": [
+"Norwegian Bokmål",
+"norsk bokmål"
+],
+"nd": [
+"North Ndebele",
+"isiNdebele"
+],
+"nds": [
+"Low German",
+"Neddersass’sch"
+],
+"ne": [
+"Nepali",
+"नेपाली"
+],
+"nl": [
+"Dutch",
+"Nederlands"
+],
+"nmg": [
+"Kwasio",
+"Kwasio"
+],
+"nn": [
+"Norwegian Nynorsk",
+"norsk nynorsk"
+],
+"nnh": [
+"Ngiemboon",
+"Shwóŋò ngiembɔɔn"
+],
+"no": [
+"Norwegian",
+"norsk"
+],
+"nqo": [
+"N’Ko",
+"ߒߞߏ"
+],
+"nr": [
+"South Ndebele",
+"isiNdebele"
+],
+"nso": [
+"Northern Sotho",
+"Sesotho sa Leboa"
+],
+"nus": [
+"Nuer",
+"Thok Nath"
+],
+"nv": [
+"Navajo",
+"Diné Bizaad"
+],
+"ny": [
+"Nyanja",
+"Nyanja"
+],
+"nyn": [
+"Nyankole",
+"Runyankore"
+],
+"oc": [
+"Occitan",
+"occitan"
+],
+"oka": [
+"Okanagan",
+"n̓səl̓xcin̓"
+],
+"om": [
+"Oromo",
+"Oromoo"
+],
+"or": [
+"Odia",
+"ଓଡ଼ିଆ"
+],
+"os": [
+"Ossetic",
+"ирон"
+],
+"osa": [
+"Osage",
+"𐓏𐓘𐓻𐓘𐓻𐓟"
+],
+"pa": [
+"Punjabi",
+"ਪੰਜਾਬੀ"
+],
+"pa-Arab": [
+"Punjabi (Arabic)",
+"پنجابی (عربی)"
+],
+"pa-Guru": [
+"Punjabi (Gurmukhi)",
+"ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ)"
+],
+"pap": [
+"Papiamento",
+"Papiamentu"
+],
+"pcm": [
+"Nigerian Pidgin",
+"Naijíriá Píjin"
+],
+"pis": [
+"Pijin",
+"Pijin"
+],
+"pl": [
+"Polish",
+"polski"
+],
+"pms": [
+"Piedmontese",
+"piemontèis"
+],
+"prg": [
+"Prussian",
+"prūsiskan"
+],
+"ps": [
+"Pashto",
+"پښتو"
+],
+"pt": [
+"Portuguese",
+"português"
+],
+"qu": [
+"Quechua",
+"Runasimi"
+],
+"quc": [
+"Kʼicheʼ",
+"kʼicheʼ"
+],
+"raj": [
+"Rajasthani",
+"राजस्थानी"
+],
+"rhg": [
+"Rohingya",
+"𐴌𐴗𐴥𐴝𐴙𐴚𐴒𐴙𐴝"
+],
+"rhg-Rohg": [
+"Rohingya (Hanifi)",
+"𐴌𐴗𐴥𐴝𐴙𐴚𐴒𐴙𐴝"
+],
+"rif": [
+"Riffian",
+"Tarifit"
+],
+"rm": [
+"Romansh",
+"rumantsch"
+],
+"rn": [
+"Rundi",
+"Ikirundi"
+],
+"ro": [
+"Romanian",
+"română"
+],
+"rof": [
+"Rombo",
+"Kihorombo"
+],
+"ru": [
+"Russian",
+"русский"
+],
+"rw": [
+"Kinyarwanda",
+"Ikinyarwanda"
+],
+"rwk": [
+"Rwa",
+"Kiruwa"
+],
+"sa": [
+"Sanskrit",
+"संस्कृत भाषा"
+],
+"sah": [
+"Yakut",
+"саха тыла"
+],
+"saq": [
+"Samburu",
+"Kisampur"
+],
+"sat": [
+"Santali",
+"ᱥᱟᱱᱛᱟᱲᱤ"
+],
+"sat-Deva": [
+"Santali (Devanagari)",
+"सानताड़ी (देवानागारी)"
+],
+"sat-Olck": [
+"Santali (Ol Chiki)",
+"ᱥᱟᱱᱛᱟᱲᱤ (ᱚᱞ ᱪᱤᱠᱤ)"
+],
+"sbp": [
+"Sangu",
+"Ishisangu"
+],
+"sc": [
+"Sardinian",
+"sardu"
+],
+"scn": [
+"Sicilian",
+"sicilianu"
+],
+"sd": [
+"Sindhi",
+"سنڌي"
+],
+"sd-Arab": [
+"Sindhi (Arabic)",
+"سنڌي (عربي)"
+],
+"sd-Deva": [
+"Sindhi (Devanagari)",
+"सिन्धी (देवनागिरी)"
+],
+"sdh": [
+"Southern Kurdish",
+"کوردی خوارگ"
+],
+"se": [
+"Northern Sami",
+"davvisámegiella"
+],
+"seh": [
+"Sena",
+"sena"
+],
+"ses": [
+"Koyraboro Senni",
+"Koyraboro senni"
+],
+"sg": [
+"Sango",
+"Sängö"
+],
+"shi": [
+"Tachelhit",
+"ⵜⴰⵛⵍⵃⵉⵜ"
+],
+"shi-Latn": [
+"Tachelhit (Latin)",
+"Tashelḥiyt"
+],
+"shi-Tfng": [
+"Tachelhit (Tifinagh)",
+"ⵜⴰⵛⵍⵃⵉⵜ"
+],
+"shn": [
+"Shan",
+"တႆး"
+],
+"si": [
+"Sinhala",
+"සිංහල"
+],
+"sid": [
+"Sidamo",
+"Sidaamu Afo"
+],
+"sk": [
+"Slovak",
+"slovenčina"
+],
+"sl": [
+"Slovenian",
+"slovenščina"
+],
+"sma": [
+"Southern Sami",
+"Åarjelsaemien gïele"
+],
+"smj": [
+"Lule Sami",
+"julevsámegiella"
+],
+"smn": [
+"Inari Sami",
+"anarâškielâ"
+],
+"sms": [
+"Skolt Sami",
+"sääʹmǩiõll"
+],
+"sn": [
+"Shona",
+"chiShona"
+],
+"so": [
+"Somali",
+"Soomaali"
+],
+"sq": [
+"Albanian",
+"shqip"
+],
+"sr": [
+"Serbian",
+"српски"
+],
+"sr-Cyrl": [
+"Serbian (Cyrillic)",
+"српски (ћирилица)"
+],
+"sr-Latn": [
+"Serbian (Latin)",
+"srpski (latinica)"
+],
+"ss": [
+"Swati",
+"siSwati"
+],
+"ssy": [
+"Saho",
+"Saho"
+],
+"st": [
+"Southern Sotho",
+"Sesotho"
+],
+"su": [
+"Sundanese",
+"Basa Sunda"
+],
+"su-Latn": [
+"Sundanese (Latin)",
+"Basa Sunda (Basa Latin)"
+],
+"sv": [
+"Swedish",
+"svenska"
+],
+"sw": [
+"Swahili",
+"Kiswahili"
+],
+"syr": [
+"Syriac",
+"ܣܘܪܝܝܐ"
+],
+"szl": [
+"Silesian",
+"ślōnski"
+],
+"ta": [
+"Tamil",
+"தமிழ்"
+],
+"te": [
+"Telugu",
+"తెలుగు"
+],
+"teo": [
+"Teso",
+"Kiteso"
+],
+"tg": [
+"Tajik",
+"тоҷикӣ"
+],
+"th": [
+"Thai",
+"ไทย"
+],
+"ti": [
+"Tigrinya",
+"ትግርኛ"
+],
+"tig": [
+"Tigre",
+"ትግረ"
+],
+"tk": [
+"Turkmen",
+"türkmen dili"
+],
+"tn": [
+"Tswana",
+"Setswana"
+],
+"to": [
+"Tongan",
+"lea fakatonga"
+],
+"tok": [
+"Toki Pona",
+"toki pona"
+],
+"tpi": [
+"Tok Pisin",
+"Tok Pisin"
+],
+"tr": [
+"Turkish",
+"Türkçe"
+],
+"trv": [
+"Taroko",
+"patas Taroko"
+],
+"trw": [
+"Torwali",
+"توروالی"
+],
+"ts": [
+"Tsonga",
+"Xitsonga"
+],
+"tt": [
+"Tatar",
+"татар"
+],
+"twq": [
+"Tasawaq",
+"Tasawaq senni"
+],
+"tyv": [
+"Tuvinian",
+"Тыва"
+],
+"tzm": [
+"Central Atlas Tamazight",
+"Tamaziɣt n laṭlaṣ"
+],
+"ug": [
+"Uyghur",
+"ئۇيغۇرچە"
+],
+"uk": [
+"Ukrainian",
+"українська"
+],
+"ur": [
+"Urdu",
+"اردو"
+],
+"uz": [
+"Uzbek",
+"o‘zbek"
+],
+"uz-Arab": [
+"Uzbek (Arabic)",
+"اوزبیک (عربی)"
+],
+"uz-Cyrl": [
+"Uzbek (Cyrillic)",
+"ўзбекча (Кирил)"
+],
+"uz-Latn": [
+"Uzbek (Latin)",
+"o‘zbek (lotin)"
+],
+"vai": [
+"Vai",
+"ꕙꔤ"
+],
+"vai-Latn": [
+"Vai (Latin)",
+"Vai"
+],
+"vai-Vaii": [
+"Vai (Vai)",
+"ꕙꔤ"
+],
+"ve": [
+"Venda",
+"Tshivenḓa"
+],
+"vec": [
+"Venetian",
+"veneto"
+],
+"vi": [
+"Vietnamese",
+"Tiếng Việt"
+],
+"vmw": [
+"Makhuwa",
+"emakhuwa"
+],
+"vo": [
+"Volapük",
+"Volapük"
+],
+"vun": [
+"Vunjo",
+"Kyivunjo"
+],
+"wa": [
+"Walloon",
+"walon"
+],
+"wae": [
+"Walser",
+"Walser"
+],
+"wal": [
+"Wolaytta",
+"ወላይታቱ"
+],
+"wbp": [
+"Warlpiri",
+"Warlpiri"
+],
+"wo": [
+"Wolof",
+"Wolof"
+],
+"xh": [
+"Xhosa",
+"IsiXhosa"
+],
+"xnr": [
+"Kangri",
+"कांगड़ी"
+],
+"xog": [
+"Soga",
+"Olusoga"
+],
+"yav": [
+"Yangben",
+"nuasue"
+],
+"yi": [
+"Yiddish",
+"ייִדיש"
+],
+"yo": [
+"Yoruba",
+"Èdè Yorùbá"
+],
+"yrl": [
+"Nheengatu",
+"nheẽgatu"
+],
+"yue": [
+"Cantonese",
+"粵語"
+],
+"yue-Hans": [
+"Cantonese (Simplified)",
+"粤语 (简体)"
+],
+"yue-Hant": [
+"Cantonese (Traditional)",
+"粵語 (繁體)"
+],
+"za": [
+"Zhuang",
+"Vahcuengh"
+],
+"zgh": [
+"Standard Moroccan Tamazight",
+"ⵜⴰⵎⴰⵣⵉⵖⵜ"
+],
+"zh": [
+"Chinese",
+"中文"
+],
+"zh-Hans": [
+"Chinese (Simplified)",
+"中文 (简体)"
+],
+"zh-Hant": [
+"Chinese (Traditional)",
+"中文 (繁體)"
+],
+"zu": [
+"Zulu",
+"isiZulu"
+]
+}

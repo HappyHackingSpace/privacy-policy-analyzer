@@ -3,6 +3,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from functools import lru_cache
+from importlib import resources
 from typing import Final
 from textwrap import dedent
 
@@ -285,34 +286,62 @@ def build_user_prompt(
     return _prompt(doc_type, normalize_laws(laws)).replace("{chunk}", chunk)
 
 
-_LANGUAGE_WORD = re.compile(r"[ -]")
+# Common names that are not CLDR's own ("Kurmancî" is CLDR's native name for Kurdish only
+# inside "kurdî (kurmancî)").
+_LANGUAGE_ALIASES: Final[dict[str, str]] = {"kurmanji": "ku", "kurmancî": "ku", "sorani": "ckb"}
+# A region after the language ("pt-BR", "es-419"): its format alone keeps it to a code.
+_REGIONAL = re.compile(r"([A-Za-z]{2,3})[-_]([A-Za-z]{2}|[0-9]{3})")
 
 
-def _is_language_name(name: str) -> bool:
-    # Letters and combining marks ("हिन्दी"), in up to four words joined by single spaces or
-    # hyphens ("pt-BR"): the name reaches a prompt from the HTTP API too, so it must not be
-    # able to carry an instruction.
-    words = _LANGUAGE_WORD.split(name)
-    return len(words) <= 4 and all(
-        word
-        and unicodedata.category(word[0]).startswith("L")
-        and all(unicodedata.category(c)[0] in "LM" for c in word)
-        for word in words
+@lru_cache(maxsize=1)
+def _languages() -> tuple[dict[str, list[str]], dict[str, str]]:
+    """The CLDR table (code to English and native name) and a lookup of every spelling."""
+    table: dict[str, list[str]] = json.loads(
+        resources.files("clause").joinpath("languages.json").read_text(encoding="utf-8")
     )
+    lookup: dict[str, str] = {}
+    # Shortest codes first, so a name shared with a script variant ("pulaar") means the base language.
+    for code in sorted(table, key=lambda c: (len(c), c)):
+        for spelling in (code, *table[code]):
+            lookup.setdefault(_fold(spelling), code)
+    for alias, code in _LANGUAGE_ALIASES.items():
+        lookup.setdefault(_fold(alias), code)
+    return table, lookup
+
+
+def _fold(text: str) -> str:
+    return unicodedata.normalize("NFC", text).strip().replace("_", "-").casefold()
 
 
 def normalize_language(language: str | None) -> str | None:
-    """Check an output language name; empty means none (English).
+    """Resolve a language code or name ("tr", "Turkish", "Türkçe", "pt-BR") to its code.
+
+    Only languages in the CLDR table resolve: the result reaches a prompt from the HTTP
+    API too, so free text must never get through. Empty means none (English).
 
     Raises:
-        ValueError: If the value is longer than 40 characters or is not a language name.
+        ValueError: If the value is not a known language.
     """
-    name = unicodedata.normalize("NFC", (language or "").strip())
-    if not name:
+    folded = _fold(language or "")
+    if not folded:
         return None
-    if len(name) > 40 or not _is_language_name(name):
-        raise ValueError(f"invalid language {name!r}; give a language name such as 'Turkish' or 'pt-BR'")
-    return name
+    table, lookup = _languages()
+    if folded in lookup:
+        return lookup[folded]
+    if (regional := _REGIONAL.fullmatch(folded)) and regional.group(1) in table:
+        region = regional.group(2)
+        return f"{regional.group(1)}-{region.upper()}"
+    raise ValueError(f"unknown language {language!r}; give a name or code such as 'Turkish', 'tr' or 'pt-BR'")
+
+
+def language_name(code: str) -> str:
+    """How the translation prompt names a language code: "Turkish (Türkçe)", "Portuguese (pt-BR)"."""
+    table, _ = _languages()
+    base = code.split("-")[0] if code not in table else code
+    english, native = table[base]
+    if base != code:
+        return f"{english} ({code})"
+    return english if english == native else f"{english} ({native})"
 
 
 SYSTEM_TRANSLATOR: Final[str] = (
@@ -323,14 +352,14 @@ SYSTEM_TRANSLATOR: Final[str] = (
 
 
 def build_translation_prompt(texts: list[str], language: str) -> str:
-    """Ask for ``texts`` in ``language``, one translation per item and in the same order.
+    """Ask for ``texts`` in ``language`` (a code from ``normalize_language``), one per item, in order.
 
     The texts are the report's own wording (rationales, red flags, notes), never the
     document's quotes, so translating them cannot break quote verification.
     """
     items = json.dumps({"texts": texts}, ensure_ascii=False, indent=1)
     return (
-        f"Translate each string in \"texts\" into {language}. Keep the meaning, the tone and any\n"
+        f"Translate each string in \"texts\" into {language_name(language)}. Keep the meaning, the tone and any\n"
         "names, numbers, e-mail addresses and URLs exactly. Return {\"texts\": [...]} with exactly\n"
         f"{len(texts)} strings, in the same order.\n\n{items}\n"
     )

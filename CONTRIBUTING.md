@@ -27,7 +27,7 @@ uv run make lint                              # ruff and pyupgrade
 (cd extension && node --test test/*.test.mjs) # extension tests
 ```
 
-CI runs the Python tests on the oldest (3.11) and newest supported Python, plus CodeQL. Two more checks
+CI runs the Python tests on the oldest (3.11) and newest supported Python, plus CodeQL. A few more checks
 are worth running when they apply:
 
 - After changing discovery patterns, prompts, clauses or checklists, regenerate the data the extension
@@ -35,6 +35,13 @@ are worth running when they apply:
 
   ```bash
   uv run python scripts/export_extension_data.py
+  ```
+
+- After a Babel update changes its CLDR data, regenerate the languages `--lang` accepts. A test fails
+  while the table is stale.
+
+  ```bash
+  uv run python scripts/export_languages.py
   ```
 
 - After editing the docs, build the site and read the warnings:
@@ -112,7 +119,7 @@ clause/
 │   └── models.py                  # Result and error types
 ├── extension/                     # Browser extension (Chrome and Firefox)
 ├── benchmarks/                    # Site lists for `clause bench`
-├── scripts/                       # Extension data export, icon and banner drawing
+├── scripts/                       # Extension data and language table export, icon and banner drawing
 ├── tests/                         # pytest suite (no network or LLM needed)
 ├── docs/                          # MkDocs site: user guide, API reference, changelog, assets
 ├── .github/workflows/             # CI, docs, release, Dependabot

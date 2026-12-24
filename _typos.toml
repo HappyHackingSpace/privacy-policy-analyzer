@@ -1,6 +1,7 @@
 [files]
-# golden.json is generated test data with stemmed words such as "delet".
-extend-exclude = ["README.kmr.md", "extension/test/golden.json"]
+# golden.json is generated test data with stemmed words such as "delet"; languages.json is the
+# CLDR language table, whose names ("Vai") are not English words.
+extend-exclude = ["README.kmr.md", "extension/test/golden.json", "src/clause/languages.json"]
 
 [default.extend-words]
 # A deliberate typo: the CLI test checks that it gets a "did you mean" hint.
