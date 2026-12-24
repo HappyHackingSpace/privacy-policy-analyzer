@@ -1785,8 +1785,9 @@ are exact) along with the previous score and grade:</p>
 <a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">}</span>
 </code></pre></div>
 <p>The first run for a document has no <code>changes</code> key; an unchanged document reports
-<code>{"changed": false, "since": …}</code>. <code>minor</code> is true when every changed sentence is only a date line,
-such as "Last updated: March 1, 2026" or "Effective date: …". A date inside any other sentence (a
+<code>{"changed": false, "since": …}</code>. <code>minor</code> is true when no sentence changed except date lines,
+such as "Last updated: March 1, 2026" or "Effective date: …". Sentences that differ only in case, quote
+style, dashes or spacing count as unchanged, so a site switching to curly quotes is minor too. A date inside any other sentence (a
 retention deadline, the day a new practice starts) always counts as a real change.</p>
 <p>A changed document also reports <code>clauses_added</code>, the <a href="#named-clauses">named clauses</a> found now but not
 in the previous version (<code>key</code>, <code>label</code>, <code>polarity</code> and the verified <code>evidence</code>), and <code>clauses_removed</code>,
@@ -2052,7 +2053,7 @@ changed since its previous run:</p>
 <code>removed_count</code>, up to five <code>added</code> and <code>removed</code> sentences, <code>clauses_added</code> and <code>clauses_removed</code> (see
 <a href="#change-tracking">Change Tracking</a>), and <code>seen_at</code>. The feed entry title names the clauses, as in
 "example.com terms changed (grade C to D): +3 / -1 sentences; now: Trains AI on your content". The first run for a document
-only records it. Changes where only a "Last updated" style line differs are skipped; <code>--include-minor</code> reports them too. <code>--feed</code> prepends entries to an Atom feed (the newest 100 are kept, with a <code>.json</code>
+only records it. Changes where only a "Last updated" style line or formatting differs are skipped; <code>--include-minor</code> reports them too. <code>--feed</code> prepends entries to an Atom feed (the newest 100 are kept, with a <code>.json</code>
 sidecar next to the feed); <code>--webhook</code> POSTs <code>{"changes": [...]}</code> when anything changed. If the webhook
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
 with status 1. A site that fails (fetch, model, or key errors) is listed under <code>errors</code> without stopping
@@ -2231,7 +2232,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 10:18:57 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 10:26:20 UTC">December 24, 2026</span>
   </span>
 
     
