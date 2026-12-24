@@ -66,3 +66,22 @@ def test_the_homepage_is_fetched_once(monkeypatch):
         == "https://example.com/privacy"
     )
     assert len(fetched) == 1
+
+
+def test_a_better_candidate_that_was_slow_gets_a_second_look(monkeypatch):
+    # proton.me/legal/privacy once timed out the first check and answered the second.
+    seen: list[str] = []
+
+    def head(url, timeout=3):
+        seen.append(url)
+        return url != "https://e.com/legal/privacy" or seen.count(url) > 1
+
+    monkeypatch.setattr(discovery, "_head_ok", head)
+    urls = ["https://e.com/legal/privacy", "https://e.com/blog/privacy-ecosystem"]
+    assert discovery._first_verified(urls) == "https://e.com/legal/privacy"
+
+
+def test_a_missing_page_still_loses_after_its_second_look(monkeypatch):
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.endswith("/b"))
+    assert discovery._first_verified(["https://e.com/a", "https://e.com/b"]) == "https://e.com/b"
+    assert discovery._first_verified(["https://e.com/a", "https://e.com/c"]) is None

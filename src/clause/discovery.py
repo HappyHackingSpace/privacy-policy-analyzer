@@ -224,18 +224,35 @@ def _light_verify(url: str) -> bool:
 _VERIFY_WORKERS = 8
 
 
+# A failed check is often a slow server, not a missing page (proton.me/legal/privacy once
+# took 14 s, then 0.3 s): a better-ranked URL that failed gets one longer second look
+# before a worse one wins.
+_RECHECK_TIMEOUT = 10
+_MAX_RECHECKS = 2
+
+
 def _first_verified(urls: list[str]) -> str | None:
     """The first URL, in the given order, that passes the existence check."""
     if not urls:
         return None
     executor = ThreadPoolExecutor(max_workers=min(_VERIFY_WORKERS, len(urls)))
+    failed: list[str] = []
     try:
         for url, ok in zip(urls, executor.map(_light_verify, urls)):
             if ok:
-                return url
-        return None
+                break
+            failed.append(url)
+        else:
+            return None
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
+    retry = failed[:_MAX_RECHECKS]
+    if retry:
+        with ThreadPoolExecutor(max_workers=len(retry)) as pool:
+            for earlier, ok in zip(retry, pool.map(lambda u: _head_ok(u, timeout=_RECHECK_TIMEOUT), retry)):
+                if ok:
+                    return earlier
+    return url
 
 
 def _get_sitemaps_from_robots(base_url: str) -> list[str]:
