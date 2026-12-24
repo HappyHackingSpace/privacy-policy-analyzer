@@ -296,7 +296,8 @@ def _fetch_sitemap_urls(
 ) -> list[str]:
     """Return URLs matching the profile found in the sitemap (gz and index supported)."""
     # Sitemap indexes can list themselves or each other; fetch each URL once.
-    visited = set() if _visited is None else _visited
+    top = _visited is None
+    visited = set() if top else _visited
     if url in visited:
         return []
     visited.add(url)
@@ -322,11 +323,20 @@ def _fetch_sitemap_urls(
     locs = [el for el in root.iter() if isinstance(el.tag, str) and el.tag.rsplit("}", 1)[-1] == "loc"]
     urls: list[str] = []
     if root.tag.endswith("sitemapindex"):
-        for i, loc in enumerate(locs):
-            if i >= 5:
-                break
-            child = (loc.text or "").strip()
-            urls.extend(_fetch_sitemap_urls(child, max_urls=max_urls, profile=profile, _visited=visited))
+        children = [(loc.text or "").strip() for loc in locs[:5]]
+
+        def fetch(child: str) -> list[str]:
+            return _fetch_sitemap_urls(child, max_urls=max_urls, profile=profile, _visited=visited)
+
+        # The top index's children at once (spotify.com: 14 files, 5.4 s one by one). Nested
+        # indexes stay sequential, so a walk never runs more than five threads.
+        if top and len(children) > 1:
+            with ThreadPoolExecutor(max_workers=len(children)) as pool:
+                found = list(pool.map(fetch, children))
+        else:
+            found = map(fetch, children)
+        for child_urls in found:
+            urls.extend(child_urls)
             if len(urls) >= max_urls:
                 break
     else:

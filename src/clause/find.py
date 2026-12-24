@@ -5,6 +5,7 @@ API key and answers in about a second per site.
 """
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -30,8 +31,10 @@ def find_documents(url: str, doc_types: tuple[str, ...] = DOC_TYPES) -> dict[str
     document) or "not_found" (``url`` is then ``None``).
     """
     documents: dict[str, dict[str, Any]] = {}
-    for doc_type in doc_types:
-        resolved, original = resolve_document_url(url, doc_type)
+    # Both types at once, as ``analyze`` does: each lookup is mostly waiting on the network.
+    with ThreadPoolExecutor(max_workers=max(1, len(doc_types))) as pool:
+        resolved_all = list(pool.map(lambda t: resolve_document_url(url, t), doc_types))
+    for doc_type, (resolved, original) in zip(doc_types, resolved_all):
         if original is not None:
             documents[doc_type] = {"status": "found", "url": resolved}
             continue

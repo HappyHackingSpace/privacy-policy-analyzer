@@ -115,3 +115,23 @@ def test_sitemap_urls_must_name_the_document_not_mention_it(monkeypatch):
     sitemap = f"<urlset {_NS}>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
     _serve(monkeypatch, {"https://e.com/s.xml": sitemap.encode()})
     assert discovery._fetch_sitemap_urls("https://e.com/s.xml") == urls[2:]
+
+
+def test_a_sitemap_index_fetches_its_children_at_once_and_keeps_their_order(monkeypatch):
+    import time
+
+    children = [f"https://e.com/s{i}.xml" for i in range(4)]
+    index = f"<sitemapindex {_NS}>" + "".join(f"<sitemap><loc>{c}</loc></sitemap>" for c in children) + "</sitemapindex>"
+
+    def get(url, timeout=5):
+        if url == "https://e.com/index.xml":
+            return _Resp(index.encode())
+        time.sleep(0.3)
+        n = url[-5]
+        return _Resp(f"<urlset {_NS}><url><loc>https://e.com/{n}/privacy-policy</loc></url></urlset>".encode())
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    start = time.monotonic()
+    found = discovery._fetch_sitemap_urls("https://e.com/index.xml")
+    assert found == [f"https://e.com/{i}/privacy-policy" for i in range(4)]
+    assert time.monotonic() - start < 0.9  # one by one takes 1.2 s
