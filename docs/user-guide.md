@@ -229,6 +229,19 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 
 See the [API reference](api.md) for the output fields behind each of these.
 
+### Tips
+
+- **Repeatable runs**: pin `--fetch http` or `--fetch selenium`, or analyze a fixed policy URL with
+  `--no-discover`. Some sites serve different text per region or session.
+- **International sites**: requests send `Accept-Language: en-US,en;q=0.9` to reduce locale variance.
+  Discovery also recognizes privacy and terms links in Turkish, German, Spanish, Portuguese, French, and
+  Italian (for example "Gizlilik Politikası", "AGB", "Términos y condiciones", "CGU"), and documents in any
+  language can be analyzed: quotes are checked in the original language.
+- **Selenium**: needs Chrome or Chromium on the machine; `chromedriver-autoinstaller` fetches a matching
+  driver.
+- **Models**: small local models (3B) score harshly and often skip the named clauses; use at least a
+  mid-size model for grades you rely on.
+
 ## 🔧 Troubleshooting
 
 - **`OPENAI_API_KEY is not set`**  
@@ -243,6 +256,10 @@ See the [API reference](api.md) for the output fields behind each of these.
 
 - **Very long policies**  
   Increase `--max-chunks`, or adjust `--chunk-size`/`--chunk-overlap`. The tool merges tail chunks to stay within limits.
+
+- **Very low or inconsistent scores**  
+  Try `--fetch selenium`, or analyze the policy URL itself with `--no-discover`; some sites serve
+  different content per region or session. A small model may also be the cause (see Tips).
 
 - **Model issues**  
   Ensure the selected model supports JSON-style responses. The tool uses `temperature=0` for consistent scoring.
@@ -280,7 +297,6 @@ uv run clause https://example.com --chunk-size 3000 --chunk-overlap 300 --max-ch
 
 - **Documentation**: Check the [API Reference](api.md) for detailed API documentation
 - **Issues**: Report bugs on [GitHub Issues](https://github.com/HappyHackingSpace/clause/issues)
-- **Discussions**: Join community discussions on [GitHub Discussions](https://github.com/HappyHackingSpace/clause/discussions)
 - **Discord**: Join our [Happy Hacking Space Discord](https://discord.gg/happyhackingspace)
 
 ---

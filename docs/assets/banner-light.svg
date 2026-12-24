@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Clause: read the fine print before you agree</title>
+<rect width="1280" height="640" fill="#FFFFFF"/>
+<rect x="80" y="92" width="56" height="56" rx="12.3" fill="#3E6AE1"/><circle cx="100.2" cy="113.3" r="5.9" fill="#FFFFFF"/><polygon points="105.9,113.6 101.3,126.8 96.9,125.9 100.7,116.8" fill="#FFFFFF"/><circle cx="115.8" cy="113.3" r="5.9" fill="#FFFFFF"/><polygon points="121.6,113.6 117.0,126.8 112.6,125.9 116.4,116.8" fill="#FFFFFF"/>
+<text x="156" y="132" font-size="34" font-weight="600" fill="#171A20">Clause</text>
+<text x="80" y="252" font-size="54" font-weight="400" letter-spacing="-1.2" fill="#171A20">Read the fine print</text>
+<text x="80" y="316" font-size="54" font-weight="400" letter-spacing="-1.2" fill="#171A20">before you agree.</text>
+<text x="80" y="376" font-size="20" fill="#393C41">Grades privacy policies and terms of service A to E,</text>
+<text x="80" y="404" font-size="20" fill="#393C41">and quotes the line behind every finding.</text>
+<rect x="80" y="452" width="330" height="52" rx="10" fill="#E8E8E9"/>
+<text x="102" y="485" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#5C5E62">$</text>
+<text x="124" y="485" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19" fill="#171A20">clause github.com</text>
+<rect x="676" y="56" width="524" height="528" rx="16" fill="#F4F4F4"/>
+<text x="712" y="104" font-size="15" fill="#5C5E62">acme.example · Terms of service</text>
+<text x="1164" y="104" font-size="15" fill="#5C5E62" text-anchor="end">19-minute read</text>
+<text x="708" y="200" font-size="96" font-weight="300" fill="#171A20">D</text>
+<text x="792" y="164" font-size="30" font-weight="300" fill="#171A20">38<tspan dx="6" font-size="17" fill="#5C5E62">/ 100</tspan></text>
+<text x="792" y="192" font-size="15" fill="#C4301E">4 bad clauses, 1 good</text>
+<line x1="712" y1="228" x2="1164" y2="228" stroke="#DDDEDF"/>
+<circle cx="718" cy="268" r="6" fill="#ED4E3B" stroke="#C4301E"/><text x="736" y="274" font-size="19" font-weight="600" fill="#171A20">Forces arbitration</text><text x="1164" y="274" font-size="14" fill="#5C5E62" text-anchor="end">✓ quote found</text><text x="736" y="302" font-size="15.5" font-style="italic" fill="#393C41">“Any dispute will be resolved by binding arbitration.”</text><circle cx="718" cy="342" r="6" fill="#ED4E3B" stroke="#C4301E"/><text x="736" y="348" font-size="19" font-weight="600" fill="#171A20">Trains AI on your content</text><text x="1164" y="348" font-size="14" fill="#5C5E62" text-anchor="end">✓ quote found</text><text x="736" y="376" font-size="15.5" font-style="italic" fill="#393C41">“We may use your content to train our models.”</text><circle cx="718" cy="416" r="6" fill="#12BB00" stroke="#0B7A00"/><text x="736" y="422" font-size="19" font-weight="600" fill="#171A20">Deletes your data on request</text><text x="1164" y="422" font-size="14" fill="#5C5E62" text-anchor="end">✓ quote found</text><text x="736" y="450" font-size="15.5" font-style="italic" fill="#393C41">“You can delete your account and data at any time.”</text>
+<line x1="712" y1="488" x2="1164" y2="488" stroke="#DDDEDF"/>
+<text x="712" y="532" font-size="26" font-weight="300" fill="#171A20">9</text><text x="712" y="556" font-size="13" fill="#5C5E62">quotes verified</text><text x="868" y="532" font-size="26" font-weight="300" fill="#171A20">2</text><text x="868" y="556" font-size="13" fill="#5C5E62">dropped, not in text</text><text x="1024" y="532" font-size="26" font-weight="300" fill="#171A20">10</text><text x="1024" y="556" font-size="13" fill="#5C5E62">categories scored</text>
+<text x="1200" y="614" font-size="13" fill="#5C5E62" text-anchor="end">Example report for a fictional service</text>
+</svg>
