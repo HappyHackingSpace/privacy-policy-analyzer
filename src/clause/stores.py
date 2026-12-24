@@ -307,9 +307,17 @@ def label_mismatches(
 
 
 def check_policy(
-    label: dict[str, Any], *, model: str, cache: AnalysisCache | None = None
+    label: dict[str, Any],
+    *,
+    model: str | None = None,
+    cache: AnalysisCache | None = None,
+    fetch_method: str = "auto",
 ) -> dict[str, Any]:
-    """Analyze the policy the store links and add ``policy`` and ``mismatches`` to the label report."""
+    """Analyze the policy the store links and add ``policy`` and ``mismatches`` to the label report.
+
+    The developer chooses the policy link, so servers pass ``fetch_method="http"``: only plain
+    requests go through the public-address guard.
+    """
     url = label.get("policy_url")
     if not url:
         return {
@@ -319,7 +327,12 @@ def check_policy(
         }
     try:
         result = analyze(
-            url, doc_type="privacy", model=model, discover=False, cache=cache
+            url,
+            doc_type="privacy",
+            model=model,
+            discover=False,
+            cache=cache,
+            fetch_method=fetch_method,
         )
     except AnalyzerError as exc:
         return {

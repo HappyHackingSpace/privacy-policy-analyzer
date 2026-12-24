@@ -47,12 +47,21 @@ def test_only_the_free_lookup_is_marked_read_only(server):
     # Clients may auto-approve read-only tools; an analysis spends model tokens.
     srv, _ = server
     tools = {t.name: t for t in asyncio.run(srv.list_tools())}
-    assert set(tools) == {"analyze_document", "ask_document", "document_history", "tosdr_grade"}
+    assert set(tools) == {
+        "analyze_document",
+        "ask_document",
+        "document_history",
+        "tosdr_grade",
+        "app_label",
+        "check_app_label",
+    }
     assert tools["ask_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.destructive_hint is False
     assert tools["tosdr_grade"].annotations.read_only_hint is True
     assert tools["document_history"].annotations.read_only_hint is True
+    assert tools["app_label"].annotations.read_only_hint is True
+    assert tools["check_app_label"].annotations.read_only_hint is False
     assert tools["analyze_document"].input_schema["properties"]["doc_type"]["enum"] == ["privacy", "terms"]
 
 
@@ -110,3 +119,56 @@ def test_history_finds_the_document_and_shares_the_guards(server, monkeypatch):
     monkeypatch.setattr(mcp_server, "document_history", lambda url, **kw: {"status": "unavailable"})
     with pytest.raises(ToolError, match="Wayback"):
         _call(srv, "document_history", {"url": "example.com"})
+
+
+LABEL = {
+    "status": "ok",
+    "store": "google_play",
+    "app_id": "com.example.notes",
+    "url": "https://play.google.com/store/apps/datasafety?id=com.example.notes&hl=en&gl=US",
+    "name": "Example Notes",
+    "policy_url": "https://example.com/privacy",
+    "sections": {"shared": [], "collected": []},
+    "security": [],
+}
+
+
+def _store(monkeypatch, label):
+    def fake(url):
+        if "play.google.com" not in url:
+            raise ValueError("not an App Store or Google Play app link")
+        return dict(label)
+
+    monkeypatch.setattr(mcp_server, "store_label", fake)
+
+
+def test_app_label_returns_the_label_and_refuses_other_links(server, monkeypatch):
+    srv, calls = server
+    _store(monkeypatch, LABEL)
+    out = _call(srv, "app_label", {"url": "https://play.google.com/store/apps/details?id=com.example.notes"})
+    assert out.structured_content["sections"] == {"shared": [], "collected": []}
+    with pytest.raises(ToolError, match="App Store"):
+        _call(srv, "app_label", {"url": "https://example.com/"})
+    _store(monkeypatch, {"status": "unavailable"})
+    with pytest.raises(ToolError, match="could not be read"):
+        _call(srv, "app_label", {"url": "https://play.google.com/store/apps/details?id=com.example.notes"})
+    assert calls == []
+
+
+def test_check_app_label_analyzes_the_policy_over_plain_http(server, monkeypatch):
+    srv, calls = server
+    _store(monkeypatch, LABEL)
+    seen = []
+    monkeypatch.setattr(
+        mcp_server, "check_policy", lambda label, **kw: seen.append((label["policy_url"], kw["fetch_method"])) or {**label, "mismatches": []}
+    )
+    _call(srv, "check_app_label", {"url": "https://play.google.com/store/apps/details?id=com.example.notes"})
+    assert seen == [("https://example.com/privacy", "http")]
+
+
+def test_check_app_label_refuses_a_private_policy_link(server, monkeypatch):
+    srv, _ = server
+    _store(monkeypatch, {**LABEL, "policy_url": "http://127.0.0.1:8080/admin"})
+    monkeypatch.setattr(mcp_server, "check_policy", lambda *a, **kw: pytest.fail("must not analyze"))
+    out = _call(srv, "check_app_label", {"url": "https://play.google.com/store/apps/details?id=com.example.notes"})
+    assert out.structured_content["policy"] == {"url": "http://127.0.0.1:8080/admin", "status": "error", "reason": "url_not_allowed"}
