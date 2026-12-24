@@ -68,7 +68,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
         doc_type: Literal["privacy", "terms"] = "privacy",
         report: Literal["summary", "detailed"] = "detailed",
         source: Literal["site", "ota", "auto"] = "site",
-        laws: list[Literal["gdpr", "ccpa", "lgpd"]] | None = None,
+        laws: list[Literal["gdpr", "ccpa", "lgpd", "dpdp"]] | None = None,
     ) -> dict[str, Any]:
         """Grade a site's privacy policy or terms of service.
 
@@ -77,7 +77,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             doc_type: "privacy" for the privacy policy, "terms" for the terms of service.
             report: "detailed" adds category scores, rationales, quotes, and clauses with quotes.
             source: "site" reads the live page; "ota" reads Open Terms Archive; "auto" tries OTA first.
-            laws: Privacy notice checklists to report: "gdpr", "ccpa" (the default pair) and "lgpd" (Brazil).
+            laws: Privacy notice checklists to report: "gdpr", "ccpa" (the default pair) "lgpd" (Brazil) and "dpdp" (India).
         """
         url = _checked(url)
         try:

@@ -16,8 +16,8 @@ every finding.
 - **Named Clauses**: Specific practices such as selling data, training AI on your content, or forced
   arbitration, each reported only with a verified quote and the GDPR, CCPA, or unfair-terms provision it
   touches. The terms clauses cover all eight CLAUDETTE unfair-clause categories
-- **GDPR, CCPA and LGPD Checklists**: Checks a privacy policy for the information GDPR Articles 13 and 14, the
-  CCPA/CPRA, and (opt-in with `--law`) Brazil's LGPD require
+- **GDPR, CCPA, LGPD and DPDP Checklists**: Checks a privacy policy for the information GDPR Articles 13 and 14, the
+  CCPA/CPRA, and (opt-in with `--law`) Brazil's LGPD and India's DPDP Act require
 - **Third Parties and GPC**: Lists trackers the homepage loads that the policy never names, and whether the
   site declares that it honors Global Privacy Control
 - **Open Terms Archive**: Reads the cleaned, versioned copy Open Terms Archive keeps instead of scraping

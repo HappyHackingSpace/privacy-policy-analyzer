@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 # A full reply (10 scores, rationales and quotes, plus 29 GDPR and CCPA disclosure quotes for
 # privacy, and named clauses) can pass 3000 tokens; 4096 is the output cap of the smallest
-# common models. Opting into more laws (37 items with LGPD) makes the limit likelier to bite.
+# common models. Opting into more laws (44 items with LGPD and the DPDP Act) makes the limit likelier to bite.
 _MAX_REPLY_TOKENS = 4096
 
 
@@ -339,8 +339,8 @@ def analyze(
         source: ``"site"`` discovers and fetches the document on the site;
             ``"ota"`` reads the latest Open Terms Archive version instead;
             ``"auto"`` tries Open Terms Archive first and falls back to the site.
-        laws: Disclosure checklists for privacy policies, from ``"gdpr"``, ``"ccpa"``
-            and ``"lgpd"``; each adds its items to every chunk's prompt. Empty asks for none.
+        laws: Disclosure checklists for privacy policies, from ``"gdpr"``, ``"ccpa"``,
+            ``"lgpd"`` and ``"dpdp"``; each adds its items to every chunk's prompt. Empty asks for none.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,

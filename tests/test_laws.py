@@ -7,7 +7,7 @@ from click.testing import CliRunner
 import clause
 from clause import AnalysisCache, analysis, prompts
 from clause.cli import main
-from clause.disclosures import CHECKLISTS, DEFAULT_LAWS, normalize_laws
+from clause.disclosures import CHECKLISTS, DEFAULT_LAWS, aggregate_disclosures, normalize_laws
 
 POLICY = (
     "Acme Ltda is the controller. Write to privacy@acme.example. "
@@ -149,3 +149,17 @@ def test_library_rejects_unknown_laws_for_every_doc_type_and_bare_strings(monkey
 def test_none_cannot_be_combined_with_a_law(tmp_path):
     bad = CliRunner().invoke(main, ["https://a.example", "--law", "none", "--law", "lgpd"])
     assert bad.exit_code == 2 and "none" in bad.output
+
+
+def test_india_dpdp_checklist_is_opt_in_and_reported_on_its_own():
+    dpdp = prompts.build_user_prompt("x", laws=("dpdp",))
+    assert "dpdp_complaint_to_board (s. 5(1)(iii))" in dpdp
+    assert "lgpd_" not in dpdp and "ccpa_" not in dpdp
+    assert "dpdp_" not in prompts.build_user_prompt("x")
+    agg = aggregate_disclosures(
+        [{"verified_disclosures": {"dpdp_contact": ["Write to our Data Protection Officer at dpo@acme.example."]}}],
+        laws=("dpdp",),
+    )
+    assert set(agg) == {"dpdp_disclosures", "dpdp_disclosure_coverage"}
+    assert agg["dpdp_disclosures"]["dpdp_contact"]["status"] == "found"
+    assert agg["dpdp_disclosures"]["dpdp_contact"]["reference"] == "DPDP Act s. 8(9)"
