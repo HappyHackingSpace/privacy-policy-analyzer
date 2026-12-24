@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already decoded were read as empty, so discovery missed the policies they list.
 - A change to a policy in Chinese, Russian or another non-Latin script is no longer marked minor, so `clause watch`
   alerts on it and `clause history` lists it.
+- Discovery prefers the site's own policy over a partner's (a reCAPTCHA notice's "Google Privacy Policy" link),
+  and counts the link text, so "Privacy Policy" on `/p/123` beats a bare `/legal` page.
 - Ctrl-C during `clause watch` or `clause compare` no longer lets queued sites run when it lands while
   the sites are still being queued.
 - Change reports and `clause watch` no longer report sentences that differ only in quote style, case or

@@ -56,16 +56,18 @@ export function normalizeLlmBase(value) {
 }
 
 /** Candidate document URLs, best first: the page itself if it already is one, ranked links, common paths. */
-export async function candidateUrls(site, profile, loadPage) {
+export async function candidateUrls(site, profile, loadPage, shared) {
   if (isDocumentLike(new URL(site).pathname, profile)) return [site];
   const origin = new URL(site).origin;
   const home = await loadPage(origin);
-  const ranked = home ? rankCandidates(home.links, profile).map((c) => c.url) : [];
+  const domain = registrableDomain(new URL(site).hostname, shared);
+  const sameSite = (url) => registrableDomain(new URL(url).hostname, shared) === domain;
+  const ranked = home ? rankCandidates(home.links, profile, sameSite).map((c) => c.url) : [];
   return [...new Set([...ranked, ...profile.common_paths.map((p) => origin + p)])];
 }
 
 async function findDocument(site, profile, shared, loadPage) {
-  for (const url of (await candidateUrls(site, profile, loadPage)).slice(0, MAX_PAGES)) {
+  for (const url of (await candidateUrls(site, profile, loadPage, shared)).slice(0, MAX_PAGES)) {
     const page = await loadPage(url);
     if (page && page.text.length >= shared.min_document_chars) return page;
   }
