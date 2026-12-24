@@ -681,6 +681,8 @@ It finds the document like `clause` does, picks the passages that share the most
 A question in another language than the document shares no words with it, so when most of its words do
 not occur in a long document, one more model call first rewrites it in the document's language to pick the
 passages; the model still answers the question as asked. A short document is sent whole and needs neither.
+The answer is written in the language of the question, while quotes stay in the document's language, so
+they are checked as usual.
 Each quote must be one unbroken passage: a quote shortened with `...` is rejected, since a gap could skip
 a "not", and so is a quote cut from a sentence whose negation ("not", "never", "without", ...) it leaves
 out. Quotes are checked against the whole document, like [evidence](#evidence-verification). The output is

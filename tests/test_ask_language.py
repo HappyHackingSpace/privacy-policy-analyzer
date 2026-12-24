@@ -132,3 +132,9 @@ def test_a_rewrite_that_drops_a_term_of_the_question_keeps_that_term(monkeypatch
         "https://acme.example", "Do they sell datos personales?", model="m"
     )
     assert result["found"]
+
+
+def test_the_answer_follows_the_question_and_quotes_stay_as_written():
+    prompt = questions.build_ask_prompt(TURKISH, ["We do not sell data."])
+    assert "in the language of the question" in prompt
+    assert "in their own language even when the question is in another" in prompt
