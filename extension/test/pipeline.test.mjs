@@ -16,6 +16,7 @@ import {
   letterGrade,
   normalize,
   pyRound,
+  isArticleSlug,
   rankCandidates,
   rankPassages,
   splitIntoChunks,
@@ -194,4 +195,12 @@ test("an article slug that mentions a policy ranks after the policy", () => {
     shared.discovery.privacy,
   );
   assert.equal(ranked[0].url, "https://e.com/content/privacy.html");
+});
+
+test("article slugs: titles keep their dots, segments are decoded, URL-only articles are dropped", () => {
+  assert.ok(isArticleSlug("https://e.com/the.ultimate.guide.to.your.privacy-policy.today.html"));
+  assert.ok(!isArticleSlug("https://e.com/privacy-policy-%E6%97%A5%E6%9C%AC%E8%AA%9E"));
+  assert.ok(!isArticleSlug("https://e.com/privacy-policy-%E0%A4%A"));
+  const links = [{ url: "https://e.com/the-ultimate-guide-to-your-privacy-policy-today", text: "Read more" }];
+  assert.deepEqual(rankCandidates(links, shared.discovery.privacy), []);
 });

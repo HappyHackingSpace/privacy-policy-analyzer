@@ -347,10 +347,18 @@ export function pathPart(url) {
 }
 
 const MAX_SLUG_WORDS = 6;
+const SLUG_EXTENSION = /(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|aspx?|jsp)$/i;
 
 /** As discovery._is_article_slug: a long last path segment is an article title, not a policy. */
 export function isArticleSlug(url) {
-  const last = new URL(url).pathname.replace(/\/+$/, "").split("/").pop().split(".")[0];
+  const raw = new URL(url).pathname.replace(/\/+$/, "").split("/").pop();
+  let last = raw;
+  try {
+    last = decodeURIComponent(raw);
+  } catch {
+    // A malformed escape: count the segment as it is.
+  }
+  last = last.replace(SLUG_EXTENSION, "");
   return (last.match(/[\p{L}\p{N}]+/gu) || []).length > MAX_SLUG_WORDS;
 }
 
@@ -375,10 +383,12 @@ export function rankCandidates(links, profile, isSameSite = () => true) {
   const best = new Map();
   for (const { url, text } of links) {
     const anchor = String(text || "").toLowerCase();
+    // As discovery.py: an article's URL alone does not make it a candidate.
+    const urlPath = isArticleSlug(url) ? "" : pathPart(url);
     const relevant =
-      isDocumentLike(pathPart(url), profile) ||
+      isDocumentLike(urlPath, profile) ||
       isDocumentLike(anchor, profile) ||
-      urlPriority(pathPart(url), profile) < NO_MATCH ||
+      urlPriority(urlPath, profile) < NO_MATCH ||
       urlPriority(anchor, profile) < NO_MATCH;
     if (!relevant) continue;
     const existing = best.get(url);

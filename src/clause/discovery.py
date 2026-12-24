@@ -6,7 +6,7 @@ import re
 import defusedxml.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlparse, urlsplit
+from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
 import click
 from bs4 import BeautifulSoup
@@ -348,11 +348,14 @@ def _path_part(url: str) -> str:
 # "private-tour-sintra-cape-town-privacy-policy-estoril").
 _MAX_SLUG_WORDS = 6
 _SLUG_WORD = re.compile(r"[^\W_]+")
+# A file extension, with the language code booking.com puts before it (".ar.html").
+_SLUG_EXTENSION = re.compile(r"(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|aspx?|jsp)$", re.IGNORECASE)
 
 
 def _is_article_slug(url: str) -> bool:
-    last = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1].split(".", 1)[0]
-    return len(_SLUG_WORD.findall(last)) > _MAX_SLUG_WORDS
+    # Decoded first: "fran%C3%A7ais" is one word, not three.
+    last = unquote(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1])
+    return len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", last))) > _MAX_SLUG_WORDS
 
 
 def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
@@ -410,10 +413,12 @@ def _collect_link_candidates(
         anchor_text = (a.get_text(strip=True) or "").lower()
 
         # select candidates based on privacy-likeness or priority instead of just any link
-        url_priority = _get_url_priority(_path_part(full_url), profile)
+        # An article's URL alone does not make it a candidate; its link text still can.
+        url_path = "" if _is_article_slug(full_url) else _path_part(full_url)
+        url_priority = _get_url_priority(url_path, profile)
         anchor_priority = _get_url_priority(anchor_text, profile)
         if (
-            _is_document_like(_path_part(full_url), profile)
+            _is_document_like(url_path, profile)
             or _is_document_like(anchor_text, profile)
             or url_priority < _NO_MATCH_PRIORITY
             or anchor_priority < _NO_MATCH_PRIORITY

@@ -81,3 +81,19 @@ def test_article_slugs_that_mention_a_policy_are_not_policies(monkeypatch):
     assert discovery._fetch_sitemap_urls("https://e.com/s.xml") == ["https://e.com/content/privacy.html"]
     # A short policy name with a prefix is still one.
     assert not discovery._is_article_slug("https://e.com/legal/global-privacy-policy-statement")
+
+
+def test_article_slug_rules_keep_titles_and_decode():
+    # Dots inside a title are words; only the extension goes.
+    assert discovery._is_article_slug("https://e.com/the.ultimate.guide.to.your.privacy-policy.today.html")
+    # Six words once decoded, so still a policy name.
+    assert not discovery._is_article_slug("https://e.com/privacy-policy-fran%C3%A7ais-mis-%C3%A0-jour")
+
+
+def test_an_article_linked_only_by_its_url_is_not_a_candidate():
+    page = '<a href="/the-ultimate-guide-to-your-privacy-policy-today">Read more</a><a href="/blog">Blog</a>'
+    assert discovery._collect_link_candidates(page, "https://e.com/") == []
+    labelled = '<a href="/the-ultimate-guide-to-your-privacy-policy-today">Privacy Policy</a>'
+    assert [u for u, _ in discovery._collect_link_candidates(labelled, "https://e.com/")] == [
+        "https://e.com/the-ultimate-guide-to-your-privacy-policy-today"
+    ]
