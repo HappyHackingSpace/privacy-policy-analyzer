@@ -45,6 +45,7 @@ compare_app_labels lines up several apps from one store."""
 
 _ERRORS = {
     "fetch_failed": "Could not find or fetch the document on that site.",
+    "not_found": "The site links no such document; ask the user for the document's own URL.",
     "no_chunks": "The document had no analyzable text.",
     "not_in_ota": "Open Terms Archive does not track this document.",
     "no_valid_scores": "The model returned no usable scores.",

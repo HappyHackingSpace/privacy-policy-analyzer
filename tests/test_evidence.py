@@ -93,7 +93,7 @@ def test_rubric_echoes_are_dropped_from_flags_and_notes(monkeypatch):
     import clause
     from clause import analysis
 
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": SOURCE * 5)
     monkeypatch.setattr(
         analysis,

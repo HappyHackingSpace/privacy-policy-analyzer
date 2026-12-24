@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- When a site's homepage links no privacy policy or terms, analysis stops with `not_found` (HTTP 404) instead of
+  grading the homepage as if it were the document. Other pages are still analyzed as given.
 - Sitemap discovery takes only URLs that name the document (`/privacy`, `privacy-policy`), not ones that mention
   the word in a longer title (`/shop/privacy-cell-phone` on ebay.com). A long title in any path segment marks an
   article, not only in the last one.

@@ -65,7 +65,7 @@ def test_analyze_reports_only_clauses_quoted_from_the_document(monkeypatch):
             "class_action_waiver": "You waive any right to a class action.",
         },
     }
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": TERMS)
     monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
     result = analysis.analyze("https://example.com", model="m", doc_type="terms")
@@ -82,7 +82,7 @@ def test_red_flags_that_match_a_clause_description_are_kept(monkeypatch):
         "scores": {k: 5 for k in clause.TERMS_SCORING_WEIGHTS},
         "red_flags": ["Payments are non-refundable.", "Mandatory arbitration combined with a class-action waiver."],
     }
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": TERMS)
     monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
     result = analysis.analyze("https://example.com", model="m", doc_type="terms")

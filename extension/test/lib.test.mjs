@@ -67,6 +67,7 @@ test("errorMessage explains common failures", () => {
   assert.match(errorMessage(0, null, "http://127.0.0.1:8000"), /clause serve/);
   assert.match(errorMessage(429, null), /Rate limit/);
   assert.match(errorMessage(502, { detail: { reason: "fetch_failed" } }), /fetch/);
+  assert.match(errorMessage(404, { detail: { reason: "not_found" } }), /links no such document/);
   assert.match(errorMessage(500, { detail: "boom" }), /HTTP 500/);
 });
 

@@ -303,3 +303,11 @@ def test_find_endpoint_guards_the_url_and_needs_the_header(tmp_path, monkeypatch
     assert seen == [("https://example.com", ("terms",))] and calls == []
     assert client.get("/v1/find", params={"url": "http://127.0.0.1/"}).status_code == 400
     assert TestClient(client.app).get("/v1/find", params={"url": "example.com"}).status_code == 403
+
+
+def test_a_site_with_no_document_answers_404(tmp_path, monkeypatch):
+    from clause.models import FetchError
+
+    client, _ = _client(tmp_path, monkeypatch, error=FetchError("not_found", "https://example.com", None))
+    r = client.get("/v1/analyze", params={"url": "example.com"})
+    assert r.status_code == 404 and r.json()["detail"]["reason"] == "not_found"

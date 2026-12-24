@@ -136,6 +136,7 @@ def main(
 
     error_messages = {
         "fetch_failed": "Error: Failed to fetch policy content.",
+        "not_found": "Error: No document found on that site. Pass the document's own URL to analyze it.",
         "no_chunks": "Error: No text chunks produced.",
         "not_in_ota": "Error: Open Terms Archive does not track this document (try --source auto).",
         "no_valid_scores": "Error: No valid scores returned by model.",

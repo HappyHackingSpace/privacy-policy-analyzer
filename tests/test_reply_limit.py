@@ -67,7 +67,7 @@ def test_all_replies_cut_off_gives_a_reason_that_names_the_fix(monkeypatch):
     def cut_off(chunk, model, doc_type, laws=None):
         raise analysis.ReplyTruncatedError(model)
 
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": "We keep data for a year. " * 40)
     monkeypatch.setattr(analysis, "analyze_chunk_json", cut_off)
     with pytest.raises(analysis.AnalysisError) as exc:
