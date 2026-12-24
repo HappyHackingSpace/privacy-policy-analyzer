@@ -83,10 +83,10 @@ flowchart TD
 - **Named clauses**: specific practices a reader cares about, reported only with a verified quote and
   marked `good`, `neutral`, `bad`, or `blocker` like ToS;DR points. For privacy policies: selling data,
   sharing for targeted ads, training AI on your data, data from brokers, biometrics, precise location,
-  indefinite retention, and the good counterparts (no sale, deletion, breach notice). For terms: training
+  indefinite retention, ID or face-scan checks, and the good counterparts (no sale, deletion, breach notice). For terms: training
   AI on your content, forced arbitration, class-action waiver, changes without notice, termination without
   reason, broad content license, auto-renewal, no refunds, liability limits, content removal without
-  reason, a court of the provider's choosing, governing law, agreement by mere use, and the good
+  reason, a court of the provider's choosing, governing law, agreement by mere use, ad-blocker bans, and the good
   counterparts. The terms list covers all eight CLAUDETTE unfair-clause categories.
 - **GDPR disclosure checklist** (privacy policies): the 14 disclosures GDPR Art. 13/14 require of a
   privacy notice (controller contact, DPO, purposes and legal basis, recipients, transfers, retention,

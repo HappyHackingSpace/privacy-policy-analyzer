@@ -23,6 +23,7 @@ CLAUSES: Final[dict[str, dict[str, tuple[str, str, str]]]] = {
         "collects_biometric_data": ("bad", "Collects biometric data", "biometric data (face, voice, fingerprint) is collected"),
         "collects_precise_location": ("bad", "Collects precise location", "precise geolocation is collected"),
         "keeps_data_indefinitely": ("bad", "Keeps data indefinitely", "data is kept indefinitely or for as long as the provider wishes"),
+        "requires_id_or_face_scan": ("bad", "Asks for ID or a face scan", "users may have to provide a government ID, a selfie, or a face scan, for example to verify age or identity"),
         "does_not_sell_data": ("good", "Does not sell your data", "an explicit statement that personal data is not sold"),
         "account_and_data_deletion": ("good", "Lets you delete your data", "users can delete their account and have their data erased"),
         "breach_notification": ("good", "Tells you about breaches", "users are notified of data breaches"),
@@ -43,6 +44,7 @@ CLAUSES: Final[dict[str, dict[str, tuple[str, str, str]]]] = {
         "distant_court": ("bad", "Disputes go to a court of its choosing", "disputes must be brought in specific courts chosen by the provider rather than where the user lives"),
         "foreign_governing_law": ("neutral", "Picks the law that governs", "the terms are governed by the law of a named country or state"),
         "agreement_by_use": ("neutral", "Using the service means agreeing", "simply accessing or using the service counts as accepting the terms"),
+        "bans_ad_blockers": ("bad", "Bans ad blockers", "users may not use ad blockers or other tools that block or hide ads"),
     },
 }
 

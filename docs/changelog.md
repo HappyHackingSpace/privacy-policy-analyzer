@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The HTTP API's client header is now `X-Clause-Client`, so update the extension and server together.
 
 ### Added
+- Named clauses for ID or face-scan checks (`requires_id_or_face_scan`) and ad-blocker bans (`bans_ad_blockers`).
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
   which privacy notice checklists to report.
 - India's DPDP Act checklist (`dpdp_disclosures`), opt-in with `--law dpdp`.
