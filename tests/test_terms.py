@@ -34,6 +34,16 @@ def test_footer_link_picked_per_doc_type(doc_type, expected):
     assert _pick_best_verified_candidate(candidates, profile=profile) == expected
 
 
+def test_footer_link_survives_a_page_full_of_cue_words():
+    # privacyguides.org: 169 links mention privacy, and the policy link sits in the footer.
+    articles = "".join(f'<a href="/en/basics/privacy-{i}/">Privacy tip {i}</a>' for i in range(150))
+    page = f"<main>{articles}</main><footer><a href=\"/en/privacy/\">Privacy Policy</a></footer>"
+    profile = get_profile("privacy")
+    candidates = _collect_link_candidates(page, "https://example.org/en/", profile=profile)
+    assert len(candidates) == 100
+    assert ("https://example.org/en/privacy/", "privacy policy") in candidates
+
+
 def test_direct_terms_url_is_used_as_is():
     url = "https://example.com/terms-of-use"
     assert resolve_document_url(url, "terms") == (url, None)

@@ -343,7 +343,7 @@ def _collect_link_candidates(
         profile: Which document type to collect links for. Defaults to privacy.
 
     Returns:
-        List of (full_url, anchor_text) tuples, de-duplicated.
+        Up to ``limit`` (full_url, anchor_text) tuples, de-duplicated, best-scoring first.
     """
     if not html_content:
         return []
@@ -380,10 +380,11 @@ def _collect_link_candidates(
                 or (any(kw in anchor_text for kw in profile.keywords) and not any(kw in existing for kw in profile.keywords))
             ):
                 candidates[full_url] = anchor_text
-        if len(candidates) >= limit:
-            break
 
-    return [(url, text) for url, text in candidates.items()]
+    # Keep the best-scoring links, not the first ones: footer links come last, and a site
+    # about privacy can have more than `limit` links that mention it before the footer.
+    ranked = sorted(candidates.items(), key=lambda c: _score_candidate(c[0], c[1], profile))
+    return ranked[:limit]
 
 
 def _score_candidate(
