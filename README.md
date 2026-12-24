@@ -60,7 +60,9 @@ flowchart TD
   sharing for targeted ads, training AI on your data, data from brokers, biometrics, precise location,
   indefinite retention, and the good counterparts (no sale, deletion, breach notice). For terms: training
   AI on your content, forced arbitration, class-action waiver, changes without notice, termination without
-  reason, broad content license, auto-renewal, no refunds, and the good counterparts.
+  reason, broad content license, auto-renewal, no refunds, liability limits, content removal without
+  reason, a court of the provider's choosing, governing law, agreement by mere use, and the good
+  counterparts. The terms list covers all eight CLAUDETTE unfair-clause categories.
 - **GDPR disclosure checklist** (privacy policies): the 14 disclosures GDPR Art. 13/14 require of a
   privacy notice (controller contact, DPO, purposes and legal basis, recipients, transfers, retention,
   rights, complaint to an authority, automated decisions, data sources, ...). Each item is `found` only with

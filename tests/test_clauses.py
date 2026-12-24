@@ -87,3 +87,18 @@ def test_red_flags_that_match_a_clause_description_are_kept(monkeypatch):
     monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
     result = analysis.analyze("https://example.com", model="m", doc_type="terms")
     assert result.aggregate["red_flags"] == ["Payments are non-refundable."]
+
+
+def test_terms_clauses_cover_every_claudette_unfair_category():
+    # CLAUDETTE / LexGLUE UNFAIR-ToS categories, so benchmark labels map onto our keys.
+    claudette = {
+        "arbitration": "binding_arbitration",
+        "unilateral change": "changes_without_notice",
+        "content removal": "removes_content_without_reason",
+        "jurisdiction": "distant_court",
+        "choice of law": "foreign_governing_law",
+        "limitation of liability": "limits_liability",
+        "unilateral termination": "terminate_without_reason",
+        "contract by using": "agreement_by_use",
+    }
+    assert set(claudette.values()) <= set(CLAUSES["terms"])
