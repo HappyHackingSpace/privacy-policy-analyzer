@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sitemap discovery takes only URLs that name the document (`/privacy`, `privacy-policy`), not ones that mention
   the word in a longer title (`/shop/privacy-cell-phone` on ebay.com). A long title in any path segment marks an
   article, not only in the last one.
+- Discovery no longer prints `DEBUG:` lines to stderr on every run; they go to the `clause.discovery` logger at
+  debug level.
 - Links are judged against the site a page redirects to, so on zoom.us (which lands on zoom.com) the site's own
   links are no longer treated as another site's.
 - URLs named `privacy-statement`, `privacystatement` or `privacy-notice` rank as policies, so zoom.com resolves to

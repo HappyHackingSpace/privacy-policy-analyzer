@@ -2,17 +2,20 @@
 
 import gzip
 import io
+import logging
 import re
 import defusedxml.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
-import click
 from bs4 import BeautifulSoup
 
 from clause.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get
 from clause.thirdparty import registrable_domain
+
+# Discovery used to print these to stderr on every run; they are for debugging only.
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Priority-based regex patterns for privacy URL discovery.
@@ -423,7 +426,7 @@ def _collect_link_candidates(
         try:
             full_url = urljoin(base_url, href)
         except Exception as e:
-            click.secho(f"      DEBUG: URL join error for '{href}': {e}", fg="yellow", dim=True, err=True)
+            logger.debug("URL join error for %r: %s", href, e)
             continue
 
         if not full_url.startswith("http"):
@@ -542,7 +545,7 @@ def _pick_best_verified_candidate(
         to_verify.append(url)
     best = _first_verified(to_verify)
     if best:
-        click.secho(f"      DEBUG: Selected URL '{best}' from {len(candidates)} candidates", fg="yellow", dim=True, err=True)
+        logger.debug("Selected %s from %d candidates", best, len(candidates))
         return best
     return trusted
 
@@ -598,12 +601,12 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
         # Sitemap order says nothing: a "/blog/privacy-tips" post can come before "/privacy-policy".
         found = sorted(_fetch_sitemap_urls(sm, max_urls=50, profile=profile), key=lambda u: _score_candidate(u, "", profile, base))
         if cand := _first_verified(found):
-            click.secho(f"      DEBUG: Found via sitemap: {cand}", fg="yellow", dim=True, err=True)
+            logger.debug("Found via sitemap: %s", cand)
             return cand, input_url
 
     # === PHASE 3: Common paths (last resort) ===
     if candidate_url := _first_verified([base + path for path in profile.common_paths]):
-        click.secho(f"      DEBUG: Found via common path: {candidate_url}", fg="yellow", dim=True, err=True)
+        logger.debug("Found via common path: %s", candidate_url)
         return candidate_url, input_url
 
     return input_url, None
