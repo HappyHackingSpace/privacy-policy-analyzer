@@ -89,9 +89,10 @@ DPDP_DISCLOSURES: Final[dict[str, tuple[str, str]]] = {
     "dpdp_grievance_redressal": ("s. 13", "how to raise a grievance with the data fiduciary"),
     "dpdp_complaint_to_board": ("s. 5(1)(iii)", "how to complain to the Data Protection Board of India"),
     "dpdp_rights": (
-        "ss. 11-14",
-        "the rights to a summary of the personal data processed, to correction, completion, updating and "
-        "erasure, and to nominate someone to exercise them",
+        "ss. 11-14, Rule 3(c)(ii)",
+        "how to exercise the rights to a summary of the personal data processed, to correction, completion, "
+        "updating and erasure, and to nominate someone, with the link or other means to do so; listing the "
+        "rights alone is not enough",
     ),
     "dpdp_contact": (
         "s. 8(9)",

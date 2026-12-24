@@ -361,7 +361,7 @@ India's Digital Personal Data Protection Act, 2023, opt-in with `--law dpdp` (`l
 `law=dpdp`). Reported as `dpdp_disclosures` with keys prefixed `dpdp_`: an itemised description of the
 personal data and the specified purpose (s. 5(1)(i), with the minimum contents in Rule 3 of the DPDP Rules,
 2025), how to withdraw consent (s. 6(4)), grievance redressal (s. 13), how to complain to the Data
-Protection Board (s. 5(1)(iii)), the rights in ss. 11-14, and the business contact of the data protection
+Protection Board (s. 5(1)(iii)), how to exercise the rights in ss. 11-14 (Rule 3(c)(ii)), and the business contact of the data protection
 officer or another person who answers questions (s. 8(9)). Section 5 governs the notice given with a
 consent request, which may be separate from the published policy, so `not_found` is a prompt to check that
 notice too. Most of the Act's obligations apply from May 2027.

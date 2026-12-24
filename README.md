@@ -80,7 +80,7 @@ flowchart TD
   chunk's prompt, which is why the default stays small.
 - **India DPDP checklist** (privacy policies, opt-in with `--law dpdp`): the 7 items India's Digital Personal
   Data Protection Act, 2023 asks a notice and policy to cover (itemised data and purpose, consent withdrawal,
-  grievance redressal, complaints to the Data Protection Board, the ss. 11-14 rights, and the contact person
+  grievance redressal, complaints to the Data Protection Board, how to exercise the ss. 11-14 rights, and the contact person
   of s. 8(9)), as `dpdp_disclosures` and `dpdp_disclosure_coverage`.
 - **Open Terms Archive as a source** (`--source ota|auto`): read the cleaned, versioned copy
   [Open Terms Archive](https://opentermsarchive.org) keeps for over 400 services instead of scraping the
