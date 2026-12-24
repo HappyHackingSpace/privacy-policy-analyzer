@@ -2,7 +2,7 @@
 
 import clause
 from clause import analysis
-from clause.clauses import CLAUSES, POLARITIES, aggregate_clauses
+from clause.clauses import CLAUSES, POLARITIES, aggregate_clauses, clause_prompt_lines
 from clause.prompts import build_user_prompt
 
 TERMS = (
@@ -102,3 +102,11 @@ def test_terms_clauses_cover_every_claudette_unfair_category():
         "contract by using": "agreement_by_use",
     }
     assert set(claudette.values()) <= set(CLAUSES["terms"])
+
+
+def test_id_checks_and_ad_blocker_bans_are_named():
+    # Asked for by ToS;DR's community: age-verification laws and ad-blocker bans spread in 2025-2026.
+    assert CLAUSES["privacy"]["requires_id_or_face_scan"][0] == "bad"
+    assert CLAUSES["terms"]["bans_ad_blockers"][0] == "bad"
+    assert "requires_id_or_face_scan" in clause_prompt_lines("privacy")
+    assert "bans_ad_blockers" in clause_prompt_lines("terms")

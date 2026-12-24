@@ -298,14 +298,15 @@ or grade.
 | `collects_biometric_data` | bad | `terminate_without_reason` | bad |
 | `collects_precise_location` | bad | `broad_content_license` | bad |
 | `keeps_data_indefinitely` | bad | `auto_renewal` | neutral |
-| `does_not_sell_data` | good | `no_refunds` | bad |
-| `account_and_data_deletion` | good | `user_keeps_ownership` | good |
-| `breach_notification` | good | `notice_before_changes` | good |
-| | | `limits_liability` | bad |
+| `requires_id_or_face_scan` | bad | `no_refunds` | bad |
+| `does_not_sell_data` | good | `user_keeps_ownership` | good |
+| `account_and_data_deletion` | good | `notice_before_changes` | good |
+| `breach_notification` | good | `limits_liability` | bad |
 | | | `removes_content_without_reason` | bad |
 | | | `distant_court` | bad |
 | | | `foreign_governing_law` | neutral |
 | | | `agreement_by_use` | neutral |
+| | | `bans_ad_blockers` | bad |
 
 The terms clauses cover all eight unfair-clause categories of CLAUDETTE (the LexGLUE UNFAIR-ToS labels):
 arbitration, unilateral change, content removal, jurisdiction, choice of law, limitation of liability,
