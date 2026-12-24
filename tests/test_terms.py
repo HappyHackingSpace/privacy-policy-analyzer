@@ -5,6 +5,7 @@ import pytest
 from clause import TERMS_SCORING_WEIGHTS, aggregate_chunk_results
 from clause.discovery import (
     _collect_link_candidates,
+    _is_document_like,
     _pick_best_verified_candidate,
     get_profile,
     resolve_document_url,
@@ -207,3 +208,11 @@ def test_standard_policy_names_count_as_labels(label, doc_type):
     )
     candidates = _collect_link_candidates(page, "https://www.mozilla.org/", profile=get_profile(doc_type))
     assert candidates[0][0] == "https://www.mozilla.org/doc/1"
+
+
+def test_eula_inside_a_word_is_not_a_terms_cue():
+    profile = get_profile("terms")
+    assert not _is_document_like("/things-to-do/poi/es/santa-eulalia-2.ar.html", profile)
+    page = '<a href="/things-to-do/santa-eulalia">Santa Eulalia</a><a href="/eula">EULA</a>'
+    candidates = _collect_link_candidates(page, "https://e.com/", profile=profile)
+    assert [url for url, _ in candidates] == ["https://e.com/eula"]
