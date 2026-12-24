@@ -35,7 +35,7 @@ uv run clause ask github.com "Do they sell my data?"
 | Published grading formula | Yes (ToS;DR's) | Yes | No | No |
 | Privacy policies and terms | Both | Both | Mostly both | Privacy only |
 | Change tracking with clause-level alerts | Yes (Atom feed, webhook) | Partial | No | Paid monitoring |
-| Regulation checklists | GDPR, CCPA/CPRA, LGPD | No | No | Partial |
+| Regulation checklists | GDPR, CCPA/CPRA, LGPD, DPDP | No | No | Partial |
 | Local model, no vendor backend | Yes | n/a | Rarely | No |
 | CLI, library, HTTP API, MCP | All four | API | No | No |
 | Open source | MIT | Yes | Rarely | No |
