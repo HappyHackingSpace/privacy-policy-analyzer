@@ -55,3 +55,20 @@ def test_gzip_is_detected_by_its_bytes_not_the_url(monkeypatch):
     )
     for url in ("https://e.com/sitemap?v=2", "https://e.com/sitemap.xml.gz"):
         assert discovery._fetch_sitemap_urls(url) == ["https://e.com/privacy-policy"], url
+
+
+def test_the_best_sitemap_match_wins_not_the_first(monkeypatch):
+    sitemap = (
+        f"<urlset {_NS}><url><loc>https://e.com/blog/privacy-tips-2024</loc></url>"
+        "<url><loc>https://e.com/privacy-policy</loc></url></urlset>"
+    )
+
+    def get(url, timeout=5):
+        if url == "https://e.com/sitemap.xml":
+            return _Resp(sitemap.encode())
+        return None
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: None)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.startswith("https://e.com/") and "sitemap" not in url)
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/privacy-policy"
