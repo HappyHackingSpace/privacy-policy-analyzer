@@ -151,3 +151,14 @@ test("link ranking prefers the site's own policy and trusts the anchor text", ()
     "https://ex.com/p/123",
   );
 });
+
+test("a card that mentions privacy is not a policy link", () => {
+  const ranked = rankCandidates(
+    [
+      { url: "https://github.com/logseq/logseq", text: "logseq / logseq a privacy-first, open-source platform for knowledge management" },
+      { url: "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", text: "Privacy" },
+    ],
+    shared.discovery.privacy,
+  );
+  assert.ok(ranked[0].url.endsWith("github-general-privacy-statement"));
+});
