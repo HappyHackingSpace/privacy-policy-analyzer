@@ -6,6 +6,7 @@ out is not given, so the tool says "not found" instead of guessing.
 """
 
 import json
+import logging
 import math
 import os
 import re
@@ -20,6 +21,8 @@ from clause.discovery import DOC_TYPES, get_profile
 from clause.evidence import _normalized_source, is_verbatim, normalize
 from clause.models import AnalysisError, AnalyzerError
 from clause.prompts import _EXCERPT_TAG
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "ask",
@@ -160,7 +163,9 @@ def search_question(reply: Any) -> str | None:
 def _search_question(question: str, text: str, model: str) -> str | None:
     try:
         reply = analysis.complete_json(SEARCH_SYSTEM, build_search_prompt(question, text), model)
-    except analysis.ReplyTruncatedError:
+    except Exception as exc:
+        # The rewrite only helps pick passages; the answer call reports provider errors itself.
+        logger.warning("question rewrite failed, ranking with the question as asked: %s", type(exc).__name__)
         return None
     return search_question(reply)
 
@@ -306,7 +311,9 @@ def ask(
     # Passages are picked by the question's words, so a question in another language than the
     # document matches nothing and would get the first passages. A short document goes whole.
     if len(chunks) > passages and not reads_like(question, chunks):
-        search = _search_question(question, text, model) or question
+        # Both together, so a rewrite that drops a word of the question cannot lose its passage.
+        if rewritten := _search_question(question, text, model):
+            search = f"{question} {rewritten}"
     excerpts = [chunks[i] for i in rank_passages(chunks, search, passages)]
     prompt = build_ask_prompt(question, excerpts)
     try:

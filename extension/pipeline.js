@@ -494,7 +494,7 @@ export function buildSearchPrompt(question, text, shared) {
 export function searchQuestion(reply, shared) {
   const rewritten = reply && typeof reply === "object" && !Array.isArray(reply) ? reply.question : null;
   if (typeof rewritten !== "string") return null;
-  const trimmed = rewritten.trim();
+  const trimmed = rewritten.replace(TRIM, "");
   return trimmed && codePoints(trimmed) <= shared.ask.max_search_question ? trimmed : null;
 }
 

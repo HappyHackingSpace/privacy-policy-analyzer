@@ -276,6 +276,8 @@ SEARCH_REPLIES = [
     {"question": "  Do they sell my data?  "},
     {"question": ""},
     {"question": "   "},
+    # Whitespace to Python but not to JavaScript's trim().
+    {"question": "\x1f\x1c"},
     {"question": 3},
     {"question": "x" * 500},
     {"question": "x" * 501},

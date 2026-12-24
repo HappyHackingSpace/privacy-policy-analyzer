@@ -173,11 +173,19 @@ test("askDirect rewrites a question in another language than a long document to 
   assert.ok(ask[1].content.includes(selling) && ask[1].content.includes(`Question: ${turkish}`));
   assert.equal(out.answer.found, true);
 
-  // A failed rewrite falls back to the question as asked instead of failing the answer.
-  const failed = modelReplying(500, answer);
+  // A rewrite that fails after every retry falls back to the question as asked.
+  const failed = modelReplying(500, 500, 500, answer);
   const fallback = await askDirect("https://www.example.com", "privacy", turkish, settings, { ...deps(failed.fetchImpl), sleep: async () => {} });
-  assert.ok(!fallback.error);
-  assert.ok(!JSON.parse(failed.calls.at(-1).init.body).messages[1].content.includes(selling));
+  assert.equal(failed.calls.length, 4);
+  const last = JSON.parse(failed.calls[3].init.body).messages;
+  assert.equal(last[0].content, shared.ask.system);
+  assert.ok(!last[1].content.includes(selling));
+  assert.ok(fallback.answer && !fallback.error);
+
+  // A rewrite that drops a word of the question keeps that word for ranking.
+  const lossy = modelReplying(reply({ question: "Do they keep my information?" }), answer);
+  await askDirect("https://www.example.com", "privacy", "Do they sell datos personales?", settings, deps(lossy.fetchImpl));
+  assert.ok(JSON.parse(lossy.calls[1].init.body).messages[1].content.includes(selling));
 
   // A question in the document's language goes straight to the answer.
   const english = modelReplying(answer);

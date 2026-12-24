@@ -284,7 +284,9 @@ export async function askDirect(site, docType, question, settings, deps) {
     try {
       const prompt = buildSearchPrompt(question, doc.text, shared);
       const rewritten = await callModel(settings, shared.ask.search_system, prompt, shared, deps.fetch, deps.sleep);
-      if (rewritten !== TRUNCATED) search = searchQuestion(rewritten, shared) ?? question;
+      const found = rewritten === TRUNCATED ? null : searchQuestion(rewritten, shared);
+      // Both together, so a rewrite that drops a word of the question cannot lose its passage.
+      if (found) search = `${question} ${found}`;
     } catch {
       // The answer call reports endpoint errors; a failed rewrite only means plain passage picking.
     }
