@@ -125,7 +125,7 @@ def test_an_unexpected_error_on_one_site_keeps_the_others(monkeypatch, tmp_path)
         "https://b.example": iter(["B first version.", "B changed its policy text."]),
     }
     monkeypatch.setattr(
-        analysis, "resolve_document_url", lambda url, doc_type: (url, None)
+        analysis, "resolve_document_url", lambda url, doc_type: (url, url)
     )
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": next(texts[url])

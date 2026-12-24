@@ -225,6 +225,17 @@ def analyze_chunk_json(
     return complete_json(SYSTEM_SCORER, build_user_prompt(text_chunk, doc_type=doc_type, laws=laws), model)
 
 
+def _refuse_homepage(url: str) -> None:
+    """Raise when discovery found no document and ``url`` is a site's root.
+
+    Fetching the root would grade the homepage as if it were the policy. Any other page is
+    still analyzed as given: it may be a policy whose URL has no telling words ("/p/123").
+    """
+    parts = urlsplit(url)
+    if parts.path in ("", "/") and not parts.query:
+        raise FetchError("not_found", url, None)
+
+
 def _load_document(
     url: str,
     doc_type: str,
@@ -238,7 +249,8 @@ def _load_document(
     """Resolve and fetch one document: (resolved_url, text, ota_doc, discovery_seconds, fetch_seconds).
 
     Raises:
-        FetchError: ``not_in_ota`` or ``fetch_failed``.
+        FetchError: ``not_in_ota``, ``not_found`` (no document linked from a homepage) or
+            ``fetch_failed``.
     """
     # --- Phase 1: Resolve URL ---
     emit("resolve_start", {"url": url})
@@ -255,6 +267,8 @@ def _load_document(
         resolved_url, origin = resolve_document_url(url, doc_type)
         if cache and origin is not None:
             cache.set_resolved_url(url, doc_type, resolved_url)
+        elif origin is None and resolved_url == url:
+            _refuse_homepage(url)
     else:
         resolved_url = url
     discovery_time = time.time() - start_discovery
@@ -270,6 +284,8 @@ def _load_document(
         resolved_url, origin = resolve_document_url(url, doc_type)
         if origin is not None:
             cache.set_resolved_url(url, doc_type, resolved_url)
+        elif resolved_url == url:
+            _refuse_homepage(url)
         content = fetch_policy_text(resolved_url, prefer=fetch_method)
     fetch_time = time.time() - start_fetch
     emit("fetched", {"chars": len(content) if content else 0, "seconds": fetch_time})

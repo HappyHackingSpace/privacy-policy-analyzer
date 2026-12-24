@@ -120,7 +120,7 @@ def test_analyze_pipeline_with_stubbed_io(monkeypatch):
 def test_analyze_fetch_failure_raises(monkeypatch):
     from clause import analysis
 
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": None)
 
     try:
@@ -170,7 +170,7 @@ def test_analyze_rejects_unknown_doc_type():
 def test_analyze_verifies_evidence_against_chunk_text(monkeypatch):
     from clause import analysis
 
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(
         analysis,
         "fetch_policy_text",
@@ -250,3 +250,19 @@ def test_analysis_survives_a_non_object_reply(monkeypatch):
     monkeypatch.setattr(analysis, "_complete_json_openai", lambda system, user, model: ["not", "an", "object"])
     with pytest.raises(clause.AnalysisError):
         analysis.analyze("https://example.com", model="gpt-test")
+
+
+def test_a_homepage_with_no_document_is_not_graded_as_one(monkeypatch):
+    from clause import analysis
+
+    fetched: list[str] = []
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": fetched.append(url))
+    with pytest.raises(FetchError) as exc:
+        analysis.analyze("https://example.com/")
+    assert exc.value.reason == "not_found" and fetched == []
+    # Any other page may be the document itself, so it is still fetched.
+    for url in ("https://example.com/p/123", "https://example.com/?page=legal"):
+        with pytest.raises(FetchError, match="fetch_failed"):
+            analysis.analyze(url)
+    assert fetched == ["https://example.com/p/123", "https://example.com/?page=legal"]

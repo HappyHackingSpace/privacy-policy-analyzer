@@ -399,8 +399,8 @@ curl -H 'X-Clause-Client: curl' "http://127.0.0.1:8000/v1/analyze?url=example.co
 
 - `GET /v1/analyze?url=&doc_type=privacy|terms&report=summary|detailed|full&tosdr=false` returns the same JSON
   as the CLI. It needs an `X-Clause-Client` header (any value) so other web pages cannot use a local server.
-  Errors come back as `400` (URL not allowed), `403` (no `X-Clause-Client` header), `422` (bad parameters),
-  `429` (rate limit), or `502` (`detail` holds the usual error payload).
+  Errors come back as `400` (URL not allowed), `403` (no `X-Clause-Client` header), `404` (the site links no
+  such document), `422` (bad parameters), `429` (rate limit), or `502` (`detail` holds the usual error payload).
 - `GET /v1/badge.svg?url=&doc_type=privacy|terms` returns an SVG grade badge for READMEs and status pages,
   such as `![privacy policy grade](https://your-server/v1/badge.svg?url=example.com)`. It shows the grade
   from the site's last analysis started from its homepage (by the API, the CLI, or `clause watch` with the

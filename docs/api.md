@@ -49,7 +49,8 @@ else:
 `analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
 fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site",
 laws=("gdpr", "ccpa"))` returns an
-`AnalysisResult`. It raises `FetchError` (`fetch_failed`, or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
+`AnalysisResult`. It raises `FetchError` (`fetch_failed`; `not_found` when a site's homepage links no such
+document, rather than grading the homepage; or `not_in_ota` with `source="ota"`) or `AnalysisError` (`no_chunks`,
 `no_valid_scores`, or `reply_limit` when every reply hit `CLAUSE_MAX_REPLY_TOKENS`), both subclasses of `AnalyzerError`, and `ValueError` for an unknown `doc_type`, `source`, or law.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
@@ -777,7 +778,7 @@ The header stops other web pages from using a local server: a page cannot add it
 request, and a script that adds it needs a CORS preflight that only browser extensions pass.
 
 Errors: `400` for URLs that are not public http(s) addresses, `403` without the `X-Clause-Client` header,
-`422` for invalid parameters or a document with no text, `429` when a rate limit is reached, `502` when
+`404` (`not_found`) when a site links no such document, `422` for invalid parameters or a document with no text, `429` when a rate limit is reached, `502` when
 the site or the model fails.
 
 The server only fetches public internet addresses: every request, including redirects, is checked, and

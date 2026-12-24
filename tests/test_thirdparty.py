@@ -64,7 +64,7 @@ def test_unreachable_homepage_gives_no_report():
 def test_analyze_adds_third_parties_to_privacy_reports(monkeypatch):
     _serve(monkeypatch, HOMEPAGE)
     monkeypatch.setattr(
-        analysis, "resolve_document_url", lambda url, doc_type: (url, None)
+        analysis, "resolve_document_url", lambda url, doc_type: (url, url)
     )
     monkeypatch.setattr(
         analysis, "fetch_policy_text", lambda url, prefer="auto": POLICY

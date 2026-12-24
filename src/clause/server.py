@@ -37,7 +37,7 @@ from clause.tosdr import lookup_tosdr
 
 __all__ = ["CLIENT_HEADER", "app", "create_app", "main"]
 
-_ERROR_STATUS = {"fetch_failed": 502, "no_chunks": 422, "no_valid_scores": 502, "reply_limit": 502}
+_ERROR_STATUS = {"not_found": 404, "fetch_failed": 502, "no_chunks": 422, "no_valid_scores": 502, "reply_limit": 502}
 
 # Required on /v1 calls. A web page cannot add it to an <img> or form request, and a
 # fetch() with it needs a CORS preflight that only extension origins pass, so other

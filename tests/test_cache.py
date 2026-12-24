@@ -113,7 +113,7 @@ def test_cache_values_round_trip_as_json(tmp_path):
 
 def test_cache_stores_raw_replies_and_rechecks_on_every_read(monkeypatch, tmp_path):
     text = "We delete inactive accounts after two years. " * 20
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": text)
     monkeypatch.setattr(
         analysis,
@@ -141,7 +141,7 @@ def test_cached_quotes_verify_when_whitespace_moves_chunk_boundaries(monkeypatch
     # Same normalized text, so the same cache entry, but the raw text splits differently.
     paras = [" ".join(f"Rule {i}.{j}: we keep account data for {i * 3 + j} days after closure." for j in range(3)) for i in range(80)]
     pages = iter([" ".join(paras), "\n\n".join(paras)])
-    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, None))
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
     monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": next(pages))
 
     def model(chunk, model, doc_type, laws=None):

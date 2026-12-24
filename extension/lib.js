@@ -125,6 +125,7 @@ export function errorMessage(status, body, apiBase) {
   if (status === 400) return "This site cannot be analyzed (only public http(s) sites are allowed).";
   const reason = body && body.detail && typeof body.detail === "object" ? body.detail.reason : null;
   if (reason === "fetch_failed") return "Could not fetch the document from the site.";
+  if (reason === "not_found") return "This site links no such document. Open the document itself and try again.";
   if (reason === "no_valid_scores") return "The model returned no usable scores.";
   if (reason === "reply_limit") return "The model's replies hit the server's token limit.";
   return `The API returned an error (HTTP ${status}).`;
