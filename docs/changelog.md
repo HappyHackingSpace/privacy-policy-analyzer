@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Links are judged against the site a page redirects to, so on zoom.us (which lands on zoom.com) the site's own
+  links are no longer treated as another site's.
 - "Our Privacy Policy" and "Read the Terms of Use" count as exact labels, so on termly.io the site's own policy
   beats its "Privacy Policy Generator" page.
 - A better-ranked link whose existence check failed (a slow server, such as proton.me) gets one longer second

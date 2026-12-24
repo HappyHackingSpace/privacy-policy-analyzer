@@ -554,18 +554,22 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
     # === PHASE 1: Link-based discovery ===
     # Collect links from input page and homepage
     candidates_set: dict[str, str] = {}  # url -> anchor_text
+    # Links are judged against the site the page landed on: zoom.us redirects to zoom.com,
+    # whose own links would otherwise all count as another site's.
+    site = base
 
     # "https://site.com/" and its root are one page: fetch it once.
     for page_url in [input_url] if input_url.rstrip("/") == base else [input_url, base]:
         if not (resp := _http_get(page_url)):
             continue
+        site = resp.url
 
         for url, text in _collect_link_candidates(resp.text, resp.url, limit=100, profile=profile):
             candidates_set.setdefault(url, text)
 
     if candidates_set:
         candidates_list = [(url, text) for url, text in candidates_set.items()]
-        best_url = _pick_best_verified_candidate(candidates_list, max_verify=5, profile=profile, site=base)
+        best_url = _pick_best_verified_candidate(candidates_list, max_verify=5, profile=profile, site=site)
         if best_url:
             return best_url, input_url
 

@@ -85,3 +85,14 @@ def test_a_missing_page_still_loses_after_its_second_look(monkeypatch):
     monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.endswith("/b"))
     assert discovery._first_verified(["https://e.com/a", "https://e.com/b"]) == "https://e.com/b"
     assert discovery._first_verified(["https://e.com/a", "https://e.com/c"]) is None
+
+
+def test_links_are_judged_against_the_site_after_a_redirect(monkeypatch):
+    # zoom.us redirects to zoom.com; its own policy must still beat a partner's.
+    page = (
+        '<a href="https://partner.example/privacy-policy">Privacy Policy</a>'
+        '<a href="https://www.zoom.com/en/trust/privacy/">Privacy</a>'
+    )
+    monkeypatch.setattr(discovery, "_http_get", lambda url, **kw: SimpleNamespace(text=page, url="https://www.zoom.com/"))
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: True)
+    assert discovery.resolve_document_url("https://zoom.us/")[0] == "https://www.zoom.com/en/trust/privacy/"
