@@ -2282,6 +2282,8 @@ document) or <code>not_found</code> (<code>url</code> is then <code>null</code>)
 A question in another language than the document shares no words with it, so when most of its words do
 not occur in a long document, one more model call first rewrites it in the document's language to pick the
 passages; the model still answers the question as asked. A short document is sent whole and needs neither.
+The answer is written in the language of the question, while quotes stay in the document's language, so
+they are checked as usual.
 Each quote must be one unbroken passage: a quote shortened with <code>...</code> is rejected, since a gap could skip
 a "not", and so is a quote cut from a sentence whose negation ("not", "never", "without", ...) it leaves
 out. Quotes are checked against the whole document, like <a href="#evidence-verification">evidence</a>. The output is
@@ -2459,7 +2461,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 21:42:13 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 22:03:16 UTC">December 24, 2026</span>
   </span>
 
     
