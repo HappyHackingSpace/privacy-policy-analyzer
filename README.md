@@ -139,14 +139,17 @@ flowchart TD
   re-wrapping ignored) with the previous score and grade, so you see *what* changed and whether it got worse.
   It also names the clauses that appeared or went away, such as "Now: Trains AI on your content", in the
   report, the `clause watch` feed and webhook, the HTML report, and the extension.
-- **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type.
+- **Auto-discovery**: Footer links → robots.txt/sitemaps → common paths, per document type. A link that
+  only reaches a legal hub ("Legal", "Privacy & terms") is followed one page further to the document it
+  links; archived versions, article titles and redirects to error pages are skipped, and a homepage that
+  links no document is reported as `not_found` instead of being graded as if it were one.
 - **HTTP-first extraction**: `trafilatura` (clean text) or `BeautifulSoup` fallback; **Selenium** for dynamic pages.
 - **Structured scoring (JSON)**: Per-category (0–10) scores + rationales; aggregated to 0–100 overall in `scoring.py`.
 - **Configurable chunking**: Paragraph-aware recursive splitting; `--max-chunks` hard cap to control cost/latency.
 - **Simple CLI**: one `clause` command; choose `summary`, `detailed`, or `full` reports.
 - **Fast**: commands start in about a third of a second because the LLM SDKs and Selenium load only when a
-  run needs them; discovery checks candidate links in parallel and fetches the homepage once per
-  document, chunks are scored in parallel over one reused connection, `--doc-type both` analyzes the two
+  run needs them; discovery checks candidate links and a sitemap index's children in parallel and
+  fetches the homepage once per document, `clause find` looks up both documents at once, chunks are scored in parallel over one reused connection, `--doc-type both` analyzes the two
   documents at the same time, and unchanged documents come from the cache with no model calls (in the
   browser extension's direct mode too).
 
@@ -548,6 +551,10 @@ app's store label against its policy instead (server mode). Load it unpacked; se
   Try `--fetch selenium` or analyze the explicit policy URL with `--no-discover`. Some sites
   serve different content per region/session. Small local models (3B) also score harshly and often skip
   the named clauses; use at least a mid-size model for grades you rely on.
+- **"No document found on that site"** (`not_found`)
+  The homepage links no privacy policy or terms that discovery recognizes (some sites hide them behind
+  a script or a bot check). Pass the document's own URL; any page other than a site's root is analyzed
+  as given.
 - **"Every model reply hit the token limit"** (`reply_limit`)
   Reasoning models spend the reply budget on hidden thinking. Set `CLAUSE_MAX_REPLY_TOKENS` higher (for
   example 16000), or pick a model without a thinking phase.
