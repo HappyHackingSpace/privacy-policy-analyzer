@@ -29,3 +29,29 @@ def test_sitemap_index_cycle_terminates(monkeypatch):
     monkeypatch.setattr(discovery, "_http_get", fake_get)
     assert discovery._fetch_sitemap_urls("https://e.com/a.xml") == ["https://e.com/privacy-policy"]
     assert sorted(fetched) == ["https://e.com/a.xml", "https://e.com/b.xml", "https://e.com/c.xml"]
+
+
+def _serve(monkeypatch, pages: dict[str, bytes]) -> None:
+    monkeypatch.setattr(discovery, "_http_get", lambda url, timeout=5: _Resp(pages[url]))
+
+
+def test_sitemap_without_a_namespace_is_read(monkeypatch):
+    _serve(monkeypatch, {"https://e.com/s.xml": b"<urlset><url><loc>https://e.com/privacy-policy</loc></url></urlset>"})
+    assert discovery._fetch_sitemap_urls("https://e.com/s.xml") == ["https://e.com/privacy-policy"]
+
+
+def test_gzip_is_detected_by_its_bytes_not_the_url(monkeypatch):
+    import gzip
+
+    xml = f"<urlset {_NS}><url><loc>https://e.com/privacy-policy</loc></url></urlset>".encode()
+    _serve(
+        monkeypatch,
+        {
+            # Compressed at a URL with no ".gz" ending.
+            "https://e.com/sitemap?v=2": gzip.compress(xml),
+            # Named ".gz" but already decoded by requests (sent with Content-Encoding: gzip).
+            "https://e.com/sitemap.xml.gz": xml,
+        },
+    )
+    for url in ("https://e.com/sitemap?v=2", "https://e.com/sitemap.xml.gz"):
+        assert discovery._fetch_sitemap_urls(url) == ["https://e.com/privacy-policy"], url

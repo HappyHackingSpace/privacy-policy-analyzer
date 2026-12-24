@@ -274,7 +274,9 @@ def _fetch_sitemap_urls(
     if not r:
         return []
     data = r.content
-    if url.endswith(".gz"):
+    # By the bytes, not the URL: requests already undoes Content-Encoding, and a compressed
+    # sitemap can sit at a URL with no ".gz" ending.
+    if data[:2] == b"\x1f\x8b":
         try:
             # Read one byte past the cap so a gzip bomb is refused, not inflated in memory.
             data = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MAX_DOWNLOAD_BYTES + 1)
@@ -286,10 +288,11 @@ def _fetch_sitemap_urls(
         root = ET.fromstring(data)
     except Exception:
         return []
-    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    # Any namespace or none: some sitemaps leave out the sitemaps.org one.
+    locs = [el for el in root.iter() if isinstance(el.tag, str) and el.tag.rsplit("}", 1)[-1] == "loc"]
     urls: list[str] = []
     if root.tag.endswith("sitemapindex"):
-        for i, loc in enumerate(root.findall(".//sm:loc", ns)):
+        for i, loc in enumerate(locs):
             if i >= 5:
                 break
             child = (loc.text or "").strip()
@@ -297,7 +300,7 @@ def _fetch_sitemap_urls(
             if len(urls) >= max_urls:
                 break
     else:
-        for loc in root.findall(".//sm:loc", ns):
+        for loc in locs:
             u = (loc.text or "").strip()
             if u and _is_document_like(u, profile):
                 urls.append(u)
