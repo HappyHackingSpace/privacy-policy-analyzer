@@ -1568,7 +1568,8 @@ Both analyze a site's <strong>privacy policy</strong>, its <strong>terms of serv
 <p><code>analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
 fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site",
 laws=("gdpr", "ccpa"))</code> returns an
-<code>AnalysisResult</code>. It raises <code>FetchError</code> (<code>fetch_failed</code>, or <code>not_in_ota</code> with <code>source="ota"</code>) or <code>AnalysisError</code> (<code>no_chunks</code>,
+<code>AnalysisResult</code>. It raises <code>FetchError</code> (<code>fetch_failed</code>; <code>not_found</code> when a site's homepage links no such
+document, rather than grading the homepage; or <code>not_in_ota</code> with <code>source="ota"</code>) or <code>AnalysisError</code> (<code>no_chunks</code>,
 <code>no_valid_scores</code>, or <code>reply_limit</code> when every reply hit <code>CLAUSE_MAX_REPLY_TOKENS</code>), both subclasses of <code>AnalyzerError</code>, and <code>ValueError</code> for an unknown <code>doc_type</code>, <code>source</code>, or law.</p>
 <p>Building blocks: <code>resolve_document_url(url, doc_type)</code>, <code>resolve_privacy_url(url)</code>,
 <code>fetch_policy_text(url, prefer="auto")</code>, <code>split_text_into_chunks(text)</code>,
@@ -2365,7 +2366,7 @@ and cache follow the usual <a href="#environment-variables">environment variable
 <p>The header stops other web pages from using a local server: a page cannot add it to an image or form
 request, and a script that adds it needs a CORS preflight that only browser extensions pass.</p>
 <p>Errors: <code>400</code> for URLs that are not public http(s) addresses, <code>403</code> without the <code>X-Clause-Client</code> header,
-<code>422</code> for invalid parameters or a document with no text, <code>429</code> when a rate limit is reached, <code>502</code> when
+<code>404</code> (<code>not_found</code>) when a site links no such document, <code>422</code> for invalid parameters or a document with no text, <code>429</code> when a rate limit is reached, <code>502</code> when
 the site or the model fails.</p>
 <p>The server only fetches public internet addresses: every request, including redirects, is checked, and
 private, loopback, link-local, and reserved addresses are refused. Each download is capped at 10 MB
@@ -2442,7 +2443,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 13:11:32 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 13:19:47 UTC">December 24, 2026</span>
   </span>
 
     
