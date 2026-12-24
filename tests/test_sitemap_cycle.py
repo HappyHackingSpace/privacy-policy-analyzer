@@ -97,3 +97,21 @@ def test_an_article_linked_only_by_its_url_is_not_a_candidate():
     assert [u for u, _ in discovery._collect_link_candidates(labelled, "https://e.com/")] == [
         "https://e.com/the-ultimate-guide-to-your-privacy-policy-today"
     ]
+
+
+def test_a_long_title_in_any_segment_marks_an_article():
+    assert discovery._is_article_slug("https://e.com/b/Targus-Computer-Screen-Privacy-Filters-for-Universal/170597/bn_9026033")
+    assert not discovery._is_article_slug("https://e.com/help/policies/member-behaviour-policies/user-privacy-notice-privacy-policy?id=4260")
+
+
+def test_sitemap_urls_must_name_the_document_not_mention_it(monkeypatch):
+    # ebay.com and booking.com sitemaps are mostly listings and articles.
+    urls = [
+        "https://e.com/shop/privacy-cell-phone?_nkw=privacy+cell+phone",
+        "https://e.com/articles/hotel-guest-privacy-rights.en-gb.html",
+        "https://e.com/company/privacy",
+        "https://e.com/legal/privacy-policy",
+    ]
+    sitemap = f"<urlset {_NS}>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>"
+    _serve(monkeypatch, {"https://e.com/s.xml": sitemap.encode()})
+    assert discovery._fetch_sitemap_urls("https://e.com/s.xml") == urls[2:]
