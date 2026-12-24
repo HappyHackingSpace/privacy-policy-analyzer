@@ -181,3 +181,14 @@ def test_a_cue_word_in_the_hostname_does_not_make_every_link_a_candidate():
     page = '<a href="/about">About</a><a href="/legal/privacy">x</a>'
     candidates = _collect_link_candidates(page, "https://data-protection.example/", profile=get_profile("privacy"))
     assert [url for url, _ in candidates] == ["https://data-protection.example/legal/privacy"]
+
+
+def test_our_privacy_policy_beats_a_product_named_after_it():
+    # termly.io links its generator and template before its own policy.
+    page = (
+        '<a href="/products/privacy-policy-generator/">Privacy Policy Generator</a>'
+        '<a href="/resources/templates/privacy-policy-template/">Privacy Policy Template</a>'
+        '<a href="/our-privacy-policy/">Our Privacy Policy</a>'
+    )
+    candidates = _collect_link_candidates(page, "https://termly.io/", profile=get_profile("privacy"))
+    assert candidates[0][0] == "https://termly.io/our-privacy-policy/"

@@ -173,3 +173,14 @@ test("a cue word in the hostname does not make every link a candidate", () => {
     ["https://data-protection.example/legal/privacy"],
   );
 });
+
+test("our privacy policy beats a product named after it", () => {
+  const ranked = rankCandidates(
+    [
+      { url: "https://termly.io/products/privacy-policy-generator/", text: "Privacy Policy Generator" },
+      { url: "https://termly.io/our-privacy-policy/", text: "Our Privacy Policy" },
+    ],
+    shared.discovery.privacy,
+  );
+  assert.equal(ranked[0].url, "https://termly.io/our-privacy-policy/");
+});

@@ -398,6 +398,9 @@ def _collect_link_candidates(
 
 
 _MAX_LABEL_WORDS = 8
+# "Our Privacy Policy" names the site's own policy as plainly as "Privacy Policy" does; on
+# termly.io it must beat "Privacy Policy Generator", which only contains the keyword.
+_LEADING_FILLER = re.compile(r"^(?:(?:view|read|see|our|the|your)\s+)+")
 
 
 def _score_candidate(
@@ -434,7 +437,7 @@ def _score_candidate(
     anchor_bonus = 0
 
     # Explicit anchor text ("privacy policy", "terms of service") beats a URL-only match
-    if anchor_lower.strip() in profile.keywords:
+    if _LEADING_FILLER.sub("", anchor_lower.strip()) in profile.keywords:
         # "Privacy policy" beats "Donor privacy policy" (wikipedia.org lists both).
         anchor_bonus = -2
     elif any(kw in anchor_lower for kw in profile.keywords):
