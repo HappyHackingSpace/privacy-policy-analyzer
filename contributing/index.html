@@ -876,7 +876,7 @@ the quickest way to check a discovery change against a real site.</p>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>uv<span class="w"> </span>run<span class="w"> </span>make<span class="w"> </span>lint<span class="w">                              </span><span class="c1"># ruff and pyupgrade</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>extension<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>node<span class="w"> </span>--test<span class="w"> </span>test/*.test.mjs<span class="o">)</span><span class="w"> </span><span class="c1"># extension tests</span>
 </code></pre></div>
-<p>CI runs the Python tests on the oldest (3.11) and newest supported Python, plus CodeQL. Two more checks
+<p>CI runs the Python tests on the oldest (3.11) and newest supported Python, plus CodeQL. A few more checks
 are worth running when they apply:</p>
 <ul>
 <li>After changing discovery patterns, prompts, clauses or checklists, regenerate the data the extension
@@ -885,9 +885,15 @@ are worth running when they apply:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/export_extension_data.py
 </code></pre></div>
 <ul>
+<li>After a Babel update changes its CLDR data, regenerate the languages <code>--lang</code> accepts. A test fails
+  while the table is stale.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/export_languages.py
+</code></pre></div>
+<ul>
 <li>After editing the docs, build the site and read the warnings:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>-d<span class="w"> </span>/tmp/clause-site
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>-d<span class="w"> </span>/tmp/clause-site
 </code></pre></div>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart TD
@@ -911,56 +917,57 @@ are worth running when they apply:</p>
 and checklists come from <code>extension/shared.json</code>, which the export script writes from the Python code, and
 its tests compare its output with Python's on the same inputs (<code>extension/test/golden.json</code>).</p>
 <h2 id="where-things-live">Where things live<a class="headerlink" href="#where-things-live" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>clause/
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>├── src/clause/                    # Importable library and the `clause` command
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>│   ├── __init__.py                # Public API (analyze, ask, AnalysisResult, ...)
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>│   ├── __main__.py                # `python -m clause`
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>│   ├── cli.py                     # `clause` and its subcommands
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>│   ├── analysis.py                # analyze(): load, chunk, score with the LLM, aggregate
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>│   ├── discovery.py               # Finding the policy or terms URL (links, sitemaps, paths)
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>│   ├── fetching.py                # HTTP and Selenium text extraction
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>│   ├── netguard.py                # Refusing non-public addresses (SSRF protection)
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>│   ├── ota.py                     # Open Terms Archive as a document source
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>│   ├── prompts.py                 # LLM prompts and rubrics
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>│   ├── scoring.py                 # Category weights and aggregation
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>│   ├── grading.py                 # A to E grade
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>│   ├── evidence.py                # Checking quotes against the document
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>│   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
-<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>│   ├── disclosures.py             # GDPR, CCPA, LGPD and DPDP checklists
-<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>│   ├── thirdparty.py              # Trackers the policy does not name
-<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>│   ├── gpc.py                     # Global Privacy Control
-<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>│   ├── changes.py                 # Differences between two versions
-<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>│   ├── cache.py                   # On-disk cache (URLs, chunk scores, last versions)
-<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>│   ├── reading.py                 # Reading time
-<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>│   ├── find.py                    # `clause find`
-<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>│   ├── questions.py               # `clause ask`
-<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>│   ├── compare.py                 # `clause compare`
-<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>│   ├── watch.py                   # `clause watch`
-<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a>│   ├── history.py                 # `clause history` (Wayback Machine)
-<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>│   ├── stores.py                  # `clause app` (App Store and Google Play labels)
-<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>│   ├── server.py                  # `clause serve` (HTTP API)
-<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a>│   ├── mcp_server.py              # `clause mcp` (MCP server)
-<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a>│   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
-<a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a>│   ├── unfair_eval.py             # `clause eval` (LexGLUE UNFAIR-ToS scores)
-<a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a>│   ├── tosdr.py                   # ToS;DR grade lookup
-<a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a>│   ├── tosdr_audit.py             # `clause tosdr-audit`
-<a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a>│   ├── htmlreport.py              # Self-contained HTML reports
-<a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>│   ├── badge.py                   # SVG grade badges
-<a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>│   ├── parallel.py                # Running per-site work a few at a time
-<a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>│   └── models.py                  # Result and error types
-<a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a>├── extension/                     # Browser extension (Chrome and Firefox)
-<a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a>├── benchmarks/                    # Site lists for `clause bench`
-<a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a>├── scripts/                       # Extension data export, icon and banner drawing
-<a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a>├── tests/                         # pytest suite (no network or LLM needed)
-<a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a>├── docs/                          # MkDocs site: user guide, API reference, changelog, assets
-<a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a>├── .github/workflows/             # CI, docs, release, Dependabot
-<a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a>├── pyproject.toml                 # Project configuration
-<a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a>├── requirements.txt               # Legacy requirements
-<a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a>├── .env.example                   # Environment template
-<a id="__codelineno-4-47" name="__codelineno-4-47" href="#__codelineno-4-47"></a>├── RESULTS.md                     # Early real-world runs (Facebook, TikTok)
-<a id="__codelineno-4-48" name="__codelineno-4-48" href="#__codelineno-4-48"></a>├── LICENSE
-<a id="__codelineno-4-49" name="__codelineno-4-49" href="#__codelineno-4-49"></a>├── CONTRIBUTING.md
-<a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a>└── README.md
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>clause/
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>├── src/clause/                    # Importable library and the `clause` command
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>│   ├── __init__.py                # Public API (analyze, ask, AnalysisResult, ...)
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>│   ├── __main__.py                # `python -m clause`
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>│   ├── cli.py                     # `clause` and its subcommands
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>│   ├── analysis.py                # analyze(): load, chunk, score with the LLM, aggregate
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>│   ├── discovery.py               # Finding the policy or terms URL (links, sitemaps, paths)
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>│   ├── fetching.py                # HTTP and Selenium text extraction
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>│   ├── netguard.py                # Refusing non-public addresses (SSRF protection)
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>│   ├── ota.py                     # Open Terms Archive as a document source
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>│   ├── prompts.py                 # LLM prompts and rubrics
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>│   ├── scoring.py                 # Category weights and aggregation
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>│   ├── grading.py                 # A to E grade
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>│   ├── evidence.py                # Checking quotes against the document
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>│   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>│   ├── disclosures.py             # GDPR, CCPA, LGPD and DPDP checklists
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>│   ├── thirdparty.py              # Trackers the policy does not name
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a>│   ├── gpc.py                     # Global Privacy Control
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>│   ├── changes.py                 # Differences between two versions
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a>│   ├── cache.py                   # On-disk cache (URLs, chunk scores, last versions)
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a>│   ├── reading.py                 # Reading time
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a>│   ├── translation.py             # `--lang`: findings in another language
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>│   ├── find.py                    # `clause find`
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>│   ├── questions.py               # `clause ask`
+<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>│   ├── compare.py                 # `clause compare`
+<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a>│   ├── watch.py                   # `clause watch`
+<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a>│   ├── history.py                 # `clause history` (Wayback Machine)
+<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a>│   ├── stores.py                  # `clause app` (App Store and Google Play labels)
+<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a>│   ├── server.py                  # `clause serve` (HTTP API)
+<a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a>│   ├── mcp_server.py              # `clause mcp` (MCP server)
+<a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a>│   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
+<a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a>│   ├── unfair_eval.py             # `clause eval` (LexGLUE UNFAIR-ToS scores)
+<a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a>│   ├── tosdr.py                   # ToS;DR grade lookup
+<a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a>│   ├── tosdr_audit.py             # `clause tosdr-audit`
+<a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a>│   ├── htmlreport.py              # Self-contained HTML reports
+<a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a>│   ├── badge.py                   # SVG grade badges
+<a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a>│   ├── parallel.py                # Running per-site work a few at a time
+<a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a>│   └── models.py                  # Result and error types
+<a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a>├── extension/                     # Browser extension (Chrome and Firefox)
+<a id="__codelineno-5-40" name="__codelineno-5-40" href="#__codelineno-5-40"></a>├── benchmarks/                    # Site lists for `clause bench`
+<a id="__codelineno-5-41" name="__codelineno-5-41" href="#__codelineno-5-41"></a>├── scripts/                       # Extension data and language table export, icon and banner drawing
+<a id="__codelineno-5-42" name="__codelineno-5-42" href="#__codelineno-5-42"></a>├── tests/                         # pytest suite (no network or LLM needed)
+<a id="__codelineno-5-43" name="__codelineno-5-43" href="#__codelineno-5-43"></a>├── docs/                          # MkDocs site: user guide, API reference, changelog, assets
+<a id="__codelineno-5-44" name="__codelineno-5-44" href="#__codelineno-5-44"></a>├── .github/workflows/             # CI, docs, release, Dependabot
+<a id="__codelineno-5-45" name="__codelineno-5-45" href="#__codelineno-5-45"></a>├── pyproject.toml                 # Project configuration
+<a id="__codelineno-5-46" name="__codelineno-5-46" href="#__codelineno-5-46"></a>├── requirements.txt               # Legacy requirements
+<a id="__codelineno-5-47" name="__codelineno-5-47" href="#__codelineno-5-47"></a>├── .env.example                   # Environment template
+<a id="__codelineno-5-48" name="__codelineno-5-48" href="#__codelineno-5-48"></a>├── RESULTS.md                     # Early real-world runs (Facebook, TikTok)
+<a id="__codelineno-5-49" name="__codelineno-5-49" href="#__codelineno-5-49"></a>├── LICENSE
+<a id="__codelineno-5-50" name="__codelineno-5-50" href="#__codelineno-5-50"></a>├── CONTRIBUTING.md
+<a id="__codelineno-5-51" name="__codelineno-5-51" href="#__codelineno-5-51"></a>└── README.md
 </code></pre></div>
 <h2 id="common-changes">Common changes<a class="headerlink" href="#common-changes" title="Permanent link">&para;</a></h2>
 <p><strong>A site resolves to the wrong document.</strong> Reproduce it with <code>uv run clause find &lt;site&gt;</code>, then look at
