@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clause history --clauses`: the grade of each version and the named clauses that appeared or went away.
 - The MCP server's `document_history` tool, the same report for AI assistants.
 - `GET /v1/history` in the HTTP API.
+- `clause app`: an app's App Store or Google Play privacy label, and the policy link the store shows.
 - Brazil's LGPD checklist (`lgpd_disclosures`), and `--law` (`laws=`, `law=` in the API) to choose
   which privacy notice checklists to report.
 - India's DPDP Act checklist (`dpdp_disclosures`), opt-in with `--law dpdp`.

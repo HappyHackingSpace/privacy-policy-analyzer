@@ -542,6 +542,31 @@ uv run clause history reddit.com --since 2023 --clauses --model gpt-4o-mini
 Library: `score_text(text, doc_type=..., model=...)` in `clause.analysis` grades text that did not come
 from a fetch.
 
+## App store labels
+
+`clause app <link>` reads the privacy label an app declares on its App Store or Google Play page, and the
+privacy policy link the store shows. Both stores serve the label in the page itself, so no browser or model
+is needed.
+
+```bash
+uv run clause app https://apps.apple.com/us/app/signal-private-messenger/id874139669
+uv run clause app "https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms" --json
+```
+
+`--json` prints `{"status", "store", "app_id", "url", "name", "policy_url", "sections"}`. `store` is
+`app_store` or `google_play`, and `url` is the page that was read (the US storefront in English, so category
+names are the same for every app).
+
+- App Store `sections` are `tracking`, `linked`, `not_linked` and `not_collected`, each a list of
+  `{"category", "purposes"}`. The product page does not list purposes for tracking data, so those are empty.
+- Google Play `sections` are `shared` and `collected`, each a list of `{"category", "data_types"}` with
+  `{"name", "optional", "purposes"}` per data type. An empty list means the developer declared that no data
+  is shared (or collected). Play also adds `security`, the declared security practices.
+
+A link that is not an app page on either store is refused. When the page cannot be read, or has no label,
+`status` is `"unavailable"` and the command exits with status 1. Library:
+`clause.stores.store_label(url)`.
+
 ## Comparing sites
 
 `clause compare` analyzes the same document type for two or more sites and lines them up:

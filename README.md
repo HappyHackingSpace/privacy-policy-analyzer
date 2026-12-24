@@ -175,6 +175,7 @@ clause/
 │   ├── compare.py                 # `clause compare`
 │   ├── watch.py                   # `clause watch`
 │   ├── history.py                 # `clause history` (Wayback Machine)
+│   ├── stores.py                  # `clause app` (App Store and Google Play labels)
 │   ├── server.py                  # `clause serve` (HTTP API)
 │   ├── mcp_server.py              # `clause mcp` (MCP server)
 │   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
@@ -290,6 +291,7 @@ python -m clause https://www.example.com/
 | `clause compare <site> <site> ...` | Line up several sites' grades and named clauses |
 | `clause watch <sites.txt>` | Re-check sites and report changed documents as an Atom feed or webhook |
 | `clause history <site>` | Show how a document changed over the years, from Wayback Machine captures |
+| `clause app <store link>` | Show an app's App Store or Google Play privacy label and its policy link |
 | `clause serve` | Run the HTTP API (needs `uv sync --extra server`) |
 | `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`) |
 | `clause bench <sites.txt>` | Measure how often our grade agrees with ToS;DR's reviewed grades |
@@ -451,6 +453,13 @@ capture. No model is needed, and capture texts are cached, so reruns are fast. `
 version and names the clauses that appeared or went away (such as "Trains AI on your content" with its quote),
 counting a clause only when its quoted text actually changed. See
 [Document history](docs/api.md#document-history).
+
+## App store labels
+
+`uv run clause app https://apps.apple.com/us/app/signal-private-messenger/id874139669` prints what the
+developer declared on the App Store (data used to track you, linked to you, not linked to you, with
+purposes) or on Google Play (data shared and collected, with data types and purposes), and the privacy
+policy the store links to. No model or browser is needed. See [App store labels](docs/api.md#app-store-labels).
 
 ## Use from AI assistants (MCP)
 
