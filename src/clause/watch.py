@@ -31,7 +31,7 @@ __all__ = ["change_entry", "render_atom", "watch_sites"]
 MAX_FEED_ENTRIES = 100
 OUTBOX_NAME = "watch-webhook-outbox.json"
 # Characters XML 1.0 forbids; ElementTree escapes markup but writes these through.
-_XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+_XML_INVALID = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def _xml_safe(text: str) -> str:
