@@ -1,0 +1,247 @@
+"""How a document changed over time, from the Internet Archive's Wayback Machine.
+
+``watch`` only sees changes from the day it starts. Most policies and terms have years
+of captures in the Wayback Machine, so this lists them, extracts each capture's text
+the same way a live fetch does, and keeps the captures whose sentences changed. No
+model is involved, and captures never change, so their text is cached for good.
+"""
+
+import json
+import re
+import time
+from typing import Any, Callable
+from urllib.parse import urlencode
+
+import click
+
+from clause.cache import AnalysisCache
+from clause.changes import diff_texts
+from clause.discovery import DOC_TYPES, resolve_document_url
+from clause.fetching import _extract_text_http, _http_get, _response_text
+
+__all__ = ["document_history", "list_captures", "main"]
+
+_CDX = "https://web.archive.org/cdx/search/cdx"
+# "id_" serves the page as captured, without the archive's toolbar and rewritten links.
+_RAW_CAPTURE = "https://web.archive.org/web/{ts}id_/{url}"
+_VIEW_CAPTURE = "https://web.archive.org/web/{ts}/{url}"
+# Captures not in the archive's hot cache often take over 10 seconds to start.
+_ARCHIVE_TIMEOUT = 30
+# The archive refuses connections from clients that go much past about 15 requests a
+# minute, for minutes at a time, so requests are spaced and a refusal is retried later.
+_MIN_INTERVAL = 4.0
+_RETRY_DELAYS = (10.0, 30.0)
+_SINCE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?")
+
+
+class _Archive:
+    """Sequential, spaced requests to the archive, with retries."""
+
+    def __init__(self, sleep: Callable[[float], None] = time.sleep) -> None:
+        self._sleep = sleep
+        self._last = float("-inf")
+
+    def get(self, url: str):
+        for delay in (0.0, *_RETRY_DELAYS):
+            if delay:
+                self._sleep(delay)
+            wait = self._last + _MIN_INTERVAL - time.monotonic()
+            if wait > 0:
+                self._sleep(wait)
+            self._last = time.monotonic()
+            if (r := _http_get(url, timeout=_ARCHIVE_TIMEOUT)) is not None:
+                return r
+        return None
+
+
+def list_captures(url: str, since: str | None = None, archive: _Archive | None = None) -> list[tuple[str, str]] | None:
+    """Successful captures of ``url`` as ``(timestamp, captured_url)``, oldest first.
+
+    Captures with the same content digest are collapsed. Returns None when the archive
+    cannot be reached, and an empty list when it has no capture.
+    """
+    params = {
+        "url": url,
+        "output": "json",
+        "fl": "timestamp,original",
+        "filter": "statuscode:200",
+        "collapse": "digest",
+    }
+    if since:
+        params["from"] = since.replace("-", "")
+    r = (archive or _Archive()).get(f"{_CDX}?{urlencode(params)}")
+    if r is None:
+        return None
+    try:
+        rows = r.json()
+    except ValueError:
+        return None
+    return [(row[0], row[1]) for row in rows[1:] if len(row) >= 2]
+
+
+def _spread(captures: list[tuple[str, str]], limit: int) -> list[tuple[str, str]]:
+    """At most ``limit`` captures, evenly spaced and always keeping the oldest and newest."""
+    if len(captures) <= limit:
+        return captures
+    if limit == 1:
+        return captures[-1:]
+    step = (len(captures) - 1) / (limit - 1)
+    return [captures[round(i * step)] for i in range(limit)]
+
+
+def _capture_text(ts: str, original: str, cache: AnalysisCache | None, archive: _Archive) -> str | None:
+    if cache is not None and (hit := cache.get_capture_text(ts, original)) is not None:
+        return hit
+    r = archive.get(_RAW_CAPTURE.format(ts=ts, url=original))
+    text = _response_text(r) if r is not None else None
+    if text and cache is not None:
+        cache.set_capture_text(ts, original, text)
+    return text
+
+
+def _date(ts: str) -> str:
+    return f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"
+
+
+def document_history(
+    url: str,
+    since: str | None = None,
+    limit: int = 12,
+    cache: AnalysisCache | None = None,
+    live: bool = True,
+    on_capture: Callable[[int, int], None] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, Any]:
+    """The versions of ``url`` whose text changed, oldest first.
+
+    Args:
+        url: The document URL (no discovery here).
+        since: Only captures from this year, month or day on (``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD``).
+        limit: Most captures to download, spread evenly over the period.
+        cache: Where capture texts are kept between runs.
+        live: Also compare the newest capture with the live page.
+        on_capture: Called with (done, total) after each capture, for progress output.
+        sleep: How to wait between archive requests (tests pass a no-op).
+
+    Returns:
+        ``{"url", "captures", "checked", "readable", "versions": [...]}``, where
+        ``readable`` counts the checked captures whose text could be extracted. The first version is the
+        baseline; each later one carries ``changes`` (as in ``diff_texts``) against the
+        previous version. Captures whose text did not change, or changed only in a date
+        line, are left out. ``status`` is "unavailable" when the archive could not be reached.
+    """
+    archive = _Archive(sleep)
+    captures = list_captures(url, since, archive)
+    if captures is None:
+        return {"status": "unavailable", "url": url, "captures": 0, "checked": 0, "readable": 0, "versions": []}
+    picked = _spread(captures, limit)
+    texts: list[str | None] = []
+    for i, (ts, original) in enumerate(picked, 1):
+        texts.append(_capture_text(ts, original, cache, archive))
+        if on_capture:
+            on_capture(i, len(picked))
+    candidates: list[tuple[dict[str, Any], str | None]] = [
+        (
+            {
+                "timestamp": ts,
+                "date": _date(ts),
+                "archive_url": _VIEW_CAPTURE.format(ts=ts, url=original),
+            },
+            text,
+        )
+        for (ts, original), text in zip(picked, texts)
+    ]
+    if live:
+        candidates.append(({"timestamp": "live", "date": "live", "archive_url": None}, _extract_text_http(url)))
+
+    versions: list[dict[str, Any]] = []
+    previous: str | None = None
+    for entry, text in candidates:
+        if not text:
+            continue
+        if previous is None:
+            versions.append(entry)
+        else:
+            diff = diff_texts(previous, text)
+            if not (diff["added_count"] or diff["removed_count"]) or diff["minor"]:
+                continue
+            versions.append({**entry, "changes": diff})
+        previous = text
+    return {
+        "status": "ok",
+        "url": url,
+        "captures": len(captures),
+        "checked": len(picked),
+        "readable": sum(1 for text in texts if text),
+        "versions": versions,
+    }
+
+
+def _short(sentence: str, width: int = 110) -> str:
+    return sentence if len(sentence) <= width else sentence[: width - 3] + "..."
+
+
+@click.command()
+@click.argument("url")
+@click.option("--doc-type", type=click.Choice(DOC_TYPES), default="privacy", show_default=True)
+@click.option("--since", help="Start date: YYYY, YYYY-MM or YYYY-MM-DD.")
+@click.option(
+    "--limit",
+    type=click.IntRange(min=2, max=200),
+    default=12,
+    show_default=True,
+    help="Most captures to download, spread evenly over the period.",
+)
+@click.option("--no-discover", is_flag=True, help="Treat URL as the document itself.")
+@click.option("--no-live", is_flag=True, help="Do not compare the newest capture with the live page.")
+@click.option("--json", "as_json", is_flag=True, help="Print only the JSON report.")
+@click.option("--cache-dir", type=click.Path(file_okay=False), help="Cache directory for capture texts.")
+def main(
+    url: str,
+    doc_type: str,
+    since: str | None,
+    limit: int,
+    no_discover: bool,
+    no_live: bool,
+    as_json: bool,
+    cache_dir: str | None,
+) -> None:
+    """Show how a site's privacy policy (or terms) changed, from Wayback Machine captures."""
+    if since and not _SINCE.fullmatch(since):
+        raise click.BadParameter("use YYYY, YYYY-MM or YYYY-MM-DD", param_hint="--since")
+    if "://" not in url:
+        url = f"https://{url}"
+    doc_url = url if no_discover else resolve_document_url(url, doc_type)[0]
+    with AnalysisCache(cache_dir) as cache:
+        report = document_history(
+            doc_url,
+            since=since,
+            limit=limit,
+            cache=cache,
+            live=not no_live,
+            on_capture=None if as_json else lambda i, n: click.echo(f"  capture {i}/{n}", err=True),
+        )
+    if as_json:
+        click.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        if report["status"] != "ok":
+            raise click.ClickException("the Wayback Machine could not be reached; try again later")
+        click.echo(
+            f"{doc_url}: {report['captures']} captures, {report['checked']} checked, {report['readable']} readable"
+        )
+        if not report["versions"]:
+            click.echo("No readable capture.")
+        for v in report["versions"]:
+            changes = v.get("changes")
+            if changes is None:
+                click.echo(f"\n{v['date']}  first version checked")
+                continue
+            click.echo(f"\n{v['date']}  +{changes['added_count']} / -{changes['removed_count']} sentences")
+            for s in changes["added"][:3]:
+                click.secho(f"  + {_short(s)}", fg="green")
+            for s in changes["removed"][:3]:
+                click.secho(f"  - {_short(s)}", fg="red")
+            if v["archive_url"]:
+                click.echo(f"  {v['archive_url']}")
+    if report["status"] != "ok":
+        raise SystemExit(1)

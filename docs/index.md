@@ -23,7 +23,7 @@ every finding.
 - **Open Terms Archive**: Reads the cleaned, versioned copy Open Terms Archive keeps instead of scraping
 - **Questions**: `clause ask` answers a question from the document with quotes that are checked against it
 - **Compare and Watch**: `clause compare` lines up several sites; `clause watch` reports changed documents
-  as an Atom feed or webhook
+  as an Atom feed or webhook, and `clause history` shows past changes from the Wayback Machine
 - **ToS;DR Cross-check**: Shows the community ToS;DR grade next to the analyzer's own
 - **HTTP API, MCP Server, and Browser Extension**: `clause serve` with SSRF protection, `clause mcp` for AI
   assistants, and a Manifest V3 extension that can also run on your own model endpoint without a server

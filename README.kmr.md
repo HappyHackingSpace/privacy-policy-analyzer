@@ -76,6 +76,7 @@ clause/
 │   ├── questions.py               # `clause ask`
 │   ├── compare.py                 # `clause compare`
 │   ├── watch.py                   # `clause watch`
+│   ├── history.py                 # `clause history` (Wayback Machine)
 │   ├── server.py                  # `clause serve` (HTTP API)
 │   ├── mcp_server.py              # `clause mcp` (MCP server)
 │   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
