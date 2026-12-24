@@ -109,7 +109,7 @@ _TERMS_CUES = (
     "terms",
     "user agreement",
     "user-agreement",
-    "eula",
+    # No "eula": cues match inside words ("santa-eulalia"); the \beula\b pattern finds the real ones.
     "conditions of use",
     "conditions-of-use",
     "kullanım koşulları",
