@@ -55,8 +55,9 @@ test("registrable domain and permission patterns", () => {
 test("candidates: ranked links first, then common paths", async () => {
   const urls = await candidateUrls("https://www.example.com", shared.discovery.privacy, loadPage, shared);
   assert.equal(urls[0], "https://www.example.com/legal/privacy-policy");
-  assert.ok(!urls.includes("https://www.example.com/about"));
-  assert.ok(urls.includes("https://www.example.com/privacy"));
+  const listed = new Set(urls);
+  assert.ok(!listed.has("https://www.example.com/about"));
+  assert.ok(listed.has("https://www.example.com/privacy"));
   // A URL that already is a policy is analyzed as-is.
   assert.deepEqual(await candidateUrls("https://x.example/privacy-policy", shared.discovery.privacy, loadPage, shared), ["https://x.example/privacy-policy"]);
 });
@@ -222,7 +223,8 @@ test("a stored result keeps each site's own document URL and stores only the mod
   assert.equal(b.report.cached, true);
   assert.equal(b.report.resolved_url, "https://b.example/legal/privacy");
   const [entry] = cache.store.values();
-  assert.ok(!JSON.stringify(entry).includes("example.com"));
+  // The cache holds model replies only, never the site's address.
+  assert.doesNotMatch(JSON.stringify(entry), /example\.com/);
 });
 
 test("direct-mode reports say how long the document takes to read", async () => {
