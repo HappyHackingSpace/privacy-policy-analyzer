@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   check before a worse link wins, so discovery no longer settles for a blog post over the policy.
 - "Privacy Notice", "Privacy Statement" and "Terms & Conditions" count as policy labels, so mozilla.org resolves to
   its privacy notice instead of its cookie settings.
+- A link whose last path segment is a long title (`private-tour-sintra-cape-town-privacy-policy-estoril`) no
+  longer scores as a policy from its URL, so booking.com's sitemap no longer yields a tour page.
 - `clause history` no longer reuses capture texts from another text extractor (a trafilatura upgrade), which
   showed sentences that never changed when compared with the live page. Captures are fetched again once.
 - Discovery counts link text only when it is a short label, so a homepage card that says "a privacy-first

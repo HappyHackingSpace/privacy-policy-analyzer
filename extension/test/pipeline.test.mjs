@@ -16,6 +16,7 @@ import {
   letterGrade,
   normalize,
   pyRound,
+  isArticleSlug,
   rankCandidates,
   rankPassages,
   splitIntoChunks,
@@ -183,4 +184,23 @@ test("our privacy policy beats a product named after it", () => {
     shared.discovery.privacy,
   );
   assert.equal(ranked[0].url, "https://termly.io/our-privacy-policy/");
+});
+
+test("an article slug that mentions a policy ranks after the policy", () => {
+  const ranked = rankCandidates(
+    [
+      { url: "https://e.com/attractions/prhgvzvmraqx-private-tour-sintra-cape-town-privacy-policy-estoril.ar.html", text: "Sintra tour" },
+      { url: "https://e.com/content/privacy.html", text: "Privacy" },
+    ],
+    shared.discovery.privacy,
+  );
+  assert.equal(ranked[0].url, "https://e.com/content/privacy.html");
+});
+
+test("article slugs: titles keep their dots, segments are decoded, URL-only articles are dropped", () => {
+  assert.ok(isArticleSlug("https://e.com/the.ultimate.guide.to.your.privacy-policy.today.html"));
+  assert.ok(!isArticleSlug("https://e.com/privacy-policy-%E6%97%A5%E6%9C%AC%E8%AA%9E"));
+  assert.ok(!isArticleSlug("https://e.com/privacy-policy-%E0%A4%A"));
+  const links = [{ url: "https://e.com/the-ultimate-guide-to-your-privacy-policy-today", text: "Read more" }];
+  assert.deepEqual(rankCandidates(links, shared.discovery.privacy), []);
 });

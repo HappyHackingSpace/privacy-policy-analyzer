@@ -6,7 +6,7 @@ import re
 import defusedxml.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlparse, urlsplit
+from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
 import click
 from bs4 import BeautifulSoup
@@ -325,7 +325,7 @@ def _fetch_sitemap_urls(
     else:
         for loc in locs:
             u = (loc.text or "").strip()
-            if u and _is_document_like(_path_part(u), profile):
+            if u and _is_document_like(_path_part(u), profile) and not _is_article_slug(u):
                 urls.append(u)
                 if len(urls) >= max_urls:
                     break
@@ -341,6 +341,21 @@ def _path_part(url: str) -> str:
     """Path and query of ``url``: on "data-protection.example" the hostname would make every link match."""
     parts = urlsplit(url)
     return f"{parts.path}?{parts.query}"
+
+
+# A policy's last path segment is a few words ("global-privacy-policy-statement"); a longer
+# one is an article or listing whose title holds the words (booking.com's sitemap lists
+# "private-tour-sintra-cape-town-privacy-policy-estoril").
+_MAX_SLUG_WORDS = 6
+_SLUG_WORD = re.compile(r"[^\W_]+")
+# A file extension, with the language code booking.com puts before it (".ar.html").
+_SLUG_EXTENSION = re.compile(r"(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|aspx?|jsp)$", re.IGNORECASE)
+
+
+def _is_article_slug(url: str) -> bool:
+    # Decoded first: "fran%C3%A7ais" is one word, not three.
+    last = unquote(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1])
+    return len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", last))) > _MAX_SLUG_WORDS
 
 
 def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
@@ -398,10 +413,12 @@ def _collect_link_candidates(
         anchor_text = (a.get_text(strip=True) or "").lower()
 
         # select candidates based on privacy-likeness or priority instead of just any link
-        url_priority = _get_url_priority(_path_part(full_url), profile)
+        # An article's URL alone does not make it a candidate; its link text still can.
+        url_path = "" if _is_article_slug(full_url) else _path_part(full_url)
+        url_priority = _get_url_priority(url_path, profile)
         anchor_priority = _get_url_priority(anchor_text, profile)
         if (
-            _is_document_like(_path_part(full_url), profile)
+            _is_document_like(url_path, profile)
             or _is_document_like(anchor_text, profile)
             or url_priority < _NO_MATCH_PRIORITY
             or anchor_priority < _NO_MATCH_PRIORITY
@@ -450,7 +467,8 @@ def _score_candidate(
     # Only a label counts ("Privacy Policy", "Gizlilik Politikası"): a card whose text says
     # "a privacy-first platform" (github.com's homepage) is not a link to a policy.
     label = anchor_lower if len(anchor_lower.split()) <= _MAX_LABEL_WORDS else ""
-    priority = min(_get_url_priority(_path_part(url), profile), _get_url_priority(label, profile))
+    url_priority = _NO_MATCH_PRIORITY if _is_article_slug(url) else _get_url_priority(_path_part(url), profile)
+    priority = min(url_priority, _get_url_priority(label, profile))
     # A reCAPTCHA notice links "Google Privacy Policy" on many sites; it is not the site's own.
     off_site = int(
         site is not None
