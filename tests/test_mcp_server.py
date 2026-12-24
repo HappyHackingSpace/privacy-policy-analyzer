@@ -47,11 +47,12 @@ def test_only_the_free_lookup_is_marked_read_only(server):
     # Clients may auto-approve read-only tools; an analysis spends model tokens.
     srv, _ = server
     tools = {t.name: t for t in asyncio.run(srv.list_tools())}
-    assert set(tools) == {"analyze_document", "ask_document", "tosdr_grade"}
+    assert set(tools) == {"analyze_document", "ask_document", "document_history", "tosdr_grade"}
     assert tools["ask_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.read_only_hint is False
     assert tools["analyze_document"].annotations.destructive_hint is False
     assert tools["tosdr_grade"].annotations.read_only_hint is True
+    assert tools["document_history"].annotations.read_only_hint is True
     assert tools["analyze_document"].input_schema["properties"]["doc_type"]["enum"] == ["privacy", "terms"]
 
 
@@ -89,3 +90,23 @@ def test_ask_answers_and_shares_the_guards(server):
     assert len(calls) == 1
     with pytest.raises(ToolError, match="Could not find or fetch"):
         _call(srv, "ask_document", {"url": "https://1.1.1.1/missing", "question": "Do they sell my data?"})
+
+
+def test_history_finds_the_document_and_shares_the_guards(server, monkeypatch):
+    srv, _ = server
+    seen = []
+    monkeypatch.setattr(mcp_server, "resolve_document_url", lambda url, doc_type: (url + "/terms", url))
+
+    def fake_history(url, **kw):
+        seen.append((url, kw["since"], kw["limit"]))
+        return {"status": "ok", "url": url, "captures": 3, "checked": 3, "readable": 3, "versions": []}
+
+    monkeypatch.setattr(mcp_server, "document_history", fake_history)
+    _call(srv, "document_history", {"url": "example.com", "doc_type": "terms", "since": "2024"})
+    assert seen == [("https://example.com/terms", "2024", 12)]
+    for args in ({"url": "http://127.0.0.1"}, {"url": "example.com", "since": "last year"}, {"url": "example.com", "limit": 500}):
+        with pytest.raises(ToolError):
+            _call(srv, "document_history", args)
+    monkeypatch.setattr(mcp_server, "document_history", lambda url, **kw: {"status": "unavailable"})
+    with pytest.raises(ToolError, match="Wayback"):
+        _call(srv, "document_history", {"url": "example.com"})
