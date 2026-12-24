@@ -2190,7 +2190,9 @@ as "none". A policy often covers a website as well as the app, so a mismatch is 
 developer, not proof that the label is false.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=com.example.app"</span><span class="w"> </span>--check<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
 </code></pre></div>
-<p>Library: <code>clause.stores.check_policy(label, model=...)</code> and <code>label_mismatches(label, clauses)</code>.</p>
+<p>Library: <code>clause.stores.check_policy(label, model=...)</code> and <code>label_mismatches(label, clauses)</code>. Pass
+<code>fetch_method="http"</code> to <code>check_policy</code> when the store link comes from someone you do not trust: the policy
+link is the developer's choice, and only plain requests go through the public-address guard.</p>
 <h2 id="comparing-sites">Comparing sites<a class="headerlink" href="#comparing-sites" title="Permanent link">&para;</a></h2>
 <p><code>clause compare</code> analyzes the same document type for two or more sites and lines them up:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>telegram.org<span class="w">                  </span><span class="c1"># privacy policies, JSON</span>
@@ -2243,9 +2245,16 @@ the <code>mcp</code> extra). Tools:</p>
   report, the versions whose sentences changed with links to their Wayback Machine captures. No model is
   used; it takes a minute or two because the archive only allows slow requests.</li>
 <li><code>tosdr_grade(url)</code>: the site's ToS;DR community grade (sends only the domain).</li>
+<li><code>app_label(url)</code>: the <a href="#app-store-labels"><code>clause app</code></a> label of an App Store or Google Play app, and the
+  policy link the store shows. No model is used.</li>
+<li><code>check_app_label(url)</code>: the same with <code>--check</code>, so the linked policy is analyzed and <code>mismatches</code> lists
+  what it says that the label leaves out. The developer chooses the policy link, so it gets the same
+  public-address guard as a URL from the client, and a refused link comes back as
+  <code>policy: {"status": "error", "reason": "url_not_allowed"}</code>.</li>
 </ul>
-<p><code>analyze_document</code> and <code>ask_document</code> are deliberately not marked read-only, because they spend model
-tokens: clients that run read-only tools without asking will still ask before each call. <code>tosdr_grade</code> and <code>document_history</code> are read-only.</p>
+<p><code>analyze_document</code>, <code>ask_document</code> and <code>check_app_label</code> are deliberately not marked read-only, because they
+spend model tokens: clients that run read-only tools without asking will still ask before each call.
+<code>tosdr_grade</code>, <code>document_history</code> and <code>app_label</code> are read-only.</p>
 <p>The URL comes from a model that may have read hostile text, so only public addresses are fetched, as in
 the HTTP API. <code>--allow-private</code> (or <code>CLAUSE_ALLOW_PRIVATE=1</code>) lifts that for trusted local use. The model
 and cache follow the usual <a href="#environment-variables">environment variables</a>.</p>
@@ -2286,6 +2295,11 @@ and cache follow the usual <a href="#environment-variables">environment variable
   model runs, but each request counts toward the rate limit for analyses, because it downloads up to <code>limit</code>
   archive captures. The archive's own limit is per address, so concurrent requests share one spacing. 503
   when the Wayback Machine cannot be reached.</li>
+<li><code>GET /v1/app?url=…&amp;check=false</code>: the <a href="#app-store-labels"><code>clause app</code></a> label for an App Store or Google
+  Play link, with the same header. 400 for any other link, 503 when the store page cannot be read.
+  <code>check=true</code> adds <code>policy</code> and <code>mismatches</code> as <code>--check</code> does and counts toward the rate limit for
+  analyses; the developer chooses the policy link, so a non-public one is not fetched and comes back as
+  <code>policy: {"status": "error", "reason": "url_not_allowed"}</code>.</li>
 </ul>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span><span class="s1">'http://127.0.0.1:8000/v1/analyze?url=example.com&amp;doc_type=terms'</span>
 <a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
@@ -2371,7 +2385,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 10:50:02 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 11:02:47 UTC">December 24, 2026</span>
   </span>
 
     
