@@ -67,6 +67,14 @@ def _http_get(url: str, timeout: int = 5) -> requests.Response | None:
         The requests.Response object if status is OK (< 400) and contains text,
         otherwise None.
     """
+    return _http_fetch(url, timeout)[0]
+
+
+def _http_fetch(url: str, timeout: int = 5) -> tuple[requests.Response | None, int | None]:
+    """``_http_get`` plus the status code, so a caller can tell a refusal from a dropped connection.
+
+    The status is None when no response arrived (connection error, timeout, refused address).
+    """
     try:
         r = _session.get(
             url,
@@ -77,12 +85,12 @@ def _http_get(url: str, timeout: int = 5) -> requests.Response | None:
         )
         with r:
             if r.status_code >= 400 or (body := _read_capped(r, timeout)) is None:
-                return None
+                return None, r.status_code
         # Hand back a normal response: .text, .content and .json() read the capped body.
         r._content = body
-        return r if r.text else None
+        return (r if r.text else None), r.status_code
     except Exception:
-        return None
+        return None, None
 
 
 # URLs can come from untrusted API callers: cap what one download may cost.

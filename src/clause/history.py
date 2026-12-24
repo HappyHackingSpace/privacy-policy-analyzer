@@ -24,7 +24,7 @@ from clause.evidence import is_verbatim
 from clause.discovery import DOC_TYPES, resolve_document_url
 from clause.models import AnalyzerError
 from clause.clauses import CLAUSES
-from clause.fetching import _extract_text_http, _http_get, _response_text
+from clause.fetching import _extract_text_http, _http_fetch, _response_text
 
 __all__ = ["document_history", "list_captures", "main"]
 
@@ -67,8 +67,12 @@ class _Archive:
             if delay:
                 self._sleep(delay)
             self._wait_for_slot()
-            if (r := _http_get(url, timeout=_ARCHIVE_TIMEOUT)) is not None:
+            r, status = _http_fetch(url, timeout=_ARCHIVE_TIMEOUT)
+            if r is not None:
                 return r
+            # A 403 (site excluded) or 404 (no such capture) gives the same answer every time.
+            if status is not None and status < 500 and status != 429:
+                return None
         return None
 
 
