@@ -228,7 +228,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **ToS;DR grade** for comparison with `--tosdr`
 - **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
 - **Questions**: `clause ask <site> "<question>"` answers from the document, quoting the sentences behind it;
-  the question can be in another language than the document
+  the question can be in another language than the document, and the answer comes in the question's language
 - **Comparison**: `clause compare <site> <site> ...` lines up grades and named clauses
 - **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents, and changed store labels for app links
 - **History**: `clause history <site> --since 2023` shows how a document changed, from Wayback Machine captures

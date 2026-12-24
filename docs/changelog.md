@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `clause ask` answers in the language of the question; quotes stay in the document's language.
 - The README is now a short introduction with a banner (`scripts/draw_banner.py`), and the setup, tests,
   architecture and project layout moved to `CONTRIBUTING.md`, which the docs site includes as its
   contributing page. Tips and troubleshooting moved to the user guide.
