@@ -161,6 +161,13 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
             for c in clauses
         )
         parts.append(f'<h3>What it says</h3><ul class="plain">{items}</ul>')
+    translation = doc.get("translation") or {}
+    # Translated findings sit among English labels; marking them lets screen readers switch voice.
+    lang = (
+        f' lang="{escape(str(translation["language"]))}"'
+        if translation.get("status") == "translated" and translation.get("language")
+        else ""
+    )
     categories = doc.get("category_scores") or {}
     if categories:
         rows = []
@@ -171,7 +178,7 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
             bar = "" if score is None else f'<div class="bar"><i style="width:{max(0, min(100, score * 10)):g}%"></i></div>'
             evidence = "".join(_quote(url, q) for q in (cat.get("evidence") or [])[:1])
             rows.append(
-                f'<tr><td><strong>{escape(_label(key))}</strong><div class="muted">'
+                f'<tr><td><strong>{escape(_label(key))}</strong><div class="muted"{lang}>'
                 f'{escape(str(cat.get("rationale") or ""))}</div>{evidence}</td>'
                 f'<td class="score">{shown}{bar}</td></tr>'
             )
@@ -181,7 +188,7 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
         )
     flags = doc.get("red_flags") or []
     if flags:
-        parts.append("<h3>Red flags</h3><ul>" + "".join(f"<li>{escape(str(f))}</li>" for f in flags) + "</ul>")
+        parts.append("<h3>Red flags</h3><ul>" + "".join(f"<li{lang}>{escape(str(f))}</li>" for f in flags) + "</ul>")
     third = (doc.get("third_parties") or {}).get("not_named") or []
     if third:
         parts.append(
