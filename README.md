@@ -14,9 +14,34 @@ English · [Kurmancî](README.kmr.md)
 **Clause** reads a website's privacy policy and terms of service and grades them, quoting the text behind every
 finding.
 
-Analyze a website's privacy policy and terms of service end-to-end: **auto-discover** the document URL, **fetch** clean text
-(HTTP first, Selenium fallback), **chunk** the content, **evaluate** it via an LLM with a structured rubric,
-and **aggregate** category scores into an overall score with strengths, risks, red flags, and recommendations.
+Give it a site: it finds the document, fetches clean text, has a language model score it against a rubric,
+keeps only the findings whose quotes really appear in the text, and turns the scores into an A to E grade with
+named clauses ("Trains AI on your content", "Forces arbitration"), legal checklists, and recommendations. It
+runs as a CLI, a Python library, an HTTP API, an MCP server for AI assistants, and a browser extension, with
+any OpenAI-compatible model, including local ones.
+
+```bash
+uv run clause github.com                    # grade the privacy policy
+uv run clause github.com --doc-type terms   # or the terms of service
+uv run clause ask github.com "Do they sell my data?"
+```
+
+### How Clause compares
+
+| | Clause | [ToS;DR](https://tosdr.org) | AI summary extensions¹ | Policy scanners² |
+|---|---|---|---|---|
+| Any site, on demand | Yes | Only reviewed services | Yes | Yes |
+| Quotes checked against the document | Yes, unbacked findings are dropped | Human-curated | Not checked | No |
+| Published grading formula | Yes (ToS;DR's) | Yes | No | No |
+| Privacy policies and terms | Both | Both | Mostly both | Privacy only |
+| Change tracking with clause-level alerts | Yes (Atom feed, webhook) | Partial | No | Paid monitoring |
+| Regulation checklists | GDPR, CCPA/CPRA, LGPD | No | No | Partial |
+| Local model, no vendor backend | Yes | n/a | Rarely | No |
+| CLI, library, HTTP API, MCP | All four | API | No | No |
+| Open source | MIT | Yes | Rarely | No |
+
+¹ Such as Tosly, T&C Clarity and Clear Terms. ² Such as SitePrivacyScore and Zenovay. As of December 2026,
+from their public pages.
 
 > **Part of [Happy Hacking Space](https://github.com/HappyHackingSpace) - A community-driven
 > organization focused on security, AI, and software development.**
