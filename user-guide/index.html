@@ -589,6 +589,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="🚀 Advanced Features">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tips" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tips
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -950,6 +967,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="🚀 Advanced Features">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tips" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tips
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1247,6 +1281,19 @@
 <li><strong>MCP server</strong> for AI assistants with <code>uv sync --extra mcp &amp;&amp; uv run clause mcp</code></li>
 </ul>
 <p>See the <a href="../api/">API reference</a> for the output fields behind each of these.</p>
+<h3 id="tips">Tips<a class="headerlink" href="#tips" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Repeatable runs</strong>: pin <code>--fetch http</code> or <code>--fetch selenium</code>, or analyze a fixed policy URL with
+  <code>--no-discover</code>. Some sites serve different text per region or session.</li>
+<li><strong>International sites</strong>: requests send <code>Accept-Language: en-US,en;q=0.9</code> to reduce locale variance.
+  Discovery also recognizes privacy and terms links in Turkish, German, Spanish, Portuguese, French, and
+  Italian (for example "Gizlilik Politikası", "AGB", "Términos y condiciones", "CGU"), and documents in any
+  language can be analyzed: quotes are checked in the original language.</li>
+<li><strong>Selenium</strong>: needs Chrome or Chromium on the machine; <code>chromedriver-autoinstaller</code> fetches a matching
+  driver.</li>
+<li><strong>Models</strong>: small local models (3B) score harshly and often skip the named clauses; use at least a
+  mid-size model for grades you rely on.</li>
+</ul>
 <h2 id="troubleshooting">🔧 Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
@@ -1265,6 +1312,11 @@
 <li>
 <p><strong>Very long policies</strong><br />
   Increase <code>--max-chunks</code>, or adjust <code>--chunk-size</code>/<code>--chunk-overlap</code>. The tool merges tail chunks to stay within limits.</p>
+</li>
+<li>
+<p><strong>Very low or inconsistent scores</strong><br />
+  Try <code>--fetch selenium</code>, or analyze the policy URL itself with <code>--no-discover</code>; some sites serve
+  different content per region or session. A small model may also be the cause (see Tips).</p>
 </li>
 <li>
 <p><strong>Model issues</strong><br />
@@ -1293,7 +1345,6 @@
 <ul>
 <li><strong>Documentation</strong>: Check the <a href="../api/">API Reference</a> for detailed API documentation</li>
 <li><strong>Issues</strong>: Report bugs on <a href="https://github.com/HappyHackingSpace/clause/issues">GitHub Issues</a></li>
-<li><strong>Discussions</strong>: Join community discussions on <a href="https://github.com/HappyHackingSpace/clause/discussions">GitHub Discussions</a></li>
 <li><strong>Discord</strong>: Join our <a href="https://discord.gg/happyhackingspace">Happy Hacking Space Discord</a></li>
 </ul>
 <hr />
@@ -1320,7 +1371,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 14:17:35 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 20:05:02 UTC">December 24, 2026</span>
   </span>
 
     
