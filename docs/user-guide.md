@@ -237,6 +237,10 @@ See the [API reference](api.md) for the output fields behind each of these.
 - **Empty or insufficient text**  
   Allow auto-discovery (avoid `--no-discover`) or provide a better URL. Some pages may require Selenium (`--fetch selenium`) to render content.
 
+- **`No document found on that site`**  
+  The homepage links no privacy policy or terms that discovery recognizes. Pass the document's own URL;
+  any page other than a site's root is analyzed as given.
+
 - **Very long policies**  
   Increase `--max-chunks`, or adjust `--chunk-size`/`--chunk-overlap`. The tool merges tail chunks to stay within limits.
 
