@@ -174,6 +174,7 @@ clause/
 │   ├── changes.py                 # Differences between two versions
 │   ├── cache.py                   # On-disk cache (URLs, chunk scores, last versions)
 │   ├── reading.py                 # Reading time
+│   ├── find.py                    # `clause find`
 │   ├── questions.py               # `clause ask`
 │   ├── compare.py                 # `clause compare`
 │   ├── watch.py                   # `clause watch`
@@ -290,6 +291,7 @@ python -m clause https://www.example.com/
 | Command | What it does |
 | --- | --- |
 | `clause <url>` | Grade a site's privacy policy or terms (`--doc-type privacy\|terms\|both`) |
+| `clause find <site> ...` | Print the privacy policy and terms links discovery picks, without a model or API key |
 | `clause ask <site> "<question>"` | Answer a question from the document, quoting the sentences behind the answer |
 | `clause compare <site> <site> ...` | Line up several sites' grades and named clauses |
 | `clause watch <sites.txt>` | Re-check sites and report changed documents as an Atom feed or webhook |

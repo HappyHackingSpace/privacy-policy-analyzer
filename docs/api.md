@@ -22,6 +22,7 @@ Both analyze a site's **privacy policy**, its **terms of service**, or both, and
 - [Benchmark](#benchmark)
 - [Watching for changes](#watching-for-changes)
 - [Comparing sites](#comparing-sites)
+- [Finding a site's documents](#finding-a-sites-documents)
 - [Asking a question](#asking-a-question)
 - [MCP Server](#mcp-server)
 - [HTTP API](#http-api)
@@ -632,6 +633,20 @@ analyzed has no entry in `found`, and the HTML page lists it under the table ins
 "not seen" would be a false claim there. Results are cached like `clause`'s, so comparing again is free when
 the documents have not changed. Sites are analyzed `--jobs` (default 4) at a time, and the output keeps the
 order they were given in. The command exits with status 1 only when no site could be analyzed.
+
+## Finding a site's documents
+
+`clause find` runs only the discovery step of an analysis: it prints the privacy policy and terms links
+a site points to. It uses no model, so it needs no API key:
+
+```bash
+uv run clause find github.com linkedin.com
+uv run clause find duckduckgo.com --type terms --json
+```
+
+Each document has a `status`: `found` (discovered from the site), `given` (the URL already is that
+document) or `not_found` (`url` is then `null`). Several sites give a JSON list. Library:
+`clause.find.find_documents(url, doc_types=("privacy", "terms"))`.
 
 ## Asking a question
 
