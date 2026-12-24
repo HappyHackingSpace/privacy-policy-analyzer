@@ -24,7 +24,7 @@ from clause.evidence import is_verbatim
 from clause.discovery import DOC_TYPES, resolve_document_url
 from clause.models import AnalyzerError
 from clause.clauses import CLAUSES
-from clause.fetching import _extract_text_http, _http_fetch, _response_text
+from clause.fetching import _extract_text_http, _http_fetch, _response_text, extractor_id
 
 __all__ = ["document_history", "list_captures", "main"]
 
@@ -112,12 +112,13 @@ def _spread(captures: list[tuple[str, str]], limit: int) -> list[tuple[str, str]
 
 
 def _capture_text(ts: str, original: str, cache: AnalysisCache | None, archive: _Archive) -> str | None:
-    if cache is not None and (hit := cache.get_capture_text(ts, original)) is not None:
+    extractor = extractor_id()
+    if cache is not None and (hit := cache.get_capture_text(ts, original, extractor)) is not None:
         return hit
     r = archive.get(_RAW_CAPTURE.format(ts=ts, url=original))
     text = _response_text(r) if r is not None else None
     if text and cache is not None:
-        cache.set_capture_text(ts, original, text)
+        cache.set_capture_text(ts, original, text, extractor)
     return text
 
 

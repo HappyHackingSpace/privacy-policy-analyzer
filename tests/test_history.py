@@ -195,3 +195,12 @@ def test_a_busy_or_unreachable_archive_is_retried(monkeypatch, status):
     monkeypatch.setattr(history, "_http_fetch", lambda url, timeout=5: (calls.append(url), (None, status))[1])
     assert history._Archive(sleep=lambda s: None).get("https://web.archive.org/x") is None
     assert len(calls) == 1 + len(history._RETRY_DELAYS)
+
+
+def test_texts_cached_by_another_extractor_are_not_reused(archive, tmp_path, monkeypatch):
+    with AnalysisCache(tmp_path) as cache:
+        history.document_history(URL, cache=cache, live=False, sleep=lambda s: None)
+        monkeypatch.setattr(history, "extractor_id", lambda: "trafilatura-9.9")
+        archive.clear()
+        history.document_history(URL, cache=cache, live=False, sleep=lambda s: None)
+    assert any(not u.startswith(history._CDX) for u in archive)

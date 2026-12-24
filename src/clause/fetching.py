@@ -200,6 +200,12 @@ def _response_text(r: requests.Response) -> str | None:
     return t if len(t) >= _MIN_TEXT_LENGTH_POLICY else None
 
 
+def extractor_id() -> str:
+    """Names the text extractor and its version, so text cached by another one is not reused."""
+    trafilatura = _trafilatura()
+    return f"trafilatura-{trafilatura.__version__}" if trafilatura else "bs4"
+
+
 def _trafilatura():
     # Imported on first fetch: it costs about 0.25 s, which commands that never fetch should not pay.
     try:

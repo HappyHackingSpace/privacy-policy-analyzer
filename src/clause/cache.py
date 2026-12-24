@@ -95,12 +95,15 @@ class AnalysisCache:
 
     # --- Wayback Machine capture texts; a capture never changes, so no expiry ---
 
-    def get_capture_text(self, timestamp: str, url: str) -> str | None:
-        value = self._cache.get(f"wayback:{timestamp}:{url}")
+    # The extractor is in the key: a capture is compared with the live page, which is always
+    # extracted fresh, and an extractor upgrade would otherwise show sentences that never changed.
+
+    def get_capture_text(self, timestamp: str, url: str, extractor: str = "") -> str | None:
+        value = self._cache.get(f"wayback:{extractor}:{timestamp}:{url}")
         return value if isinstance(value, str) else None
 
-    def set_capture_text(self, timestamp: str, url: str, text: str) -> None:
-        self._cache.set(f"wayback:{timestamp}:{url}", text)
+    def set_capture_text(self, timestamp: str, url: str, text: str, extractor: str = "") -> None:
+        self._cache.set(f"wayback:{extractor}:{timestamp}:{url}", text)
 
     # --- per-chunk LLM results keyed by content hash (#41) ---
 
