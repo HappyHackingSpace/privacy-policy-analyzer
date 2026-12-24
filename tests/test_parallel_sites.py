@@ -65,23 +65,25 @@ def test_watch_analyzes_sites_at_once(monkeypatch, tmp_path):
 
 
 def test_ctrl_c_drops_sites_not_started_yet(tmp_path):
+    # Each site prints when it starts. Counting starts, rather than timing the exit, keeps
+    # the test exact on a loaded CI runner where the interpreter itself starts slowly.
     code = (
         "import time; from clause import watch; from clause.cache import AnalysisCache;"
-        "watch.analyze = lambda site, **kw: time.sleep(1.5);"
+        "watch.analyze = lambda site, **kw: (print('start', flush=True), time.sleep(1.0));"
         f"cache = AnalysisCache({str(tmp_path)!r});"
         "watch.watch_sites([f's{i}.example' for i in range(8)], ['privacy'], cache=cache, jobs=2)"
     )
     proc = subprocess.Popen(
         [sys.executable, "-c", code],
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
+        text=True,
     )
-    time.sleep(1.0)
+    assert proc.stdout.readline().strip() == "start"
     proc.send_signal(signal.SIGINT)
-    started = time.monotonic()
-    proc.wait(timeout=20)
-    # The two running sites finish (about 0.5 s left); the six queued ones never start (6 s).
-    assert time.monotonic() - started < 2.5
+    rest = proc.communicate(timeout=20)[0]
+    # Only the two sites already running finish; the six queued ones never start.
+    assert 1 + rest.count("start") <= 2
 
 
 def test_watch_checks_each_site_once_however_it_is_spelled(monkeypatch, tmp_path):
