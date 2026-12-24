@@ -8,4 +8,4 @@ trafilatura>=2.0.0,<3
 beautifulsoup4>=4.13.5,<5
 tenacity>=9.1.2,<10
 diskcache>=5.6.3,<6
-lxml[html_clean]>=5.2,<6
+lxml[html_clean]>=6.1,<6.3

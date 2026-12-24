@@ -1,6 +1,6 @@
 """MCP server: lets AI assistants check a site's privacy policy or terms as a tool.
 
-Run as ``clause mcp`` (needs the ``mcp`` extra and Python 3.11+) and
+Run as ``clause mcp`` (needs the ``mcp`` extra) and
 spoken to over stdio. The URL comes from a model that may have read hostile text, so
 by default only public addresses are fetched, as in the HTTP API.
 """

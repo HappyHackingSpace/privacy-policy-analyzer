@@ -596,7 +596,7 @@ be found or fetched, or the model's reply hit the token limit (`reply_limit`).
 ## MCP Server
 
 `clause mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio (install with
-the `mcp` extra; Python 3.11+). Tools:
+the `mcp` extra). Tools:
 
 - `analyze_document(url, doc_type="privacy", report="detailed", source="site", laws=None)`: the same report as the
   CLI's `--report summary|detailed`, including named clauses with their quotes. Errors (document not

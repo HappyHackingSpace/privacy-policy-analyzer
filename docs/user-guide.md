@@ -18,7 +18,7 @@ This guide explains how to install, run, and interpret results from **Clause**. 
 
 ### Prerequisites
 
-- Python 3.10.11 or higher
+- Python 3.11.5 or higher
 - An OpenAI API key available in your environment (or `.env`)  
 - Google Chrome (required only if you plan to use Selenium fallback)  
 - Optional: `trafilatura` for enhanced extraction
@@ -223,7 +223,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **History**: `clause history <site> --since 2023` shows how a document changed, from Wayback Machine captures
 - **Accuracy**: `clause bench` compares grades with ToS;DR, and `clause eval` scores the named clauses on LexGLUE UNFAIR-ToS
 - **HTTP API** with `uv sync --extra server && uv run clause serve`, and a browser extension in `extension/`
-- **MCP server** for AI assistants with `uv sync --extra mcp && uv run clause mcp` (Python 3.11+)
+- **MCP server** for AI assistants with `uv sync --extra mcp && uv run clause mcp`
 
 See the [API reference](api.md) for the output fields behind each of these.
 

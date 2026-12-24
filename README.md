@@ -1,7 +1,7 @@
 # Clause
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10.11+](https://img.shields.io/badge/python-3.10.11+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11.5+](https://img.shields.io/badge/python-3.11.5+-blue.svg)](https://www.python.org/downloads/)
 [![GitHub stars](https://img.shields.io/github/stars/HappyHackingSpace/clause.svg)](
   https://github.com/HappyHackingSpace/clause/stargazers
 )
@@ -201,7 +201,7 @@ clause/
 
 ## Requirements
 
-- Python **3.10.11 or higher**
+- Python **3.11.5 or higher**
 - An **OpenAI API key** (for GPT models) and/or **Google Gemini API key** (for Gemini models)
 - (Optional) **Chrome/Chromium** on the machine (Selenium fallback; driver auto-installs)
 
@@ -291,7 +291,7 @@ python -m clause https://www.example.com/
 | `clause watch <sites.txt>` | Re-check sites and report changed documents as an Atom feed or webhook |
 | `clause history <site>` | Show how a document changed over the years, from Wayback Machine captures |
 | `clause serve` | Run the HTTP API (needs `uv sync --extra server`) |
-| `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`, Python 3.11+) |
+| `clause mcp` | Run the MCP server for AI assistants (needs `uv sync --extra mcp`) |
 | `clause bench <sites.txt>` | Measure how often our grade agrees with ToS;DR's reviewed grades |
 | `clause tosdr-audit <site>` | Check a site's ToS;DR points against its current text |
 | `clause eval` | Score clause detection on the LexGLUE UNFAIR-ToS sentences |
@@ -455,7 +455,7 @@ counting a clause only when its quoted text actually changed. See
 ## Use from AI assistants (MCP)
 
 `clause mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants such as
-Claude can check a site's policy or terms while answering you. It needs Python 3.11+ and the `mcp`
+Claude can check a site's policy or terms while answering you. It needs the `mcp`
 extra. For Claude Code:
 
 ```bash

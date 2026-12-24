@@ -1,7 +1,7 @@
 # Clause
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10.11+](https://img.shields.io/badge/python-3.10.11+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11.5+](https://img.shields.io/badge/python-3.11.5+-blue.svg)](https://www.python.org/downloads/)
 [![GitHub stars](https://img.shields.io/github/stars/HappyHackingSpace/clause.svg)](
   https://github.com/HappyHackingSpace/clause/stargazers
 )
@@ -103,7 +103,7 @@ clause/
 
 ## Pêdivî
 
-- Python **3.10.11 an bilindtir**
+- Python **3.11.5 an bilindtir**
 - **Kilîta APIya OpenAI** (ji bo modelên GPT) û/an **kilîta APIya Google Gemini** (ji bo modelên Gemini)
 - (Bijarte) **Chrome/Chromium** li ser makîneyê (alternatîfa Seleniumê; driver bi xwe saz dibe)
 
