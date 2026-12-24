@@ -157,11 +157,8 @@ def test_cli_compares_sites_and_writes_html(monkeypatch, tmp_path):
         "b.example",
         "down.example",
     ]
-    assert calls == [
-        "a.example",
-        "b.example",
-        "down.example",
-    ]  # a repeated site costs no second analysis
+    # Sites run in parallel, so calls arrive in any order; a repeated site costs no second analysis.
+    assert sorted(calls) == ["a.example", "b.example", "down.example"]
     assert report["clauses"][0]["found"] == {
         "a.example": "a.example arbitrates.",
         "b.example": "b.example arbitrates.",
