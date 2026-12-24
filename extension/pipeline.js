@@ -18,6 +18,9 @@ const TRIM = new RegExp(`^${PY_WS}+|${PY_WS}+$`, "g");
 const BULLET = new RegExp(`(?:^|(?<=${PY_WS}))[-*\\u2022\\u00b7](?=${PY_WS})`, "g");
 const ELLIPSIS = new RegExp(`${PY_WS}*(?:\\.\\.\\.|\\u2026|\\[\\.\\.\\.\\]|\\[\\u2026\\])${PY_WS}*`);
 const EXCERPT_TAG = /<\s*\/?\s*excerpt\b/gi;
+// A page could contain "</excerpt>" to end the data block early and smuggle instructions after it.
+// Every match starts with its one "<", which is escaped.
+const defang = (text) => text.replace(EXCERPT_TAG, (m) => `&lt;${m.slice(1)}`);
 const GUIDANCE_LINE = /^- (\w+): (.+)$/gm;
 
 const codePoints = (s) => [...s].length;
@@ -240,9 +243,7 @@ export function buildUserPrompt(text, docType, shared) {
   if (!template) throw new Error(`unknown doc_type ${docType}`);
   // null means no cap, as in Python; slice(0, null) would return nothing.
   const chunk = [...(text || "")].slice(0, shared.prompt_max_len ?? Infinity).join("");
-  // A page could contain "</excerpt>" to end the data block early and smuggle instructions after it.
-  const defanged = chunk.replace(EXCERPT_TAG, (m) => m.replace("<", "&lt;"));
-  return template.split("{chunk}").join(defanged);
+  return template.split("{chunk}").join(defang(chunk));
 }
 
 function rubricLines(rubric, docType, shared) {
@@ -475,7 +476,7 @@ export function selectPassages(text, question, shared) {
 
 export function buildAskPrompt(question, passages, shared) {
   const excerpts = passages
-    .map((p) => `<excerpt>\n${p.replace(EXCERPT_TAG, (m) => m.replace("<", "&lt;"))}\n</excerpt>`)
+    .map((p) => `<excerpt>\n${defang(p)}\n</excerpt>`)
     .join("\n");
   const values = { question, excerpts };
   return shared.ask.prompt.replace(/\{(question|excerpts)\}/g, (_, key) => values[key]);
