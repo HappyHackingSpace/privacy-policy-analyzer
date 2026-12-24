@@ -3,6 +3,8 @@
 import re
 import threading
 import time
+from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -151,13 +153,24 @@ def _head_ok(url: str, timeout: int = 3) -> bool:
             with _session.get(
                 url, timeout=timeout, allow_redirects=True, headers=_DEFAULT_HEADERS, stream=True
             ) as r:
-                return _exists(r.status_code)
-        return _exists(r.status_code)
+                return _exists(r.status_code) and not _redirected_to_error(r)
+        return _exists(r.status_code) and not _redirected_to_error(r)
     except Exception:
         return False
 
 
 _HEAD_REFUSED = {403, 405, 501}
+
+# Soft 404s: paypal.com answers a missing /terms with a 200 on /workingcapital/error?type=404.
+_ERROR_PAGE = re.compile(r"(?:^|[/_.?=&-])(?:404|not[-_]?found|error)(?:$|[/_.?=&-])", re.I)
+
+
+def _redirected_to_error(response: Any) -> bool:
+    """True when redirects ended on a page whose URL names an error."""
+    if not getattr(response, "history", None):
+        return False
+    final = urlsplit(getattr(response, "url", "") or "")
+    return bool(_ERROR_PAGE.search(final.path) or _ERROR_PAGE.search(final.query))
 
 
 def _exists(status_code: int) -> bool:
