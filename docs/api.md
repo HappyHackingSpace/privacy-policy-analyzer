@@ -271,8 +271,9 @@ are exact) along with the previous score and grade:
 ```
 
 The first run for a document has no `changes` key; an unchanged document reports
-`{"changed": false, "since": …}`. `minor` is true when every changed sentence is only a date line,
-such as "Last updated: March 1, 2026" or "Effective date: …". A date inside any other sentence (a
+`{"changed": false, "since": …}`. `minor` is true when no sentence changed except date lines,
+such as "Last updated: March 1, 2026" or "Effective date: …". Sentences that differ only in case, quote
+style, dashes or spacing count as unchanged, so a site switching to curly quotes is minor too. A date inside any other sentence (a
 retention deadline, the day a new practice starts) always counts as a real change.
 
 A changed document also reports `clauses_added`, the [named clauses](#named-clauses) found now but not
@@ -494,7 +495,7 @@ Each change entry has `site`, `doc_type`, `document_url`, `grade`, `previous_gra
 `removed_count`, up to five `added` and `removed` sentences, `clauses_added` and `clauses_removed` (see
 [Change Tracking](#change-tracking)), and `seen_at`. The feed entry title names the clauses, as in
 "example.com terms changed (grade C to D): +3 / -1 sentences; now: Trains AI on your content". The first run for a document
-only records it. Changes where only a "Last updated" style line differs are skipped; `--include-minor` reports them too. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
+only records it. Changes where only a "Last updated" style line or formatting differs are skipped; `--include-minor` reports them too. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
 sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything changed. If the webhook
 fails, the changes are kept in the cache directory and sent with the next run's, and the command exits
 with status 1. A site that fails (fetch, model, or key errors) is listed under `errors` without stopping
