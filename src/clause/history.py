@@ -9,6 +9,7 @@ model is involved, and captures never change, so their text is cached for good.
 import json
 import os
 import re
+import threading
 import time
 from typing import Any, Callable
 from urllib.parse import urlencode
@@ -40,21 +41,32 @@ _RETRY_DELAYS = (10.0, 30.0)
 _SINCE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?")
 
 
+# The archive's limit is per client address, so the spacing is shared by every history
+# a process runs at once (the HTTP API and MCP server can serve several).
+_pace_lock = threading.Lock()
+_next_slot = float("-inf")
+
+
 class _Archive:
-    """Sequential, spaced requests to the archive, with retries."""
+    """Spaced requests to the archive, with retries."""
 
     def __init__(self, sleep: Callable[[float], None] = time.sleep) -> None:
         self._sleep = sleep
-        self._last = float("-inf")
+
+    def _wait_for_slot(self) -> None:
+        global _next_slot
+        with _pace_lock:
+            now = time.monotonic()
+            slot = max(now, _next_slot)
+            _next_slot = slot + _MIN_INTERVAL
+        if slot > now:
+            self._sleep(slot - now)
 
     def get(self, url: str):
         for delay in (0.0, *_RETRY_DELAYS):
             if delay:
                 self._sleep(delay)
-            wait = self._last + _MIN_INTERVAL - time.monotonic()
-            if wait > 0:
-                self._sleep(wait)
-            self._last = time.monotonic()
+            self._wait_for_slot()
             if (r := _http_get(url, timeout=_ARCHIVE_TIMEOUT)) is not None:
                 return r
         return None

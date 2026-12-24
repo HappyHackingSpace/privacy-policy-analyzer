@@ -25,7 +25,9 @@ from clause.disclosures import DEFAULT_LAWS
 from clause.analysis import analyze
 from clause.badge import render_badge
 from clause.cache import AnalysisCache
+from clause.discovery import resolve_document_url
 from clause.fetching import set_public_only
+from clause.history import document_history
 from clause.models import AnalyzerError
 from clause.netguard import UnsafeURLError, ensure_public_url
 from clause.questions import ask
@@ -204,6 +206,35 @@ def create_app(
             # The model backends raise RuntimeError only for a missing API key; the message
             # names the server's environment, which callers do not need.
             raise HTTPException(status_code=502, detail={"reason": "model_not_configured"}) from exc
+
+    @app.get("/v1/history")
+    def history_endpoint(
+        request: Request,
+        url: str = Query(..., description="Site homepage or direct document URL"),
+        doc_type: str = Query("privacy", pattern="^(privacy|terms)$"),
+        since: str | None = Query(None, pattern=r"^\d{4}(-\d{2}(-\d{2})?)?$", description="YYYY, YYYY-MM or YYYY-MM-DD"),
+        limit: int = Query(12, ge=2, le=50, description="Most captures to compare"),
+        client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
+    ) -> dict[str, Any]:
+        if not client_header:
+            raise HTTPException(status_code=403, detail=f"missing {CLIENT_HEADER} header")
+        client = request.client.host if request.client else "unknown"
+        if not request_limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        if "://" not in url:
+            url = f"https://{url}"
+        try:
+            ensure_public_url(url)
+        except UnsafeURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # No model, but up to 50 archive downloads: it counts like an analysis, so one
+        # caller cannot get this server's address blocked by the archive.
+        if not limiter.allow(client):
+            raise HTTPException(status_code=429, detail="rate limit exceeded; try again later")
+        report = document_history(resolve_document_url(url, doc_type)[0], since=since, limit=limit, cache=cache)
+        if report["status"] != "ok":
+            raise HTTPException(status_code=503, detail="the Wayback Machine could not be reached; try again later")
+        return report
 
     return app
 

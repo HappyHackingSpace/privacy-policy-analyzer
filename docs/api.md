@@ -653,6 +653,11 @@ uv run clause serve            # http://127.0.0.1:8000, interactive docs at /doc
   the body rather than the URL because access logs record URLs. It is at most 500 characters, and every
   question counts toward the rate limit for uncached analyses, since each one is a model call. A server
   with no model API key configured answers 502 with `{"reason": "model_not_configured"}`.
+- `GET /v1/history?url=…&doc_type=privacy|terms&since=YYYY[-MM[-DD]]&limit=12`: the
+  [`clause history`](#document-history) report, with the same header and guards. `limit` is 2 to 50. No
+  model runs, but each request counts toward the rate limit for analyses, because it downloads up to `limit`
+  archive captures. The archive's own limit is per address, so concurrent requests share one spacing. 503
+  when the Wayback Machine cannot be reached.
 
 ```bash
 curl -H 'X-Clause-Client: curl' 'http://127.0.0.1:8000/v1/analyze?url=example.com&doc_type=terms'
