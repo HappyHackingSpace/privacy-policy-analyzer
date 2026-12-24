@@ -481,7 +481,7 @@ Claude can check a site's policy or terms, or an app's store label, while answer
 extra. For Claude Code:
 
 ```bash
-claude mcp add policy-analyzer -e OPENAI_API_KEY=your-key -- \
+claude mcp add clause -e OPENAI_API_KEY=your-key -- \
   uvx --from "clause[mcp] @ git+https://github.com/HappyHackingSpace/clause" clause mcp
 ```
 

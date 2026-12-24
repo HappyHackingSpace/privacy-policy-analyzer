@@ -75,7 +75,7 @@ cd extension && npm test
 ## Publish
 
 ```bash
-cd extension && npm run package   # writes ../dist/policy-analyzer-extension.zip (no tests or dev files)
+cd extension && npm run package   # writes ../dist/clause-extension.zip (no tests or dev files)
 npx web-ext lint --source-dir . --ignore-files 'test/**' package.json README.md
 ```
 

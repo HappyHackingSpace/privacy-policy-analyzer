@@ -1,9 +1,9 @@
 {
-  "name": "policy-analyzer-extension",
+  "name": "clause-extension",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "package": "mkdir -p ../dist && rm -f ../dist/policy-analyzer-extension.zip && zip -qr -X ../dist/policy-analyzer-extension.zip manifest.json *.html *.js *.css shared.json icons PRIVACY.md"
+    "package": "mkdir -p ../dist && rm -f ../dist/clause-extension.zip && zip -qr -X ../dist/clause-extension.zip manifest.json *.html *.js *.css shared.json icons PRIVACY.md"
   }
 }

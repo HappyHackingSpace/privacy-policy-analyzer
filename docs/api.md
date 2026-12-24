@@ -719,7 +719,7 @@ Most clients take a JSON entry like this one (Claude Desktop, Cursor, and others
 ```json
 {
   "mcpServers": {
-    "policy-analyzer": {
+    "clause": {
       "command": "uvx",
       "args": ["--from", "clause[mcp] @ git+https://github.com/HappyHackingSpace/clause", "clause", "mcp"],
       "env": { "OPENAI_API_KEY": "your-key" }
