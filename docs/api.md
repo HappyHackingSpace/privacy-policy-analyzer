@@ -503,6 +503,13 @@ the others. `--jobs` (default 4) sets how many documents are checked at once; lo
 provider rate-limits you. The last-seen versions live in the cache, so keep `--cache-dir` the same between
 runs.
 
+An App Store or Google Play app link in the list is watched for changes to the app's
+[store label](#app-store-labels) instead, with no model. Its entries have `doc_type: "app_label"`, the app's
+`name`, `document_url` (the store page), and `added` and `removed` label lines such as "Data collected:
+Location: Precise location (Advertising or marketing)"; `grade` is `null`. The feed title reads "Example
+Notes store label changed: +1 / -0 entries". A store page that cannot be read is listed under `errors`
+with `reason: "store_unavailable"`, and the stored label is kept.
+
 ## Document history
 
 `clause history <site>` shows how a document changed before you started watching it, from the Internet

@@ -445,7 +445,8 @@ no quote checks out, it says the document does not answer the question instead o
 `uv run clause watch sites.txt --feed changes.xml --webhook https://hooks.example.com/clause` re-checks every
 site and reports only documents whose text changed since the previous run, as an Atom feed and/or a
 JSON webhook. Run it from cron; unchanged documents are served from the cache, and edits that only change a
-"Last updated" style line are skipped. See the
+"Last updated" style line are skipped. App Store and Google Play links in the list are watched for changes
+to the app's store label, with no model. See the
 [API reference](docs/api.md#watching-for-changes).
 
 `uv run clause history reddit.com --since 2023` looks back instead: it reads the document's Wayback Machine
