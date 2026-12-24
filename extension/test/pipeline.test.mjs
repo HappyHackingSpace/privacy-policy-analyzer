@@ -134,7 +134,7 @@ test("reading time matches Python", () => {
 
 test("link ranking prefers the site's own policy and trusts the anchor text", () => {
   const profile = shared.discovery.privacy;
-  const own = (url) => new URL(url).hostname.endsWith("ex.com");
+  const own = (url) => new URL(url).hostname === "ex.com";
   const ranked = (links) => rankCandidates(links, profile, own).map((c) => c.url);
   assert.equal(
     ranked([
