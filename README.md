@@ -16,14 +16,16 @@ finding.
 
 Give it a site: it finds the document, fetches clean text, has a language model score it against a rubric,
 keeps only the findings whose quotes really appear in the text, and turns the scores into an A to E grade with
-named clauses ("Trains AI on your content", "Forces arbitration"), legal checklists, and recommendations. It
-runs as a CLI, a Python library, an HTTP API, an MCP server for AI assistants, and a browser extension, with
+named clauses ("Trains AI on your content", "Forces arbitration"), legal checklists, and recommendations. For
+mobile apps it reads the App Store or Google Play privacy label and flags what the app's policy says that the
+label leaves out. It runs as a CLI, a Python library, an HTTP API, an MCP server for AI assistants, and a browser extension, with
 any OpenAI-compatible model, including local ones.
 
 ```bash
 uv run clause github.com                    # grade the privacy policy
 uv run clause github.com --doc-type terms   # or the terms of service
 uv run clause ask github.com "Do they sell my data?"
+uv run clause app "https://play.google.com/store/apps/details?id=org.telegram.messenger" --check
 ```
 
 ### How Clause compares
