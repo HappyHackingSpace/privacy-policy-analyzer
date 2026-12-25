@@ -190,7 +190,7 @@ function renderAppCard(app, { report, error }) {
         className: "muted",
         textContent: mismatches.length
           ? "The policy says this, but the label does not declare it:"
-          : "No mismatch found between the label and the policy's named clauses.",
+          : "No mismatch found between the label and what the policy says.",
       }),
     );
     if (mismatches.length) {
