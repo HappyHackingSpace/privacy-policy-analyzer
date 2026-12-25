@@ -120,7 +120,8 @@ prompts and checks in the browser with your own endpoint.
 | Quotes checked against the document | Yes, unbacked findings are dropped | Human-curated | Not checked | No |
 | Published grading formula | Yes (ToS;DR's) | Yes | No | No |
 | Privacy policies and terms | Both | Both | Mostly both | Privacy only |
-| Change tracking with clause-level alerts | Yes (Atom feed, webhook) | Partial | No | Paid monitoring |
+| Data practices: what data, why, who gets it | Yes, each with its quote, drawn as a flow diagram | No | No | No |
+| Change tracking with clause-level alerts | Yes, only when the text itself changed (Atom feed, webhook) | Partial | No | Paid monitoring |
 | Regulation checklists | GDPR, CCPA/CPRA, LGPD, DPDP | No | No | Partial |
 | App store label vs policy | Yes (App Store, Google Play) | No | No | No |
 | Local model, no vendor backend | Yes | n/a | Rarely | No |
