@@ -1,6 +1,7 @@
 # User Guide
 
-This guide explains how to install, run, and interpret results from **Clause**. The tool is currently **CLI-first** (no stable class-based API).
+This guide explains how to install, run, and interpret results from **Clause** on the command line. The Python
+library, HTTP API, MCP server and browser extension are covered in the [API reference](api.md).
 
 ## 📋 Table of Contents
 
@@ -167,7 +168,8 @@ CLI flags that control analysis:
 ## 🔍 Analysis Methods
 
 - **URL analysis with auto-discovery**  
-  Provide a site homepage or any page; the tool attempts to find a likely policy path (e.g., `/privacy`, `/privacy-policy`, robots/sitemap hints, or in-page links).
+  Provide a site homepage or any page; the tool attempts to find a likely policy path (e.g., `/privacy`,
+  `/privacy-policy`, robots/sitemap hints, or in-page links).
   A page found only through the sitemap is used only when its text has policy wording or is too short to judge,
   so a listing whose address happens to contain "tos" or "privacy" is skipped.
 
@@ -175,10 +177,12 @@ CLI flags that control analysis:
   If you already know the exact policy page, use `--no-discover` to skip discovery.
 
 - **Extraction**  
-  Content is fetched via HTTP/BeautifulSoup by default, optionally through Trafilatura when available, and can fall back to Selenium for client-rendered pages.
+  Content is fetched via HTTP/BeautifulSoup by default, optionally through Trafilatura when available, and can fall back
+  to Selenium for client-rendered pages.
 
 - **Chunking & scoring**  
-  Extracted text is split into overlapping chunks; each chunk is scored by the model with a fixed schema. Category scores (each **0–10**) are aggregated with weights into a **0–100** overall score.
+  Extracted text is split into overlapping chunks; each chunk is scored by the model with a fixed schema. Category
+  scores (each **0–10**) are aggregated with weights into a **0–100** overall score.
 
 ## 📊 Understanding Results
 
@@ -198,7 +202,8 @@ In every report (the default `--report summary` included):
 - `reading`: the document's word count and reading time in minutes
 - `clauses`: named practices (such as "Forces arbitration" or "Limits its liability to you") with a
   `good`/`neutral`/`bad`/`blocker` polarity, each found with a verified quote
-- `disclosure_coverage`, `ccpa_disclosure_coverage`, `lgpd_disclosure_coverage`, `dpdp_disclosure_coverage` (privacy only): the share
+- `disclosure_coverage`, `ccpa_disclosure_coverage`, `lgpd_disclosure_coverage`, `dpdp_disclosure_coverage` (privacy
+  only): the share
   of each chosen law's checklist the policy states; `--law` picks the laws
 - `third_parties_not_named` (privacy only): services the homepage loads that the policy does not name
 - `changes`: what changed since the last run of the same document
@@ -208,7 +213,8 @@ With `--report detailed` or `full`, also:
 - `category_scores`: per-category `{score (0–10), weight, rationale}`
 - `red_flags` and `recommendations`
 - `clauses` items gain the verified quote (`evidence`) and the provision they touch (`law`)
-- `disclosures`, `ccpa_disclosures`, `lgpd_disclosures`, `dpdp_disclosures` (privacy only): each checklist item with its quote
+- `disclosures`, `ccpa_disclosures`, `lgpd_disclosures`, `dpdp_disclosures` (privacy only): each checklist item with its
+  quote
 - `third_parties`, `gpc` (privacy only): the full third-party check, and whether the site declares Global
   Privacy Control support
 - (`full` only) `chunks`: raw per-chunk outputs
@@ -217,16 +223,22 @@ With `--report detailed` or `full`, also:
 
 Each dimension is scored **0–10**; weights are applied to compute the overall score:
 
-- **Lawful Basis & Purpose**: Whether the policy explains clear purposes for processing and, where relevant, the legal basis or justification.  
-- **Collection & Minimization**: How clearly the policy describes the types of data collected and whether collection is limited to what is necessary.  
+- **Lawful Basis & Purpose**: Whether the policy explains clear purposes for processing and, where relevant, the legal
+  basis or justification.
+- **Collection & Minimization**: How clearly the policy describes the types of data collected and whether collection is
+  limited to what is necessary.
 - **Secondary Use & Limits**: Whether the policy restricts or explains additional uses beyond the original purpose.  
-- **Retention & Deletion**: Clarity on how long data is kept, deletion practices, or criteria for determining retention.  
-- **Third Parties & Processors**: Disclosure of processors, vendors, or third parties with whom data is shared, and their roles.  
+- **Retention & Deletion**: Clarity on how long data is kept, deletion practices, or criteria for determining retention.
+- **Third Parties & Processors**: Disclosure of processors, vendors, or third parties with whom data is shared, and
+  their roles.
 - **Cross-Border Transfers**: Information on transfers outside the user’s country/region and safeguards in place.  
-- **User Rights & Redress**: How users can exercise rights such as access, correction, deletion, or complaint, and available escalation channels.  
+- **User Rights & Redress**: How users can exercise rights such as access, correction, deletion, or complaint, and
+  available escalation channels.
 - **Security & Breach**: Security measures described and any statements about breach notification or handling.  
-- **Transparency & Notice**: Overall clarity, structure, contact details, and how users are informed of updates or changes.  
-- **Sensitive Data, Children, Ads & Profiling**: How sensitive categories are handled, rules for children’s data, use of data for advertising, and automated decision-making/profiling.
+- **Transparency & Notice**: Overall clarity, structure, contact details, and how users are informed of updates or
+  changes.
+- **Sensitive Data, Children, Ads & Profiling**: How sensitive categories are handled, rules for children’s data, use of
+  data for advertising, and automated decision-making/profiling.
 
 ## 🚀 Advanced Features
 
@@ -234,18 +246,24 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Configurable chunking** via `--chunk-size`, `--chunk-overlap`, `--max-chunks`  
 - **Report levels** with `--report summary|detailed|full`  
 - **Model override** with `--model` or `OPENAI_MODEL`
-- **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run, and which named clauses appeared or went away
+- **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run, and which
+  named clauses appeared or went away
 - **ToS;DR grade** for comparison with `--tosdr`
 - **Data practices** with `--flows`: what the privacy policy says it collects, why, and who gets it, each with its quote
-- **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
+- **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never
+  names
 - **Questions**: `clause ask <site> "<question>"` answers from the document, quoting the sentences behind it;
   the question can be in another language than the document, and the answer comes in the question's language
-- **Comparison**: `clause compare <site> <site> ...` lines up grades and named clauses, and with `--flows` who gets each kind of data
-- **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents, and changed store labels for app links; `--flows` adds kinds of data a policy newly shares or stops sharing
+- **Comparison**: `clause compare <site> <site> ...` lines up grades and named clauses, and with `--flows` who gets each
+  kind of data
+- **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents, and changed store labels for app
+  links; `--flows` adds kinds of data a policy newly shares or stops sharing
 - **History**: `clause history <site> --since 2023` shows how a document changed, from Wayback Machine captures
-- **App store labels**: `clause app <store link>` shows what an app declares on the App Store or Google Play, or lines up several apps;
+- **App store labels**: `clause app <store link>` shows what an app declares on the App Store or Google Play, or lines
+  up several apps;
   `--check` flags what its policy says that the label leaves out
-- **Accuracy**: `clause bench` compares grades with ToS;DR, `clause eval` scores the named clauses on LexGLUE UNFAIR-ToS, `clause eval-flows` scores `--flows` on OPP-115, and `clause eval-ask` scores `clause ask` on PrivacyQA
+- **Accuracy**: `clause bench` compares grades with ToS;DR, `clause eval` scores the named clauses on LexGLUE
+  UNFAIR-ToS, `clause eval-flows` scores `--flows` on OPP-115, and `clause eval-ask` scores `clause ask` on PrivacyQA
 - **HTTP API** with `uv sync --extra server && uv run clause serve`, and a browser extension in `extension/`
 - **MCP server** for AI assistants with `uv sync --extra mcp && uv run clause mcp`
 
@@ -271,14 +289,16 @@ See the [API reference](api.md) for the output fields behind each of these.
   Set the key in your environment or a `.env` file.
 
 - **Empty or insufficient text**  
-  Allow auto-discovery (avoid `--no-discover`) or provide a better URL. Some pages may require Selenium (`--fetch selenium`) to render content.
+  Allow auto-discovery (avoid `--no-discover`) or provide a better URL. Some pages may require Selenium (`--fetch
+  selenium`) to render content.
 
 - **`No document found on that site`**  
   The homepage links no privacy policy or terms that discovery recognizes. Pass the document's own URL;
   any page other than a site's root is analyzed as given.
 
 - **Very long policies**  
-  Increase `--max-chunks`, or adjust `--chunk-size`/`--chunk-overlap`. The tool merges tail chunks to stay within limits.
+  Increase `--max-chunks`, or adjust `--chunk-size`/`--chunk-overlap`. The tool merges tail chunks to stay within
+  limits.
 
 - **Very low or inconsistent scores**  
   Try `--fetch selenium`, or analyze the policy URL itself with `--no-discover`; some sites serve
