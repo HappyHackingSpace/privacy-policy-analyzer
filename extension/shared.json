@@ -570,9 +570,9 @@
    "data_buyers": "Buyers of the data (sold)",
    "other_third_parties": "Other third parties"
   },
-  "part_size": 40000,
+  "part_size": 10000,
   "part_overlap": 1000,
-  "max_parts": 4,
+  "max_parts": 16,
   "max_practices": 60,
   "max_name": 80
  },

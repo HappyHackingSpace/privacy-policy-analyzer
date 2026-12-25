@@ -149,7 +149,7 @@ CLI flags that control analysis:
   practice keeps the sentence it comes from, and practices whose sentence is not in the policy are
   dropped. The categories are the model's reading of that sentence, so check the quote: a small local
   model mislabels more often (a 3B model filed a donation processor under health data). One more model
-  call (per 40,000 characters), run while the chunks are scored. Needs `--report detailed` or `full`, or
+  call per 10,000 characters, run while the chunks are scored. Needs `--report detailed` or `full`, or
   `--html`, which shows it as a table.
 
 - `--no-cache`, `--cache-dir DIR`  

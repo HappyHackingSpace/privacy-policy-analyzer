@@ -68,11 +68,12 @@ RECIPIENTS: Final[dict[str, str]] = {
     "other_third_parties": "Other third parties",
 }
 
-# Large parts keep the whole-document context that extraction benefits from; only long
-# policies are split at all.
-PART_SIZE: Final[int] = 40_000
+# Models list fewer practices from a long input: on OPP-115 (clause eval-flows), 10,000-character
+# parts found four times the verified practices of whole 40,000-character ones and doubled F1.
+# Parts run in parallel, and 16 of them still read about 145,000 characters.
+PART_SIZE: Final[int] = 10_000
 PART_OVERLAP: Final[int] = 1_000
-MAX_PARTS: Final[int] = 4
+MAX_PARTS: Final[int] = 16
 MAX_PRACTICES: Final[int] = 60
 MAX_NAME: Final[int] = 80
 
