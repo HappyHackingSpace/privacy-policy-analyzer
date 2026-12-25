@@ -387,6 +387,10 @@ def _is_archived(url: str) -> bool:
     return any(_ARCHIVE_SEGMENT.fullmatch(seg) for seg in unquote(urlsplit(url).path).split("/"))
 
 
+_ABBREVIATIONS = ("tos", "eula", "agb", "cgu")
+_ABBREVIATION = re.compile(r"\b(?:" + "|".join(_ABBREVIATIONS) + r")\b", re.IGNORECASE)
+
+
 def _names_document(url: str, profile: DocumentProfile) -> bool:
     """Whether a sitemap URL's path names the document, not just mentions the word.
 
@@ -397,10 +401,16 @@ def _names_document(url: str, profile: DocumentProfile) -> bool:
     if _is_article_slug(url):
         return False
     path = urlsplit(url).path
+    segments = [_SLUG_EXTENSION.sub("", unquote(seg)).lower() for seg in path.split("/")]
     # The bare document word ("privacy", "terms") marks where generic mentions start.
-    if _get_url_priority(path, profile) < _get_url_priority(profile.doc_type, profile):
-        return True
-    return any(_SLUG_EXTENSION.sub("", unquote(seg)).lower() in profile.cues for seg in path.split("/"))
+    bare = _get_url_priority(profile.doc_type, profile)
+    if _get_url_priority(path, profile) < bare:
+        # An abbreviation names the document only as a whole segment ("/agb", "/legal/tos.html");
+        # inside a slug it is a word of a title (ebay.com's "/b/AGB-Polyester-Clothing-for-Women",
+        # a yandex.ru product "inflyunet-ehjr-stop-tos-30324").
+        if _get_url_priority(_ABBREVIATION.sub("", path), profile) < bare or any(seg in _ABBREVIATIONS for seg in segments):
+            return True
+    return any(seg in profile.cues for seg in segments)
 
 
 def _get_url_priority(url: str, profile: DocumentProfile = _PRIVACY) -> int:
