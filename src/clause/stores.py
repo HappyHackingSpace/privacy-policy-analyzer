@@ -314,7 +314,7 @@ def _label_items(cat: dict[str, Any]) -> list[tuple[str, list[str]]]:
 
 def render_app_html(report: dict[str, Any]) -> str:
     """One self-contained page for a ``store_label`` report, with ``check_policy`` results when present."""
-    from clause.htmlreport import _MODEL_NOTE, _grade_class, _link, _page, _quote
+    from clause.htmlreport import _MODEL_NOTE, _flows_diagram, _grade_class, _link, _page, _quote
 
     name = report.get("name") or report["app_id"]
     parts = [f'<p class="muted">{_link(report["url"], _STORE_NAMES[report["store"]] + " page")}</p>']
@@ -343,6 +343,9 @@ def render_app_html(report: dict[str, Any]) -> str:
             parts.append('<p class="muted">No mismatch found between the label and what the policy says.</p>')
         if note := flows_note(policy):
             parts.append(f'<p class="muted">{escape(note)}</p>')
+        # The policy's own account next to the label's, drawn as in the policy report.
+        if diagram := _flows_diagram((policy.get("data_flows") or {}).get("practices") or []):
+            parts.append("<h3>What the policy says it does with your data</h3>" + diagram)
         parts.append("</section>")
     elif policy:
         parts.append(f'<p class="error">Policy not analyzed: {escape(str(policy.get("reason")))}</p>')
