@@ -326,6 +326,46 @@ def _page(title: str, heading: str, body: str, note: str = _MODEL_NOTE, verb: st
     )
 
 
+def _compare_data(comparison: dict[str, Any], sites: list[dict[str, Any]], head: str) -> str:
+    """The data-practice rows of a comparison: who gets each kind of data at each site, and why."""
+    if "data" not in comparison:
+        return ""
+
+    def cell(site: dict[str, Any], found: dict[str, Any] | None) -> str:
+        if site.get("flows") == "failed":
+            return '<td class="muted">not read</td>'
+        if not found:
+            return '<td class="muted">not mentioned</td>'
+        who = [RECIPIENTS.get(k, k) for k in found["recipients"]] + found["named"]
+        why = [PURPOSES.get(k, k) for k in found["purposes"]]
+        return (
+            f'<td><strong>{escape(", ".join(who)) if who else "kept by the service"}</strong>'
+            + (f'<div class="muted">{escape(", ".join(why))}</div>' if why else "")
+            + (_quote(site.get("resolved_url"), found["quote"]) if found.get("quote") else "")
+            + "</td>"
+        )
+
+    rows = "".join(
+        f"<tr><td><strong>{escape(row['label'])}</strong></td>"
+        + "".join(cell(s, row["found"].get(s["site"])) for s in sites)
+        + "</tr>"
+        for row in comparison["data"]
+    )
+    notes = "".join(
+        f'<p class="muted">{escape(s["site"])}: '
+        + ("its data practices could not be read." if s["flows"] == "failed" else "part of its data practices could not be read.")
+        + "</p>"
+        for s in sites
+        if s.get("flows") in ("failed", "incomplete")
+    )
+    table = (
+        f'<table class="matrix"><thead><tr><th>Data</th>{head}</tr></thead><tbody>{rows}</tbody></table>'
+        if rows
+        else '<p class="muted">No data practices were found in these documents.</p>'
+    )
+    return f"<h2>Who gets your data</h2>{table}{notes}"
+
+
 def render_compare_html(comparison: dict[str, Any]) -> str:
     """Render ``compare_reports()`` output as one page: a site per column, a clause per row."""
     doc_title = DOC_LABELS.get(comparison["doc_type"], comparison["doc_type"])
@@ -364,6 +404,6 @@ def render_compare_html(comparison: dict[str, Any]) -> str:
         '<p class="muted">"Not seen" means the clause was not found in the analyzed text, '
         "not that the document rules it out.</p>"
     )
-    body = intro + table + not_analyzed
+    body = intro + table + _compare_data(comparison, sites, head) + not_analyzed
     names = ", ".join(s["site"] for s in sites)
     return _page(f"{doc_title}: {names}", f"{doc_title} compared", body)

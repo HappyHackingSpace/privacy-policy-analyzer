@@ -30,7 +30,7 @@ def _result(site, doc_type="privacy"):
 
 
 def test_compare_analyzes_sites_at_once_in_input_order(monkeypatch, tmp_path):
-    def slow(site, doc_type, model, cache):
+    def slow(site, doc_type, model, cache, flows=False):
         time.sleep(SLOW * (3 - ["a.example", "b.example", "c.example"].index(site)))
         return _result(site, doc_type)
 
