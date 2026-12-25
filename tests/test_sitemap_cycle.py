@@ -185,3 +185,14 @@ def test_policy_words_in_other_languages_count():
     ):
         assert discovery._POLICY_WORDS.search(text), text
     assert not discovery._POLICY_WORDS.search("Flights to Tromso. Hotels near the airport.")
+
+
+def test_an_abbreviation_names_the_document_only_as_a_whole_segment():
+    terms = discovery.get_profile("terms")
+    for url in ("https://e.com/agb", "https://e.com/de/agb.html", "https://e.com/legal/tos/", "https://e.com/legal/eula.html"):
+        assert discovery._names_document(url, terms), url
+    # ebay.com's sitemap: a clothing listing; yandex.ru's: a pharmacy product.
+    for url in ("https://e.com/b/AGB-Polyester-Clothing-for-Women/15724/bn_3988555", "https://e.com/health/pills/product/x-stop-tos-30324"):
+        assert not discovery._names_document(url, terms), url
+    # Full names inside a slug still count.
+    assert discovery._names_document("https://e.com/legal/terms-of-service-europe", terms)

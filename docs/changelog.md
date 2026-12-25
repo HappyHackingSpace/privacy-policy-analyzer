@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- In a sitemap, an abbreviation (tos, eula, agb, cgu) names the document only as a whole path segment, so a
+  listing such as ebay.com's `/b/AGB-Polyester-Clothing-for-Women` is no longer taken for the terms.
 - The existence check confirms with GET when HEAD is redirected to an error page, so airbnb.com's terms
   (served to GET as a help article) are found.
 - Discovery no longer takes a sitemap page whose address only happens to contain the word, such as
