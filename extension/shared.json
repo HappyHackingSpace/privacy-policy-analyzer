@@ -579,7 +579,7 @@
  "discovery": {
   "privacy": {
    "patterns": [
-    "privacy[-_]policy\\b",
+    "privacy[-_\\s]policy\\b",
     "\\bprivacy/policy\\b",
     "privacy[-_]policy[-_][a-z]+",
     "privacy[-_\\s]?(?:statement|notice)\\b",
@@ -644,8 +644,8 @@
   },
   "terms": {
    "patterns": [
-    "terms[-_]?of[-_]?(?:service|use)\\b",
-    "terms[-_]?and[-_]?conditions\\b",
+    "terms[-_\\s]?of[-_\\s]?(?:service|use)\\b",
+    "terms[-_\\s]?(?:and|&)[-_\\s]?conditions\\b",
     "\\bterms/(?:service|use)\\b",
     "\\buser-agreement\\b",
     "\\b(?:tos|eula)\\b",

@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 # "privacy" (idx 7) hub page.
 # ---------------------------------------------------------------------------
 _PRIVACY_REGEX_PATTERNS = [
-    re.compile(r"privacy[-_]policy\b", re.IGNORECASE),       # 1. Target: Full legal text (also MediaWiki's Privacy_policy)
+    # Spaces too, for link labels: "Privacy Policy" names the document as surely as "/privacy-policy".
+    re.compile(r"privacy[-_\s]policy\b", re.IGNORECASE),     # 1. Target: Full legal text (also MediaWiki's Privacy_policy)
     re.compile(r"\bprivacy/policy\b", re.IGNORECASE),        # 2
     re.compile(r"privacy[-_]policy[-_][a-z]+", re.IGNORECASE),  # 3
     # The other standard names: zoom.com/.../privacy-statement/, microsoft's privacystatement.
@@ -103,8 +104,10 @@ _COMMON_PATHS = [
 ]
 
 _TERMS_REGEX_PATTERNS = [
-    re.compile(r"terms[-_]?of[-_]?(?:service|use)\b", re.IGNORECASE),
-    re.compile(r"terms[-_]?and[-_]?conditions\b", re.IGNORECASE),
+    # Spaces too, for link labels: cnn.com's "Terms of Use" on /terms must beat a podcast episode
+    # at "/audio/podcasts/terms-of-service-with-clare-duffy".
+    re.compile(r"terms[-_\s]?of[-_\s]?(?:service|use)\b", re.IGNORECASE),
+    re.compile(r"terms[-_\s]?(?:and|&)[-_\s]?conditions\b", re.IGNORECASE),
     re.compile(r"\bterms/(?:service|use)\b", re.IGNORECASE),
     re.compile(r"\buser-agreement\b", re.IGNORECASE),
     re.compile(r"\b(?:tos|eula)\b", re.IGNORECASE),
@@ -599,11 +602,10 @@ def _pick_best_verified_candidate(
             trusted = url
             break
         to_verify.append(url)
-    best = _first_verified(to_verify)
+    best = _first_verified(to_verify) or trusted
     if best:
         logger.debug("Selected %s from %d candidates", best, len(candidates))
-        return best
-    return trusted
+    return best
 
 
 _HUB_MAX_CHARS = 5000

@@ -2924,11 +2924,11 @@
   "terms": {
    "ranked": [
     "https://www.example.org/legal/terms-of-use",
+    "https://www.example.org/legal",
     "https://www.example.org/eula",
     "https://www.example.org/smluvni-podminky",
     "https://www.example.org/regulamin",
     "https://www.example.org/ru/rules",
-    "https://www.example.org/legal",
     "https://www.example.org/terms"
    ],
    "document_like": [

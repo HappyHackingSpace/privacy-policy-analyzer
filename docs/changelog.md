@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A link labeled exactly "Privacy Policy", "Terms of Use" or "Terms and Conditions" ranks as high as a URL with
+  that name, so cnn.com resolves to `/terms` instead of a podcast episode called "Terms of Service with Clare Duffy".
 - The existence check also confirms with GET when a server fails HEAD with a 5xx error, so n11.com's privacy
   policy and terms (HEAD answers 520) are found.
 - Discovery reads a site's sitemaps three at a time and ranks their matches together, with help, blog and news
