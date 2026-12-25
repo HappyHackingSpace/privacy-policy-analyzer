@@ -1567,7 +1567,7 @@ Both analyze a site's <strong>privacy policy</strong>, its <strong>terms of serv
 </code></pre></div>
 <p><code>analyze(url, *, doc_type="privacy", model=None, chunk_size=10000, chunk_overlap=350, max_chunks=30,
 fetch_method="auto", discover=True, max_workers=5, on_progress=None, cache=None, source="site",
-laws=("gdpr", "ccpa"), language=None)</code> returns an
+laws=("gdpr", "ccpa"), language=None, flows=False)</code> returns an
 <code>AnalysisResult</code>. It raises <code>FetchError</code> (<code>fetch_failed</code>; <code>not_found</code> when a site's homepage links no such
 document, rather than grading the homepage; or <code>not_in_ota</code> with <code>source="ota"</code>) or <code>AnalysisError</code> (<code>no_chunks</code>,
 <code>no_valid_scores</code>, or <code>reply_limit</code> when every reply hit <code>CLAUSE_MAX_REPLY_TOKENS</code>), both subclasses of
@@ -1577,15 +1577,28 @@ a known language.</p>
 flags and recommendations with one more model call after scoring, and adds
 <code>translation: {"language": "tr", "status": "translated" | "failed"}</code>. Quotes are never translated.
 <code>clause.prompts.normalize_language</code> resolves a code or name to the code, or raises <code>ValueError</code>.</p>
+<p><code>flows=True</code> extracts a privacy policy's data practices while the chunks are scored, with one more model call
+per 40,000 characters (at most four), and adds <code>data_flows</code> to the detailed report:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ok"</span><span class="p">,</span><span class="w"> </span><span class="nt">"verified"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"rejected"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"unclear"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"failed_parts"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"truncated"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w"> </span><span class="nt">"practices"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"location"</span><span class="p">],</span><span class="w"> </span><span class="nt">"purposes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"advertising"</span><span class="p">],</span><span class="w"> </span><span class="nt">"recipients"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"advertisers"</span><span class="p">],</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">                </span><span class="nt">"named"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Acme Ads"</span><span class="p">],</span><span class="w"> </span><span class="nt">"quote"</span><span class="p">:</span><span class="w"> </span><span class="s2">"We share your precise location with Acme Ads ..."</span><span class="p">}]}</span>
+</code></pre></div>
+<p>The keys come from fixed lists adapted from OPP-115, <code>clause.flows.DATA</code>, <code>PURPOSES</code> and <code>RECIPIENTS</code>, which
+map each key to a label. Empty <code>recipients</code> means the data stays with the service. A practice is kept only when
+its quote is found in the policy (<code>rejected</code> counts the others), and a company in <code>named</code> only when its name
+appears in the policy. <code>unclear</code> counts practices left out because the model listed nearly every key in the
+prompt's order, which small models do instead of reading the sentence. <code>status</code> is <code>failed</code> when no reply was usable, and <code>failed_parts</code> counts the parts of a
+long policy without one; a failed extraction never fails the analysis. <code>truncated</code> says the policy was longer
+than the parts read. Terms of service get no <code>data_flows</code>.</p>
 <p>Building blocks: <code>resolve_document_url(url, doc_type)</code>, <code>resolve_privacy_url(url)</code>,
 <code>fetch_policy_text(url, prefer="auto")</code>, <code>split_text_into_chunks(text)</code>,
 <code>analyze_chunk_json(chunk, model, doc_type)</code> (returns <code>None</code> for an unusable reply and raises
 <code>ReplyTruncatedError</code> when the reply hit <code>CLAUSE_MAX_REPLY_TOKENS</code>), <code>aggregate_chunk_results(results, weights)</code>,
 <code>content_hash(text)</code>, <code>SCORING_WEIGHTS</code>, <code>TERMS_SCORING_WEIGHTS</code>, <code>DOC_TYPES</code>.</p>
 <h2 id="command">Command<a class="headerlink" href="#command" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>URL<span class="o">]</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># or</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>python<span class="w"> </span>-m<span class="w"> </span>clause<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>URL<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>URL<span class="o">]</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># or</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>python<span class="w"> </span>-m<span class="w"> </span>clause<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>URL<span class="o">]</span>
 </code></pre></div>
 <p><code>URL</code> is a site homepage or a direct policy / terms URL. It is prompted for (on stderr) when omitted.</p>
 <h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
@@ -1617,6 +1630,9 @@ flags and recommendations with one more model call after scoring, and adds
   Quotes, clause names and category labels are not translated. A code or name from the Unicode CLDR
   data (<code>tr</code>, <code>Turkish</code>, <code>Türkçe</code>), with an optional region (<code>pt-BR</code>); nothing else reaches the prompt.
   Needs <code>--report detailed</code> or <code>full</code>, or <code>--html</code>.</li>
+<li><code>--flows</code>
+  Add <code>data_flows</code>, the privacy policy's data practices (see <a href="#library">the library</a>). Needs
+  <code>--report detailed</code> or <code>full</code>, or <code>--html</code>; refused with <code>--doc-type terms</code>.</li>
 <li><code>--tosdr</code>
   Add the site's ToS;DR community grade (sends only the domain to <code>api.tosdr.org</code>).</li>
 <li><code>--json</code>
@@ -1629,27 +1645,27 @@ flags and recommendations with one more model call after scoring, and adds
 <h2 id="output-schemas">Output Schemas<a class="headerlink" href="#output-schemas" title="Permanent link">&para;</a></h2>
 <p>The CLI prints <strong>JSON</strong> to stdout.</p>
 <h3 id="summary"><code>summary</code><a class="headerlink" href="#summary" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ok"</span><span class="p">,</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"doc_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"privacy"</span><span class="p">,</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.com"</span><span class="p">,</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"resolved_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.com/privacy"</span><span class="p">,</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">"content_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3f1c…"</span><span class="p">,</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">"cached"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">"model"</span><span class="p">:</span><span class="w"> </span><span class="s2">"gpt-4o"</span><span class="p">,</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">"chunks"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="nt">"valid_chunks"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="nt">"overall_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">72.4</span><span class="p">,</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">  </span><span class="nt">"grade"</span><span class="p">:</span><span class="w"> </span><span class="s2">"C"</span><span class="p">,</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">  </span><span class="nt">"confidence"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9</span><span class="p">,</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">  </span><span class="nt">"top_strengths"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="s2">"user_rights_and_redress"</span><span class="p">,</span><span class="w"> </span><span class="mf">8.7</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"security_and_breach"</span><span class="p">,</span><span class="w"> </span><span class="mf">8.2</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"transparency_and_notice"</span><span class="p">,</span><span class="w"> </span><span class="mf">7.9</span><span class="p">]],</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nt">"top_risks"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="s2">"cross_border_transfers"</span><span class="p">,</span><span class="w"> </span><span class="mf">3.1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"retention_and_deletion"</span><span class="p">,</span><span class="w"> </span><span class="mf">4.0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"secondary_use_and_limits"</span><span class="p">,</span><span class="w"> </span><span class="mf">5.2</span><span class="p">]],</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="nt">"red_flags_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">  </span><span class="nt">"reading"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"words"</span><span class="p">:</span><span class="w"> </span><span class="mi">4512</span><span class="p">,</span><span class="w"> </span><span class="nt">"minutes"</span><span class="p">:</span><span class="w"> </span><span class="mi">19</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">  </span><span class="nt">"clauses"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">"label"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Shares data for targeted ads"</span><span class="p">,</span><span class="w"> </span><span class="nt">"polarity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"bad"</span><span class="w"> </span><span class="p">}],</span>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">  </span><span class="nt">"disclosure_coverage"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.71</span><span class="p">,</span>
-<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">  </span><span class="nt">"changes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"changed"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"since"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-01T10:00:00+00:00"</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ok"</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">"doc_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"privacy"</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.com"</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">"resolved_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.com/privacy"</span><span class="p">,</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="nt">"content_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3f1c…"</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">"cached"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="nt">"model"</span><span class="p">:</span><span class="w"> </span><span class="s2">"gpt-4o"</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="nt">"chunks"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">  </span><span class="nt">"valid_chunks"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">  </span><span class="nt">"overall_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">72.4</span><span class="p">,</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">  </span><span class="nt">"grade"</span><span class="p">:</span><span class="w"> </span><span class="s2">"C"</span><span class="p">,</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">  </span><span class="nt">"confidence"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9</span><span class="p">,</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">  </span><span class="nt">"top_strengths"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="s2">"user_rights_and_redress"</span><span class="p">,</span><span class="w"> </span><span class="mf">8.7</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"security_and_breach"</span><span class="p">,</span><span class="w"> </span><span class="mf">8.2</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"transparency_and_notice"</span><span class="p">,</span><span class="w"> </span><span class="mf">7.9</span><span class="p">]],</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">  </span><span class="nt">"top_risks"</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="s2">"cross_border_transfers"</span><span class="p">,</span><span class="w"> </span><span class="mf">3.1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"retention_and_deletion"</span><span class="p">,</span><span class="w"> </span><span class="mf">4.0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s2">"secondary_use_and_limits"</span><span class="p">,</span><span class="w"> </span><span class="mf">5.2</span><span class="p">]],</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">  </span><span class="nt">"red_flags_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">  </span><span class="nt">"reading"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"words"</span><span class="p">:</span><span class="w"> </span><span class="mi">4512</span><span class="p">,</span><span class="w"> </span><span class="nt">"minutes"</span><span class="p">:</span><span class="w"> </span><span class="mi">19</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">  </span><span class="nt">"clauses"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">"label"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Shares data for targeted ads"</span><span class="p">,</span><span class="w"> </span><span class="nt">"polarity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"bad"</span><span class="w"> </span><span class="p">}],</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">  </span><span class="nt">"disclosure_coverage"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.71</span><span class="p">,</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">  </span><span class="nt">"changes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"changed"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"since"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-01T10:00:00+00:00"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="p">}</span>
 </code></pre></div>
 <p><code>disclosure_coverage</code> and <code>ccpa_disclosure_coverage</code> appear for privacy policies only. <code>changes</code> appears once the document has been
 seen before (see <a href="#change-tracking">Change Tracking</a>); in <code>summary</code> it omits the sentence lists.</p>
@@ -1683,14 +1699,14 @@ seen before (see <a href="#change-tracking">Change Tracking</a>); in <code>summa
 <p>Like <code>detailed</code>, but <code>chunks</code> holds the per-chunk model outputs (with <code>verified_evidence</code> and
 <code>rejected_evidence</code>) instead of the chunk count.</p>
 <h3 id="-doc-type-both"><code>--doc-type both</code><a class="headerlink" href="#-doc-type-both" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ok | partial | error"</span><span class="p">,</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.com"</span><span class="p">,</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">"privacy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"one report as above, or an error payload"</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">"terms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ok | partial | error"</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://example.com"</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">"privacy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"one report as above, or an error payload"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">"terms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="privacy-categories-weights">Privacy Categories &amp; Weights<a class="headerlink" href="#privacy-categories-weights" title="Permanent link">&para;</a></h2>
 <p>Each category is scored <strong>0–10</strong> per chunk; scores are averaged and weighted into the <strong>0–100 overall score</strong>.</p>
@@ -1850,18 +1866,18 @@ caches when you pass an <code>AnalysisCache</code>; the CLI caches by default.</
 <p>With the cache on, each run stores the analyzed text per document URL. The next run reports whether the
 text changed since then, and if it did, which sentences were added or removed (up to 50 each; the counts
 are exact) along with the previous score and grade:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">"changes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"changed"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"since"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-01T10:00:00+00:00"</span><span class="p">,</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"previous_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9a0b…"</span><span class="p">,</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">"previous_overall_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">74.0</span><span class="p">,</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="nt">"previous_grade"</span><span class="p">:</span><span class="w"> </span><span class="s2">"B"</span><span class="p">,</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="nt">"minor"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="nt">"added_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nt">"removed_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">  </span><span class="nt">"added"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"We may use your content to train our models."</span><span class="p">],</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="nt">"removed"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"We do not use your content to train our models."</span><span class="p">]</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">"changes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"changed"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">"since"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-01T10:00:00+00:00"</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">"previous_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9a0b…"</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">"previous_overall_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">74.0</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">"previous_grade"</span><span class="p">:</span><span class="w"> </span><span class="s2">"B"</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nt">"minor"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nt">"added_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="nt">"removed_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="nt">"added"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"We may use your content to train our models."</span><span class="p">],</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">  </span><span class="nt">"removed"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"We do not use your content to train our models."</span><span class="p">]</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">}</span>
 </code></pre></div>
 <p>The first run for a document has no <code>changes</code> key; an unchanged document reports
 <code>{"changed": false, "since": …}</code>. <code>minor</code> is true when no sentence changed except date lines,
@@ -2043,25 +2059,25 @@ over 400 services with a declared page section, so its text has no navigation or
 works for sites that block scrapers. The site's registrable domain is matched against the declared URLs
 of the <code>contrib</code>, <code>pga</code>, and <code>genai-contrib</code> collections, in that order; a domain with several services
 uses the one named like the domain, or none if that is ambiguous. The report then has a <code>source</code> field:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Open Terms Archive"</span><span class="p">,</span><span class="w"> </span><span class="nt">"collection"</span><span class="p">:</span><span class="w"> </span><span class="s2">"contrib"</span><span class="p">,</span><span class="w"> </span><span class="nt">"service"</span><span class="p">:</span><span class="w"> </span><span class="s2">"GitHub"</span><span class="p">,</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">           </span><span class="nt">"terms_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Privacy Policy"</span><span class="p">,</span><span class="w"> </span><span class="nt">"declared_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://docs.github.com/..."</span><span class="p">,</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">           </span><span class="nt">"version_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/OpenTermsArchive/contrib-versions/blob/main/GitHub/Privacy%20Policy.md"</span><span class="p">,</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">           </span><span class="nt">"history_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/OpenTermsArchive/contrib-versions/commits/main/GitHub/Privacy%20Policy.md"</span><span class="p">,</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">           </span><span class="nt">"attribution"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Open Terms Archive, Open Data Commons Attribution License (ODC-By 1.0)"</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Open Terms Archive"</span><span class="p">,</span><span class="w"> </span><span class="nt">"collection"</span><span class="p">:</span><span class="w"> </span><span class="s2">"contrib"</span><span class="p">,</span><span class="w"> </span><span class="nt">"service"</span><span class="p">:</span><span class="w"> </span><span class="s2">"GitHub"</span><span class="p">,</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">           </span><span class="nt">"terms_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Privacy Policy"</span><span class="p">,</span><span class="w"> </span><span class="nt">"declared_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://docs.github.com/..."</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">           </span><span class="nt">"version_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/OpenTermsArchive/contrib-versions/blob/main/GitHub/Privacy%20Policy.md"</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">           </span><span class="nt">"history_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/OpenTermsArchive/contrib-versions/commits/main/GitHub/Privacy%20Policy.md"</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">           </span><span class="nt">"attribution"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Open Terms Archive, Open Data Commons Attribution License (ODC-By 1.0)"</span><span class="p">}</span>
 </code></pre></div>
 <p>OTA data is licensed under ODC-By 1.0: keep the attribution when you republish results. The declarations
 index (a few hundred KB per collection) is downloaded from GitHub on first use and refreshed daily.</p>
 <h2 id="tosdr-cross-check">ToS;DR Cross-check<a class="headerlink" href="#tosdr-cross-check" title="Permanent link">&para;</a></h2>
 <p><code>--tosdr</code> (CLI) or <code>tosdr=true</code> (API) adds the site's grade from the community-run
 <a href="https://tosdr.org">ToS;DR</a> project as a second opinion:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">"tosdr"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"service"</span><span class="p">:</span><span class="w"> </span><span class="s2">"TikTok"</span><span class="p">,</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">"service_id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1448</span><span class="p">,</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">"grade"</span><span class="p">:</span><span class="w"> </span><span class="s2">"E"</span><span class="p">,</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">"comprehensively_reviewed"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://tosdr.org/en/service/…"</span><span class="p">,</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">"attribution"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ToS;DR, CC BY-SA 3.0"</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">"tosdr"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"service"</span><span class="p">:</span><span class="w"> </span><span class="s2">"TikTok"</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">"service_id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1448</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">"grade"</span><span class="p">:</span><span class="w"> </span><span class="s2">"E"</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">"comprehensively_reviewed"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://tosdr.org/en/service/…"</span><span class="p">,</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="nt">"attribution"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ToS;DR, CC BY-SA 3.0"</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">}</span>
 </code></pre></div>
 <p><code>grade</code> is <code>null</code> when ToS;DR has not graded the service; <code>tosdr</code> is <code>null</code> when the site is unknown,
 and <code>{"error": "ToS;DR is unavailable (HTTP 429)", "attribution": …}</code> when ToS;DR could not be asked
@@ -2069,8 +2085,8 @@ and <code>{"error": "ToS;DR is unavailable (HTTP 429)", "attribution": …}</cod
 <h3 id="stale-tosdr-points">Stale ToS;DR points<a class="headerlink" href="#stale-tosdr-points" title="Permanent link">&para;</a></h3>
 <p><code>clause tosdr-audit SITE</code> checks each approved ToS;DR point of the site's service against the live document,
 with the same quote verifier the analyzer uses, and lists the points whose quote is no longer there:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>tosdr-audit<span class="w"> </span>duckduckgo.com<span class="w">          </span><span class="c1"># JSON: checked, current, stale, unchecked</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>tosdr-audit<span class="w"> </span>duckduckgo.com<span class="w"> </span>--csv<span class="w">    </span><span class="c1"># stale points only, for curators</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>tosdr-audit<span class="w"> </span>duckduckgo.com<span class="w">          </span><span class="c1"># JSON: checked, current, stale, unchecked</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>tosdr-audit<span class="w"> </span>duckduckgo.com<span class="w"> </span>--csv<span class="w">    </span><span class="c1"># stale points only, for curators</span>
 </code></pre></div>
 <p>Each stale point has <code>point_id</code>, <code>title</code>, <code>classification</code>, <code>document_url</code>, <code>quote</code>, and <code>edit_url</code> (the
 point on edit.tosdr.org). Points without a document or quote, or with a quote under 12 characters (too
@@ -2086,8 +2102,8 @@ verified <code>quote</code>, ready for a curator to review and file. Only clause
 are mapped (<code>TOSDR_CASES</code> in <code>tosdr_audit.py</code>).</p>
 <h2 id="benchmark">Benchmark<a class="headerlink" href="#benchmark" title="Permanent link">&para;</a></h2>
 <p><code>clause bench</code> measures how often the analyzer agrees with ToS;DR's human-reviewed grades:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>bench<span class="w"> </span>benchmarks/tosdr_sites.txt<span class="w">              </span><span class="c1"># privacy policy + terms, merged</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>bench<span class="w"> </span>benchmarks/tosdr_sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>bench<span class="w"> </span>benchmarks/tosdr_sites.txt<span class="w">              </span><span class="c1"># privacy policy + terms, merged</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>bench<span class="w"> </span>benchmarks/tosdr_sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--json
 </code></pre></div>
 <p>For each listed site it looks up ToS;DR first and analyzes only sites ToS;DR marks as comprehensively
 reviewed, so the others cost no LLM calls. With the default <code>--doc-type both</code>, the category classes of
@@ -2102,8 +2118,8 @@ what changed.</p>
 <p><code>clause eval</code> scores the terms clauses on <a href="https://huggingface.co/datasets/coastalcph/lex_glue">LexGLUE UNFAIR-ToS</a>,
 1,607 test sentences from online terms of service, each labeled with the <a href="http://claudette.eui.eu">CLAUDETTE</a>
 unfair-clause categories it contains:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--progress<span class="w"> </span>eval.jsonl<span class="w">                 </span><span class="c1"># test split, all sentences</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">200</span><span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--progress<span class="w"> </span>eval.jsonl<span class="w">                 </span><span class="c1"># test split, all sentences</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--limit<span class="w"> </span><span class="m">200</span><span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini<span class="w"> </span>--json
 </code></pre></div>
 <p>The dataset text is tokenized ("services , you ( or our ..."), so it is joined back to how it reads on a
 page before scoring; a model that quotes the page text correctly would otherwise fail the quote check.
@@ -2125,8 +2141,8 @@ not bundled.</p>
 <h2 id="watching-for-changes">Watching for changes<a class="headerlink" href="#watching-for-changes" title="Permanent link">&para;</a></h2>
 <p><code>clause watch</code> re-checks a list of sites (one per line, <code>#</code> comments) and reports the documents whose text
 changed since its previous run:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w">                                   </span><span class="c1"># prints {"changes": [...], "errors": [...]}</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w"> </span>--webhook<span class="w"> </span>https://hooks.example.com/clause
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w">                                   </span><span class="c1"># prints {"changes": [...], "errors": [...]}</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w"> </span>--webhook<span class="w"> </span>https://hooks.example.com/clause
 </code></pre></div>
 <p>Each change entry has <code>site</code>, <code>doc_type</code>, <code>document_url</code>, <code>grade</code>, <code>previous_grade</code>, <code>added_count</code>,
 <code>removed_count</code>, up to five <code>added</code> and <code>removed</code> sentences, <code>clauses_added</code> and <code>clauses_removed</code> (see
@@ -2153,8 +2169,8 @@ evenly and always including the oldest and newest), extracts each one's text as 
 compares each with the previous version. Captures whose sentences did not change, or changed only in a "Last
 updated" style line, are left out; the newest capture is also compared with the live page unless
 <code>--no-live</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>https://example.com/terms<span class="w"> </span>--no-discover<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>https://example.com/terms<span class="w"> </span>--no-discover<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--json
 </code></pre></div>
 <p><code>--json</code> prints <code>{"status", "url", "captures", "checked", "readable", "versions": [...]}</code>: each version has
 <code>timestamp</code>, <code>date</code>, <code>archive_url</code> (<code>null</code> for the live page) and, after the first, <code>changes</code> in the same
@@ -2171,7 +2187,7 @@ exits with status 1. Library: <code>clause.history.document_history(url, since=.
 and find it in the next, so a clause counts as added only if its quote is not in the previous version, and as
 removed only if its old quote is gone from this one. The privacy checklists are left out of these prompts to
 keep a long history cheap, and replies are cached by content hash like any analysis, so a rerun costs nothing.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span><span class="w"> </span>--clauses<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span><span class="w"> </span>--clauses<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
 </code></pre></div>
 <p>Library: <code>score_text(text, doc_type=..., model=...)</code> in <code>clause.analysis</code> grades text that did not come
 from a fetch.</p>
@@ -2179,8 +2195,8 @@ from a fetch.</p>
 <p><code>clause app &lt;link&gt;</code> reads the privacy label an app declares on its App Store or Google Play page, and the
 privacy policy link the store shows. Both stores serve the label in the page itself, so no browser or model
 is needed.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/signal-private-messenger/id874139669
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms"</span><span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/signal-private-messenger/id874139669
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms"</span><span class="w"> </span>--json
 </code></pre></div>
 <p><code>--json</code> prints <code>{"status", "store", "app_id", "url", "name", "policy_url", "sections"}</code>. <code>store</code> is
 <code>app_store</code> or <code>google_play</code>, and <code>url</code> is the page that was read (the US storefront in English, so category
@@ -2229,10 +2245,10 @@ label says instead):</p>
 <p>Other clauses have no label equivalent and are not compared, and a section the page did not show is not read
 as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
 developer, not proof that the label is false.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=com.example.app"</span><span class="w"> </span>--check<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=com.example.app"</span><span class="w"> </span>--check<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
 </code></pre></div>
 <p>Several links from one store line the apps up instead (no <code>--check</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/id874139669<span class="w"> </span>https://apps.apple.com/us/app/id310633997
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/id874139669<span class="w"> </span>https://apps.apple.com/us/app/id310633997
 </code></pre></div>
 <p><code>--json</code> then prints <code>{"store", "apps": [{"app_id", "name", "url", "status"}], "rows": [{"category",
 "found": {app_id: section}}]}</code>. A cell is the strongest section the category appears in for that app
@@ -2248,8 +2264,8 @@ policy's grade and mismatches when <code>--check</code> ran, or the comparison t
 link is the developer's choice, and only plain requests go through the public-address guard.</p>
 <h2 id="comparing-sites">Comparing sites<a class="headerlink" href="#comparing-sites" title="Permanent link">&para;</a></h2>
 <p><code>clause compare</code> analyzes the same document type for two or more sites and lines them up:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>telegram.org<span class="w">                  </span><span class="c1"># privacy policies, JSON</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>github.com<span class="w"> </span>gitlab.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--html<span class="w"> </span>compare.html
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>telegram.org<span class="w">                  </span><span class="c1"># privacy policies, JSON</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>github.com<span class="w"> </span>gitlab.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--html<span class="w"> </span>compare.html
 </code></pre></div>
 <p>The output is <code>{"doc_type", "sites", "clauses"}</code>. Each <code>sites</code> entry has <code>site</code>, <code>status</code>, <code>grade</code>,
 <code>overall_score</code>, and <code>resolved_url</code>, or <code>status: "error"</code> and a <code>reason</code>. Each <code>clauses</code> entry has <code>key</code>,
@@ -2262,20 +2278,20 @@ order they were given in. The command exits with status 1 only when no site coul
 <h2 id="finding-a-sites-documents">Finding a site's documents<a class="headerlink" href="#finding-a-sites-documents" title="Permanent link">&para;</a></h2>
 <p><code>clause find</code> runs only the discovery step of an analysis: it prints the privacy policy and terms links
 a site points to. It uses no model, so it needs no API key:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>github.com<span class="w"> </span>linkedin.com
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>duckduckgo.com<span class="w"> </span>--type<span class="w"> </span>terms<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>github.com<span class="w"> </span>linkedin.com
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>duckduckgo.com<span class="w"> </span>--type<span class="w"> </span>terms<span class="w"> </span>--json
 </code></pre></div>
 <p>Each document has a <code>status</code>: <code>found</code> (discovered from the site), <code>given</code> (the URL already is that
 document) or <code>not_found</code> (<code>url</code> is then <code>null</code>). Several sites give a JSON list. Library:
 <code>clause.find.find_documents(url, doc_types=("privacy", "terms"))</code>.</p>
 <h2 id="asking-a-question">Asking a question<a class="headerlink" href="#asking-a-question" title="Permanent link">&para;</a></h2>
 <p><code>clause ask</code> answers one question from a site's privacy policy or terms:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>signal.org<span class="w"> </span><span class="s2">"Do they sell my data?"</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>github.com<span class="w"> </span><span class="s2">"Can they close my account without a reason?"</span><span class="w"> </span>--doc-type<span class="w"> </span>terms
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>signal.org<span class="w"> </span><span class="s2">"Do they sell my data?"</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>github.com<span class="w"> </span><span class="s2">"Can they close my account without a reason?"</span><span class="w"> </span>--doc-type<span class="w"> </span>terms
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">clause</span><span class="w"> </span><span class="kn">import</span> <span class="n">ask</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="s2">"signal.org"</span><span class="p">,</span> <span class="s2">"How long do they keep my messages?"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">clause</span><span class="w"> </span><span class="kn">import</span> <span class="n">ask</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="s2">"signal.org"</span><span class="p">,</span> <span class="s2">"How long do they keep my messages?"</span><span class="p">)</span>
 </code></pre></div>
 <p>It finds the document like <code>clause</code> does, picks the passages that share the most words with the question
 (TF-IDF, no extra model or index), and asks the model to answer from those passages with verbatim quotes.
@@ -2303,9 +2319,11 @@ be found or fetched, or the model's reply hit the token limit (<code>reply_limit
 <p><code>clause mcp</code> speaks the <a href="https://modelcontextprotocol.io">Model Context Protocol</a> over stdio (install with
 the <code>mcp</code> extra). Tools:</p>
 <ul>
-<li><code>analyze_document(url, doc_type="privacy", report="detailed", source="site", laws=None, language=None)</code>: the
+<li><code>analyze_document(url, doc_type="privacy", report="detailed", source="site", laws=None, language=None,
+  flows=False)</code>: the
   same report as the CLI's <code>--report summary|detailed</code>, including named clauses with their quotes.
-  <code>language</code> translates the findings of a detailed report, as <code>--lang</code> does. Errors (document not
+  <code>language</code> translates the findings of a detailed report, as <code>--lang</code> does, and <code>flows</code> adds the data
+  practices, as <code>--flows</code> does. Errors (document not
   found, no usable scores) come back as tool errors with a readable message.</li>
 <li><code>ask_document(url, question, doc_type="privacy", source="site")</code>: the <a href="#asking-a-question"><code>clause ask</code></a>
   answer, with verified quotes, or <code>found: false</code> when the document does not back an answer.</li>
@@ -2331,20 +2349,20 @@ spend model tokens: clients that run read-only tools without asking will still a
 the HTTP API. <code>--allow-private</code> (or <code>CLAUSE_ALLOW_PRIVATE=1</code>) lifts that for trusted local use. The model
 and cache follow the usual <a href="#environment-variables">environment variables</a>.</p>
 <p>Most clients take a JSON entry like this one (Claude Desktop, Cursor, and others):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="p">{</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="nt">"clause"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"uvx"</span><span class="p">,</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"--from"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause[mcp] @ git+https://github.com/HappyHackingSpace/clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mcp"</span><span class="p">],</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">      </span><span class="nt">"env"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"OPENAI_API_KEY"</span><span class="p">:</span><span class="w"> </span><span class="s2">"your-key"</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="p">{</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">    </span><span class="nt">"clause"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"uvx"</span><span class="p">,</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"--from"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause[mcp] @ git+https://github.com/HappyHackingSpace/clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mcp"</span><span class="p">],</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">      </span><span class="nt">"env"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"OPENAI_API_KEY"</span><span class="p">:</span><span class="w"> </span><span class="s2">"your-key"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="http-api">HTTP API<a class="headerlink" href="#http-api" title="Permanent link">&para;</a></h2>
 <p>Install the optional extra and start the server:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>server
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>serve<span class="w">            </span><span class="c1"># http://127.0.0.1:8000, interactive docs at /docs</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>server
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>serve<span class="w">            </span><span class="c1"># http://127.0.0.1:8000, interactive docs at /docs</span>
 </code></pre></div>
 <ul>
 <li><code>GET /healthz</code>: liveness check.</li>
@@ -2354,10 +2372,11 @@ and cache follow the usual <a href="#environment-variables">environment variable
   changes the host's badge. It never starts an
   analysis, so it needs no <code>X-Clause-Client</code> header and an <code>&lt;img&gt;</code> tag cannot spend model tokens. Cached
   by clients for an hour.</li>
-<li><code>GET /v1/analyze?url=…&amp;doc_type=privacy|terms&amp;report=summary|detailed|full&amp;tosdr=false&amp;law=…&amp;lang=…</code>:
+<li><code>GET /v1/analyze?url=…&amp;doc_type=privacy|terms&amp;report=summary|detailed|full&amp;tosdr=false&amp;law=…&amp;lang=…&amp;flows=false</code>:
   returns the same JSON as the CLI. <code>law</code> is <code>gdpr</code>, <code>ccpa</code>, <code>lgpd</code>, <code>dpdp</code> or <code>none</code>, repeatable, default <code>gdpr</code>
   and <code>ccpa</code>. <code>lang</code> works like <code>--lang</code> and needs <code>report=detailed</code> or <code>full</code>; anything but a known
-  language is refused with 422. Send an <code>X-Clause-Client</code> header with any value.</li>
+  language is refused with 422. <code>flows=true</code> works like <code>--flows</code>, with the same report requirement. A request
+  spends at most one analysis from the hourly budget, whatever it asks for. Send an <code>X-Clause-Client</code> header with any value.</li>
 <li><code>POST /v1/ask</code> with a JSON body <code>{"url": …, "q": …, "doc_type": "privacy" | "terms"}</code>: the
   <a href="#asking-a-question"><code>clause ask</code></a> answer, with the same header, guards, and errors. The question goes in
   the body rather than the URL because access logs record URLs. It is at most 500 characters, and every
@@ -2377,9 +2396,9 @@ and cache follow the usual <a href="#environment-variables">environment variable
   report, with the same header and address guard. No model runs, so it counts only toward the general
   request limit.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span><span class="s1">'http://127.0.0.1:8000/v1/analyze?url=example.com&amp;doc_type=terms'</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"url": "example.com", "q": "Do they sell my data?"}'</span><span class="w"> </span>http://127.0.0.1:8000/v1/ask
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span><span class="s1">'http://127.0.0.1:8000/v1/analyze?url=example.com&amp;doc_type=terms'</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"url": "example.com", "q": "Do they sell my data?"}'</span><span class="w"> </span>http://127.0.0.1:8000/v1/ask
 </code></pre></div>
 <p>The header stops other web pages from using a local server: a page cannot add it to an image or form
 request, and a script that adds it needs a CORS preflight that only browser extensions pass.</p>
@@ -2421,23 +2440,23 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
 <li><code>2</code>: invalid command-line usage</li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># Privacy policy via auto-discovery</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Terms of service, detailed report</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--report<span class="w"> </span>detailed
-<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
-<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># Both documents, machine-readable</span>
-<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>both<span class="w"> </span>--json
-<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>
-<a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="c1"># A known policy URL as-is, forcing Selenium for a client-rendered page</span>
-<a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com/privacy<span class="w"> </span>--no-discover<span class="w"> </span>--fetch<span class="w"> </span>selenium
-<a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a>
-<a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="c1"># Terms of service with the ToS;DR community grade for comparison</span>
-<a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--tosdr
-<a id="__codelineno-23-15" name="__codelineno-23-15" href="#__codelineno-23-15"></a>
-<a id="__codelineno-23-16" name="__codelineno-23-16" href="#__codelineno-23-16"></a><span class="c1"># Tune chunking for very long policies</span>
-<a id="__codelineno-23-17" name="__codelineno-23-17" href="#__codelineno-23-17"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--chunk-size<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--chunk-overlap<span class="w"> </span><span class="m">300</span><span class="w"> </span>--max-chunks<span class="w"> </span><span class="m">25</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># Privacy policy via auto-discovery</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="c1"># Terms of service, detailed report</span>
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--report<span class="w"> </span>detailed
+<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>
+<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="c1"># Both documents, machine-readable</span>
+<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>both<span class="w"> </span>--json
+<a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>
+<a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="c1"># A known policy URL as-is, forcing Selenium for a client-rendered page</span>
+<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com/privacy<span class="w"> </span>--no-discover<span class="w"> </span>--fetch<span class="w"> </span>selenium
+<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>
+<a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a><span class="c1"># Terms of service with the ToS;DR community grade for comparison</span>
+<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--tosdr
+<a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a>
+<a id="__codelineno-24-16" name="__codelineno-24-16" href="#__codelineno-24-16"></a><span class="c1"># Tune chunking for very long policies</span>
+<a id="__codelineno-24-17" name="__codelineno-24-17" href="#__codelineno-24-17"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--chunk-size<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--chunk-overlap<span class="w"> </span><span class="m">300</span><span class="w"> </span>--max-chunks<span class="w"> </span><span class="m">25</span>
 </code></pre></div>
 
 
@@ -2461,7 +2480,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 22:12:47 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 07:42:56 UTC">December 25, 2026</span>
   </span>
 
     
