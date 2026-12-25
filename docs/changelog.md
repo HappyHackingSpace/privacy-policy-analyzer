@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Among equally good sitemap matches the shorter path wins, so adobe.com resolves to its privacy policy rather
+  than its policy for younger users, and to its general terms rather than 2012 enterprise licensing terms.
 - In a sitemap, an abbreviation (tos, eula, agb, cgu) names the document only as a whole path segment, so a
   listing such as ebay.com's `/b/AGB-Polyester-Clothing-for-Women` is no longer taken for the terms.
 - The existence check confirms with GET when HEAD is redirected to an error page, so airbnb.com's terms
