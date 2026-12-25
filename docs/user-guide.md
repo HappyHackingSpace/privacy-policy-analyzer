@@ -172,6 +172,7 @@ CLI flags that control analysis:
   `/privacy-policy`, robots/sitemap hints, or in-page links).
   A page found only through the sitemap is used only when its text has policy wording or is too short to judge,
   so a listing whose address happens to contain "tos" or "privacy" is skipped.
+  A sitemap page under a locale prefix such as `/ru/` is swapped for the same page without it when that exists.
 
 - **Direct policy URL**  
   If you already know the exact policy page, use `--no-discover` to skip discovery.
