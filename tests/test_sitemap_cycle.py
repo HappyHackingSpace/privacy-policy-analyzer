@@ -209,3 +209,15 @@ def test_among_equal_sitemap_matches_the_shorter_path_wins(monkeypatch):
     monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: None)
     monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.endswith(".html"))
     assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/ru/privacy/policy.html"
+
+
+def test_sitemaps_are_ranked_together_and_help_articles_rank_after_policies(monkeypatch):
+    # canva.com: the first sitemap holds only "updates to privacy policy" help articles.
+    first = f"<urlset {_NS}><url><loc>https://e.com/tr_tr/help/updates-to-privacy-policy/</loc></url></urlset>"
+    second = f"<urlset {_NS}><url><loc>https://e.com/ar_eg/policies/privacy-policy/</loc></url></urlset>"
+    maps = {"https://e.com/one.xml": first, "https://e.com/two.xml": second}
+    monkeypatch.setattr(discovery, "_http_get", lambda url, timeout=5: _Resp(maps[url].encode()) if url in maps else None)
+    robots = "Sitemap: https://e.com/one.xml\nSitemap: https://e.com/two.xml\n"
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: robots if url.endswith("robots.txt") else None)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: "/policies/" in url or "/help/" in url)
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/ar_eg/policies/privacy-policy/"

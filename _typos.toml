@@ -8,3 +8,5 @@ extend-exclude = ["README.kmr.md", "extension/test/golden.json", "src/clause/lan
 comapre = "comapre"
 # Python package named in dependency bump commits and the generated CHANGELOG.
 certifi = "certifi"
+# canva.com, a site named in discovery comments and tests as a real-world example.
+canva = "canva"
