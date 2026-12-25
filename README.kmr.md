@@ -67,7 +67,7 @@ clause/
 │   ├── grading.py                 # A to E grade
 │   ├── evidence.py                # Checking quotes against the document
 │   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
-│   ├── disclosures.py             # GDPR, CCPA and LGPD checklists
+│   ├── disclosures.py             # GDPR, CCPA, LGPD and DPDP checklists
 │   ├── thirdparty.py              # Trackers the policy does not name
 │   ├── gpc.py                     # Global Privacy Control
 │   ├── changes.py                 # Differences between two versions
