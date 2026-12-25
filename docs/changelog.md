@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A page with a long run of spaces after a `<` no longer stalls building the prompt: the excerpt-tag check
+  backtracked quadratically (13 seconds for 40,000 spaces).
 - The HTML report marks translated rationales and red flags with their language (`lang`), so screen
   readers do not read them with an English voice.
 - `clause ask` with a question in another language than a long document no longer gets only the
