@@ -59,7 +59,7 @@ def load_questions(
 
 def _parse(tsv: str) -> dict[str, Any]:
     csv.field_size_limit(1 << 24)
-    policies: dict[str, list[str]] = {}
+    segments: dict[str, dict[int, str]] = {}
     questions: dict[str, dict[str, Any]] = {}
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
         qid, policy = row["QueryID"], row["DocID"]
@@ -73,9 +73,7 @@ def _parse(tsv: str) -> dict[str, Any]:
                 "labels": {},
             },
         )
-        sentences = policies.setdefault(policy, [])
-        if index == len(sentences):
-            sentences.append(" ".join(row["Segment"].split()))
+        segments.setdefault(policy, {})[index] = " ".join(row["Segment"].split())
         for annotator in _ANNOTATORS:
             label = row.get(annotator, "None")
             # "None": this annotator did not label this question.
@@ -83,6 +81,10 @@ def _parse(tsv: str) -> dict[str, Any]:
                 marked = entry["labels"].setdefault(annotator, [])
                 if label == "Relevant":
                     marked.append(index)
+    # Gold marks are sentence indexes, so a policy's sentences go in index order, gaps kept empty.
+    policies = {
+        p: [s.get(i, "") for i in range(max(s) + 1)] for p, s in segments.items()
+    }
     return {
         "policies": policies,
         "questions": [

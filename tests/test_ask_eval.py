@@ -163,3 +163,19 @@ def test_a_cut_off_reply_fails_at_once(tmp_path, monkeypatch):
     monkeypatch.setattr(ask_eval, "answer_from_text", cut_off)
     report = ask_eval.evaluate(questions[:1], "m")
     assert report["failed_questions"] == 1 and len(calls) == 1
+
+
+def test_sentences_keep_their_index_when_rows_come_out_of_order(tmp_path):
+    header, *rows = _tsv().split("\n")
+    shuffled = "\n".join([header, rows[2], rows[0], rows[1], *rows[3:]])
+
+    class Shuffled(_Response):
+        content = shuffled.encode()
+
+    first = ask_eval.load_questions(
+        cache_dir=tmp_path, get=lambda url, timeout: Shuffled()
+    )[0]
+    assert first["sentences"][0] == "We collect your email." and first["gold"] == [
+        [0],
+        [0, 1],
+    ]
