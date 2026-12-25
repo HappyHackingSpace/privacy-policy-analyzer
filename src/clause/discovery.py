@@ -705,7 +705,12 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
     # === PHASE 2: Sitemap-based discovery ===
     for sm in _get_sitemaps_from_robots(base):
         # Sitemap order says nothing: a "/blog/privacy-tips" post can come before "/privacy-policy".
-        found = sorted(_fetch_sitemap_urls(sm, max_urls=50, profile=profile), key=lambda u: _score_candidate(u, "", profile, base))
+        # Among equals the shorter path wins: adobe.com lists "/privacy/policy-youngerusers.html"
+        # before "/privacy/policy.html", and dated versions before "enterprise-licensing.html".
+        found = sorted(
+            _fetch_sitemap_urls(sm, max_urls=50, profile=profile),
+            key=lambda u: (_score_candidate(u, "", profile, base), len(_SLUG_WORD.findall(urlsplit(u).path))),
+        )
         for _ in range(_MAX_OFF_TOPIC):
             if not (cand := _first_verified(found)):
                 break

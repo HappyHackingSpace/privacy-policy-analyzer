@@ -197,3 +197,15 @@ def test_an_abbreviation_names_the_document_only_as_a_whole_segment():
     # Full names inside a slug still count, and so does a segment that is the word itself.
     assert discovery._names_document("https://e.com/legal/terms-of-service-europe", terms)
     assert discovery._names_document("https://e.com/agb-shop/terms", terms)
+
+
+def test_among_equal_sitemap_matches_the_shorter_path_wins(monkeypatch):
+    # adobe.com's sitemap order: the children's policy first, the policy itself second.
+    sitemap = (
+        f"<urlset {_NS}><url><loc>https://e.com/ru/privacy/policy-youngerusers.html</loc></url>"
+        "<url><loc>https://e.com/ru/privacy/policy.html</loc></url></urlset>"
+    )
+    monkeypatch.setattr(discovery, "_http_get", lambda url, timeout=5: _Resp(sitemap.encode()) if url == "https://e.com/sitemap.xml" else None)
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: None)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.endswith(".html"))
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/ru/privacy/policy.html"
