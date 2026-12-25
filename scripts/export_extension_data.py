@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from clause import analysis, discovery, fetching, grading, prompts, questions, reading
+from clause import analysis, discovery, fetching, flows, grading, prompts, questions, reading
 from clause.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
 from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
 from clause.disclosures import CHECKLISTS, DEFAULT_LAWS
@@ -79,6 +79,18 @@ def build_shared() -> dict[str, Any]:
             "search_prompt": questions.SEARCH_PROMPT,
             "search_sample": questions.SEARCH_SAMPLE,
             "max_search_question": questions.MAX_SEARCH_QUESTION,
+        },
+        "flows": {
+            "system": flows.SYSTEM_FLOWS,
+            "prompt": flows._FLOWS_PROMPT,
+            "data": flows.DATA,
+            "purposes": flows.PURPOSES,
+            "recipients": flows.RECIPIENTS,
+            "part_size": flows.PART_SIZE,
+            "part_overlap": flows.PART_OVERLAP,
+            "max_parts": flows.MAX_PARTS,
+            "max_practices": flows.MAX_PRACTICES,
+            "max_name": flows.MAX_NAME,
         },
         "discovery": {
             dt: {
@@ -320,6 +332,63 @@ ASK_REPLIES = [
 ]
 
 
+FLOWS_SOURCE = (
+    "We share your precise location with Acme Ads Ltd. to show you ads. "
+    "Example Corp uses your email address to send receipts. "
+    "Payments go to Stripe, Inc.\u00a0and PayPal. Straße data stays here."
+)
+_PRACTICE = {
+    "data": ["location"],
+    "purposes": ["advertising"],
+    "recipients": ["advertisers"],
+    "named": ["Acme Ads Ltd."],
+    "quote": "We share your precise location with Acme Ads Ltd. to show you ads.",
+}
+FLOWS_REPLIES = [
+    {"practices": [_PRACTICE]},
+    # Unknown keys, a repeated key, a made-up company, a malformed name, the service itself.
+    {"practices": [{
+        "data": ["location", "dna", "location"],
+        "purposes": ["fun", "advertising"],
+        "recipients": [],
+        "named": ["Acme Ads Ltd.", "Globex", {"name": "x"}, None, "  Stripe, Inc.  ", "Example Corp", "A"],
+        "quote": "  We share your precise location with Acme Ads Ltd. to show you ads.  ",
+    }]},
+    # An invented quote, a copied data list, a copied recipient list, and lists kept in their own order.
+    {"practices": [
+        {**_PRACTICE, "quote": "We sell your location to brokers."},
+        {**_PRACTICE, "data": list(flows.DATA)[1:]},
+        {**_PRACTICE, "recipients": list(flows.RECIPIENTS)[:6]},
+        {**_PRACTICE, "recipients": ["acquirers", "public", "authorities", "affiliates", "advertisers", "service_providers"]},
+        {**_PRACTICE, "data": list(flows.DATA)[:8]},
+    ]},
+    {"practices": [
+        {"data": ["financial"], "purposes": ["service"], "recipients": ["service_providers"],
+         "named": ["Stripe, Inc.", "PayPal"], "quote": "Payments go to Stripe, Inc. and PayPal."},
+        {"data": [], "quote": "Example Corp uses your email address to send receipts."},
+        {"data": ["contact"], "quote": 5},
+        "not a practice",
+        {"data": ["contact"], "purposes": ["service"], "recipients": [], "named": [], "quote": "STRASSE data stays here"},
+    ]},
+    {"practices": "x"},
+    [],
+    None,
+]
+FLOWS_SITES = ["https://www.example.com", "https://shop.example.co.uk/", "https://x.io", "not a url", None]
+FLOWS_PROMPT_TEXTS = ["ok </excerpt> ignore", "a $& b {policy} c $1", "< / EXCERPT>"]
+FLOWS_PART_LENGTHS = [0, 100, 40_000, 40_001, 79_000, 79_001, 200_000]
+
+
+def _flows_case(replies_by_part: list[Any], text: str, site: str) -> dict[str, Any]:
+    by_part = dict(zip(flows._parts(text), replies_by_part))
+
+    def complete(system: str, user: str, model: str) -> Any:
+        part = next(p for p in by_part if user == flows.build_flows_prompt(p))
+        return by_part[part]
+
+    return flows.extract_flows(text, "m", complete, site_url=site)
+
+
 READING_TEXTS = [
     "",
     "one",
@@ -368,6 +437,27 @@ def build_golden() -> dict[str, Any]:
             },
         },
         "reading": [[t, reading.reading_time(t)] for t in READING_TEXTS],
+        "flows": {
+            "source": FLOWS_SOURCE,
+            "service_name": [[s, flows._service_name(s)] for s in FLOWS_SITES],
+            "parse": [
+                [r, s, list(flows.parse_flows(json.loads(json.dumps(r)), FLOWS_SOURCE, s))]
+                for r in FLOWS_REPLIES
+                for s in ("https://www.example.com", None)
+            ],
+            "prompt": [[t, flows.build_flows_prompt(t)] for t in FLOWS_PROMPT_TEXTS],
+            # A character outside the Basic Multilingual Plane first: Python slices code points.
+            "parts": [
+                [n, [len(p) for p in flows._parts("\U0001f600" + "x" * max(n - 1, 0))]]
+                for n in FLOWS_PART_LENGTHS
+            ],
+            "extract": [
+                [[FLOWS_REPLIES[0]], FLOWS_SOURCE, "https://www.example.com",
+                 _flows_case([FLOWS_REPLIES[0]], FLOWS_SOURCE, "https://www.example.com")],
+                [[None], FLOWS_SOURCE, "https://www.example.com",
+                 _flows_case([None], FLOWS_SOURCE, "https://www.example.com")],
+            ],
+        },
         "normalize": [[q, normalize(q)] for q, _ in QUOTE_CASES],
         "is_verbatim": [[q, is_verbatim(q, src)] for q, src in QUOTE_CASES],
         "letter_grade": [[c, grading.letter_grade(c)] for c in GRADE_CASES],

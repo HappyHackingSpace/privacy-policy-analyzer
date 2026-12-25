@@ -6,16 +6,19 @@ import {
   aggregateChunkResults,
   askTerms,
   buildAskPrompt,
+  buildFlowsPrompt,
   buildReport,
   buildSearchPrompt,
   buildUserPrompt,
   capChunks,
   checkAnswer,
   checkReply,
+  flowsParts,
   isDocumentLike,
   isVerbatim,
   letterGrade,
   normalize,
+  parseFlows,
   pyRound,
   isArticleSlug,
   rankCandidates,
@@ -24,9 +27,10 @@ import {
   readsLike,
   searchQuestion,
   splitIntoChunks,
+  summarizeFlows,
   readingTime,
 } from "../pipeline.js";
-import { registrableDomain } from "../direct.js";
+import { registrableDomain, serviceName } from "../direct.js";
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const shared = load("../shared.json");
@@ -239,4 +243,22 @@ test("past versions rank after the current document, as in discovery.py", () => 
     assert.equal(scoreCandidate(url, "Terms of Service", profile)[0] === 1, archived, url);
   }
   assert.equal(current[0], 0);
+});
+
+test("data practices match the Python extraction", () => {
+  const flows = golden.flows;
+  for (const [site, expected] of flows.service_name) assert.equal(serviceName(site, shared), expected, String(site));
+  for (const [reply, site, expected] of flows.parse) {
+    assert.deepEqual(parseFlows(reply, flows.source, serviceName(site, shared), shared), expected, `${JSON.stringify(reply)} ${site}`);
+  }
+  for (const [text, expected] of flows.prompt) assert.equal(buildFlowsPrompt(text, shared), expected, text);
+  for (const [n, lengths] of flows.parts) {
+    const text = "\u{1F600}" + "x".repeat(Math.max(n - 1, 0));
+    assert.deepEqual(flowsParts(text, shared).map((p) => [...p].length), lengths, String(n));
+  }
+  for (const [replies, text, site, expected] of flows.extract) {
+    const parts = flowsParts(text, shared);
+    const outcomes = parts.map((part, i) => (replies[i] ? parseFlows(replies[i], part, serviceName(site, shared), shared) : null));
+    assert.deepEqual(summarizeFlows(outcomes, text, shared), expected);
+  }
 });

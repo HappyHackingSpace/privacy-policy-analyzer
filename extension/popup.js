@@ -9,6 +9,7 @@ import {
   askRequest,
   changeSummary,
   errorMessage,
+  flowRows,
   gradeClass,
   labelSections,
   quoteLink,
@@ -38,10 +39,10 @@ async function apiBase() {
   return apiBase;
 }
 
-async function fetchReport(base, site, docType, tosdr) {
+async function fetchReport(base, site, docType, tosdr, flows) {
   let resp;
   try {
-    resp = await fetch(analyzeUrl(base, site, docType, { tosdr }), { headers: CLIENT_HEADERS });
+    resp = await fetch(analyzeUrl(base, site, docType, { tosdr, flows }), { headers: CLIENT_HEADERS });
   } catch {
     return { error: errorMessage(0, null, base) };
   }
@@ -66,6 +67,36 @@ function renderQuote(docUrl, quote) {
   const href = quoteLink(docUrl, quote);
   if (!href) return quoteEl;
   return el("a", { className: "quote-link", href, target: "_blank", rel: "noopener", title: "Show this passage in the document" }, quoteEl);
+}
+
+function renderFlows(report) {
+  const flows = report.data_flows;
+  const rows = flowRows(flows, shared.flows);
+  const section = el("div", { className: "flows" }, el("h3", { textContent: "What it collects, why, and who gets it" }));
+  for (const row of rows) {
+    const uses = row.purposes.length ? row.purposes.join(", ") : "purpose not stated";
+    const goesTo = row.recipients.length ? `shared with ${row.recipients.join(", ")}` : "kept by the service";
+    section.append(
+      el(
+        "details",
+        { className: "flow" },
+        el("summary", {}, el("strong", { textContent: row.label }), el("span", { className: "muted", textContent: ` ${uses}; ${goesTo}` })),
+        ...row.quotes.flatMap(({ quote, claims }) => [
+          renderQuote(report.resolved_url, quote),
+          ...(claims.length ? [el("div", { className: "muted claims", textContent: claims.join(", ") })] : []),
+        ]),
+      ),
+    );
+  }
+  const notes = [];
+  if (flows.status === "failed") notes.push("The model gave no usable list of data practices.");
+  else if (flows.failed_parts) notes.push(`${flows.failed_parts} part(s) got no usable reply, so this list may be incomplete.`);
+  if (flows.rejected) notes.push(`${flows.rejected} left out: their quotes were not found in the text.`);
+  if (flows.unclear) notes.push(`${flows.unclear} left out: the model listed nearly every category.`);
+  if (flows.truncated) notes.push("The policy is longer than the part read.");
+  if (!rows.length && !notes.length) notes.push("No data practices found.");
+  for (const note of notes) section.append(el("p", { className: "muted", textContent: note }));
+  return section;
 }
 
 function renderCard(docType, { report, error }) {
@@ -111,6 +142,7 @@ function renderCard(docType, { report, error }) {
       ),
     );
   }
+  if (report.data_flows) card.append(renderFlows(report));
   const change = changeSummary(report.changes);
   if (change) card.append(el("p", { className: "change", textContent: change }));
   for (const risk of worstCategories(report.category_scores)) {
@@ -316,7 +348,7 @@ async function analyze(site, settings) {
     const results =
       settings.mode === "direct"
         ? await analyzeInExtension(site, settings, status)
-        : await Promise.all(DOC_TYPES.map(async (dt, i) => fetchReport(await apiBase(), site, dt, i === 0)));
+        : await Promise.all(DOC_TYPES.map(async (dt, i) => fetchReport(await apiBase(), site, dt, i === 0, settings.flows)));
     docs.replaceChildren(...results.map((r, i) => renderCard(DOC_TYPES[i], r)));
     renderTosdr(results[0].report?.tosdr);
   } catch (err) {

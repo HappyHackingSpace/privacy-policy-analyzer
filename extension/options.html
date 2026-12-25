@@ -35,6 +35,11 @@
     <p class="hint">The key stays in this browser and is sent only to this endpoint. The policy text is sent to it for analysis.
       For Ollama use <code>http://localhost:11434/v1</code> and start it with <code>OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*</code>.</p>
   </fieldset>
+  <fieldset>
+    <legend>Report</legend>
+    <label><input id="flows" type="checkbox"> List what data the privacy policy collects, why, and who gets it</label>
+    <p class="hint">One more model call per privacy policy, run while it is scored.</p>
+  </fieldset>
   <p><button id="save" type="button">Save</button>
     <button id="forget" class="secondary" type="button">Forget stored results</button></p>
   <p id="status"></p>

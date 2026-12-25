@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   analyzeUrl,
+  flowRows,
   appUrl,
   askRequest,
   changeSummary,
@@ -181,4 +182,40 @@ test("labelSections names each section and the data types under Play categories"
       { title: "Collected", items: ["Personal info: Email address, Phone number"] },
     ],
   );
+});
+
+test("analyzeUrl asks for data practices for privacy policies only", () => {
+  const params = (docType, opts) => new URL(analyzeUrl("http://h", "https://s", docType, opts)).searchParams;
+  assert.equal(params("privacy", { flows: true }).get("flows"), "true");
+  assert.equal(params("terms", { flows: true }).has("flows"), false);
+  assert.equal(params("privacy").has("flows"), false);
+});
+
+test("flowRows groups practices by kind of data and keeps each quote's claims", () => {
+  const tables = {
+    data: { contact: "Contact details", location: "Location" },
+    purposes: { advertising: "Advertising", service: "Providing the service" },
+    recipients: { advertisers: "Advertisers" },
+  };
+  const rows = flowRows(
+    {
+      practices: [
+        { data: ["location"], purposes: ["advertising"], recipients: ["advertisers"], named: ["Acme Ads"], quote: "Q1" },
+        { data: ["contact", "location"], purposes: ["service"], recipients: [], named: [], quote: "Q2" },
+        { data: ["dna"], purposes: [], recipients: [], named: [], quote: "Q3" },
+      ],
+    },
+    tables,
+  );
+  assert.deepEqual(
+    rows.map((r) => r.label),
+    ["Contact details", "Location", "dna"],
+  );
+  assert.deepEqual(rows[1].purposes, ["Advertising", "Providing the service"]);
+  assert.deepEqual(rows[1].recipients, ["Advertisers", "Acme Ads"]);
+  assert.deepEqual(rows[1].quotes, [
+    { quote: "Q1", claims: ["Advertising", "Advertisers", "Acme Ads"] },
+    { quote: "Q2", claims: ["Providing the service"] },
+  ]);
+  assert.deepEqual(flowRows(undefined, tables), []);
 });

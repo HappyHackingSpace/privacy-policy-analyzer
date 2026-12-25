@@ -148,9 +148,8 @@ def _service_name(site_url: str | None) -> str | None:
     # Imported here: clause.thirdparty pulls in BeautifulSoup, which the CLI should not load at startup.
     from clause.thirdparty import registrable_domain
 
-    host = urlsplit(
-        site_url if site_url and "//" in site_url else f"//{site_url or ''}"
-    ).hostname
+    # A URL with its scheme, as analyze passes it; anything else has no site to tell apart.
+    host = urlsplit(site_url or "").hostname
     label = registrable_domain(host).split(".")[0] if host else ""
     return label if len(label) >= 3 else None
 
