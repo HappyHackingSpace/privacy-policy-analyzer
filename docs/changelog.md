@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- Change tracking with `--flows` (in `clause`, `clause watch` and the library) reports kinds of data a
+  changed privacy policy newly shares or stops sharing, such as "Now: Location shared with advertisers and ad
+  networks". A route counts only when its quote is new text, or for a removal when its quotes are gone, so a
+  different model reading of the same sentences is not a change.
 - `clause compare --flows` lines up the sites' data practices: for each kind of data, who gets it and
   why at each site, with a quote, and "not read" kept apart from "not mentioned".
 - The HTML report draws `--flows` data practices as a flow diagram, from kinds of data to purposes to

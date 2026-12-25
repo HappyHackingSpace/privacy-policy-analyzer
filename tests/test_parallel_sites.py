@@ -52,7 +52,7 @@ def test_compare_analyzes_sites_at_once_in_input_order(monkeypatch, tmp_path):
 def test_watch_analyzes_sites_at_once(monkeypatch, tmp_path):
     seen = []
 
-    def slow(site, doc_type, model, cache):
+    def slow(site, doc_type, model, cache, flows=False):
         time.sleep(SLOW)
         seen.append((site, doc_type))
         return _result(site, doc_type)
@@ -102,7 +102,7 @@ def test_ctrl_c_drops_sites_not_started_yet(tmp_path):
 def test_watch_checks_each_site_once_however_it_is_spelled(monkeypatch, tmp_path):
     seen = []
 
-    def analyze(site, doc_type, model, cache):
+    def analyze(site, doc_type, model, cache, flows=False):
         seen.append(site)
         return _result(site, doc_type)
 
@@ -120,7 +120,7 @@ def test_watch_checks_each_site_once_however_it_is_spelled(monkeypatch, tmp_path
 
 def test_watch_keeps_the_first_spelling_and_the_list_order(monkeypatch, tmp_path):
     monkeypatch.setattr(
-        watch, "analyze", lambda site, doc_type, model, cache: _result(site, doc_type)
+        watch, "analyze", lambda site, doc_type, model, cache, flows=False: _result(site, doc_type)
     )
     monkeypatch.setattr(
         watch, "change_entry", lambda site, report, include_minor: {"site": site}

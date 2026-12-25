@@ -89,7 +89,7 @@ def test_cli_posts_changes_to_webhook(monkeypatch, tmp_path):
     monkeypatch.setattr(
         watch,
         "watch_sites",
-        lambda s, d, model, cache, include_minor, jobs: (
+        lambda s, d, model, cache, include_minor, jobs, flows: (
             ([change], []) if s == ["https://a.example"] else ([], [])
         ),
     )
@@ -157,7 +157,7 @@ def test_failed_webhook_keeps_changes_for_the_next_run(monkeypatch, tmp_path):
     sites.write_text("https://a.example\n")
     runs = iter([[{"site": "1"}], [{"site": "2"}]])
     monkeypatch.setattr(
-        watch, "watch_sites", lambda s, d, model, cache, include_minor, jobs: (next(runs), [])
+        watch, "watch_sites", lambda s, d, model, cache, include_minor, jobs, flows: (next(runs), [])
     )
     posted = []
 

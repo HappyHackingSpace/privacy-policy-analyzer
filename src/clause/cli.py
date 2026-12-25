@@ -139,7 +139,12 @@ def main(
                     fg="magenta",
                     err=True,
                 )
-                for word, key in (("Now", "clauses_added"), ("No longer found", "clauses_removed")):
+                for word, key in (
+                    ("Now", "clauses_added"),
+                    ("No longer found", "clauses_removed"),
+                    ("Now", "flows_added"),
+                    ("No longer", "flows_removed"),
+                ):
                     if payload.get(key):
                         labels = ", ".join(c["label"] for c in payload[key])
                         click.secho(f"      {tag}{word}: {labels}", fg="magenta", err=True)
