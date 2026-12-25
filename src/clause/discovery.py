@@ -34,7 +34,10 @@ _PRIVACY_REGEX_PATTERNS = [
     #    No \b next to non-ASCII letters: the extension runs these in JavaScript, where \b is ASCII-only.
     re.compile(
         r"gizlilik|veri[-_\s]+politikas|aydınlatma[-_\s]+metni|aydinlatma[-_\s]+metni|\bkvkk\b"
-        r"|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\s]+(?:sulla[-_\s]+)?privacy",
+        r"|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\s]+(?:sulla[-_\s]+)?privacy"
+        # Czech (seznam.cz's "ochrana-udaju"), Polish, Dutch, Russian.
+        r"|ochran[auy][-_\s]+(?:osobn[ií]ch[-_\s]+)?[uú]daj|soukrom[ií]|prywatno[sś]|ochrona[-_\s]+danych"
+        r"|privacyverklaring|privacybeleid|конфиденциальност|персональных[-_\s]+данных",
         re.IGNORECASE,
     ),
     re.compile(r"\bsecurity[-_]policy\b", re.IGNORECASE),    # 6
@@ -67,6 +70,14 @@ _PRIVACY_CUES = (
     "隱私",
     "개인정보",
     "privatsphäre",
+    "ochrana osobních údajů",
+    "ochrana-udaju",
+    "soukromí",
+    "prywatności",
+    "privacyverklaring",
+    "privacybeleid",
+    "конфиденциальност",
+    "персональных данных",
 )
 
 # Link labels that name the policy itself. "Notice" and "statement" are as standard as
@@ -103,7 +114,11 @@ _TERMS_REGEX_PATTERNS = [
     re.compile(
         r"kullan[iı]m[-_\s]+(?:ko[sş]ullar|[sş]artlar)|hizmet[-_\s]+[sş]artlar|nutzungsbedingungen|\bagb\b"
         r"|t[eé]rminos[-_\s]+(?:y[-_\s]+condiciones|de[-_\s]+uso)|condiciones[-_\s]+(?:de[-_\s]+uso|generales)"
-        r"|termos[-_\s]+de[-_\s]+uso|conditions[-_\s]+g[eé]n[eé]rales|\bcgu\b|termini[-_\s]+e[-_\s]+condizioni",
+        r"|termos[-_\s]+de[-_\s]+uso|conditions[-_\s]+g[eé]n[eé]rales|\bcgu\b|termini[-_\s]+e[-_\s]+condizioni"
+        # Czech (seznam.cz's "smluvni-podminky"), Polish, Dutch, Russian.
+        r"|(?:smluvn[ií]|obchodn[ií]|v[sš]eobecn[eé])[-_\s]+podm[ií]nky|podm[ií]nky[-_\s]+(?:pou[zž]it[ií]|u[zž][ií]v[aá]n[ií])"
+        r"|regulamin|warunki[-_\s]+(?:korzystania|u[zż]ytkowania)|gebruiksvoorwaarden|algemene[-_\s]+voorwaarden"
+        r"|пользовательское[-_\s]+соглашение|условия[-_\s]+использования|правила[-_\s]+пользования",
         re.IGNORECASE,
     ),
     re.compile(r"\bterms\b", re.IGNORECASE),
@@ -131,6 +146,12 @@ _TERMS_CUES = (
     "服务条款",
     "服務條款",
     "이용약관",
+    "podmínky",
+    "podminky",
+    "regulamin",
+    "voorwaarden",
+    "пользовательское соглашение",
+    "условия использования",
 )
 
 _TERMS_KEYWORDS = [
@@ -598,6 +619,7 @@ _POLICY_WORDS = re.compile(
     r"|confidentialit|données personnelles|conditions|datenschutz|privatsphäre|personenbezogen|bedingungen|haftung"
     r"|riservatezza|dati personali|termini|condizioni|persoonsgegevens|voorwaarden"
     r"|prywatno|dane osobowe|regulamin|warunki|gizlilik|veri koruma|ki[şs]isel|ko[şs]ul|[şs]artlar|s[öo]zle[şs]me"
+    r"|osobn[ií]ch [uú]daj|soukrom|podm[ií]nk"
     r"|конфиденциальн|персональн|соглашени|услови|ответственност"
     r"|الخصوصية|البيانات الشخصية|شروط|个人信息|隐私|隱私|個人資料|個人資訊|條款|条款|個人情報|プライバシー|規約|개인정보|약관",
     re.IGNORECASE,

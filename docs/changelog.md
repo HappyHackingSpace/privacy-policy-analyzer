@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- Discovery recognizes privacy and terms links in Czech, Polish, Dutch and Russian, in the CLI and the
+  extension, so seznam.cz resolves to its "Ochrana údajů" and "Smluvní podmínky" pages.
 - `clause eval-ask` scores `clause ask` on the PrivacyQA test questions: sentence-level evidence F1 against the
   expert annotators, and how often a question nobody could answer still got an answer.
 - `clause eval-flows` scores the data-practice extraction on OPP-115: kinds of data collected, kinds
