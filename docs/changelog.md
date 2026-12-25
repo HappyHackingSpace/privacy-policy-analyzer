@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Discovery reads a site's sitemaps three at a time and ranks their matches together, with help, blog and news
+  pages after the rest, so canva.com resolves to its policies instead of a help article about policy updates.
 - Among equally good sitemap matches the shorter path wins, so adobe.com resolves to its privacy policy rather
   than its policy for younger users, and to its general terms rather than 2012 enterprise licensing terms.
 - In a sitemap, an abbreviation (tos, eula, agb, cgu) names the document only as a whole path segment, so a

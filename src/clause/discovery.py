@@ -608,6 +608,15 @@ _JUDGE_MIN_CHARS = 1000
 _MAX_OFF_TOPIC = 3
 
 
+# Sitemaps read at once. Each may be an index whose children are read at once too.
+_SITEMAP_BATCH = 3
+_ARTICLE_SECTION = re.compile(r"help|blog|news|support|faq|community|articles?|stories|press", re.IGNORECASE)
+
+
+def _in_article_section(url: str) -> bool:
+    return any(_ARTICLE_SECTION.fullmatch(seg) for seg in urlsplit(url).path.split("/"))
+
+
 def _off_topic(url: str) -> bool:
     """True when the page has text enough to judge and none of it is policy vocabulary."""
     resp = _http_get(url)
@@ -703,13 +712,23 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
             return _past_hub(best_url, candidates_set[best_url], profile, site), input_url
 
     # === PHASE 2: Sitemap-based discovery ===
-    for sm in _get_sitemaps_from_robots(base):
+    sitemaps = _get_sitemaps_from_robots(base)
+    # A few sitemaps at once, ranked together: canva.com's first holds only help articles
+    # ("/help/updates-to-privacy-policy/"), its second the policies.
+    for start in range(0, len(sitemaps), _SITEMAP_BATCH):
+        batch = sitemaps[start : start + _SITEMAP_BATCH]
+        with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+            lists = list(pool.map(lambda sm: _fetch_sitemap_urls(sm, max_urls=50, profile=profile), batch))
         # Sitemap order says nothing: a "/blog/privacy-tips" post can come before "/privacy-policy".
-        # Among equals the shorter path wins: adobe.com lists "/privacy/policy-youngerusers.html"
-        # before "/privacy/policy.html", and dated versions before "enterprise-licensing.html".
+        # Among equals a page outside a help or news section wins, then the shorter path: adobe.com
+        # lists "/privacy/policy-youngerusers.html" before "/privacy/policy.html".
         found = sorted(
-            _fetch_sitemap_urls(sm, max_urls=50, profile=profile),
-            key=lambda u: (_score_candidate(u, "", profile, base), len(_SLUG_WORD.findall(urlsplit(u).path))),
+            dict.fromkeys(u for urls in lists for u in urls),
+            key=lambda u: (
+                _score_candidate(u, "", profile, base),
+                _in_article_section(u),
+                len(_SLUG_WORD.findall(urlsplit(u).path)),
+            ),
         )
         for _ in range(_MAX_OFF_TOPIC):
             if not (cand := _first_verified(found)):
