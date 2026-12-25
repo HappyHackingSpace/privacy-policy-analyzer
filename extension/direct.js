@@ -13,8 +13,10 @@ import {
   checkAnswer,
   flowsParts,
   parseFlows,
+  pathPart,
   readingTime,
   salvageReply,
+  isArticleSlug,
   isDocumentLike,
   namesDocument,
   rankCandidates,
@@ -116,7 +118,12 @@ async function pastHub(link, page, docType, shared, loadPage, site) {
   const profile = shared.discovery[docType];
   const sameSite = sameSiteAs(site, shared);
   const score = scoreCandidate(link.url, link.text, profile, sameSite);
-  if (score[1] < urlPriority(docType, profile) || score[2] <= -2) return page;
+  const bare = urlPriority(docType, profile);
+  // As discovery._past_hub: a label naming both documents ("Terms & Privacy Policy") is not strong.
+  const label = String(link.text || "").toLowerCase();
+  const both = Object.entries(shared.discovery).some(([t, p]) => t !== docType && urlPriority(label, p) <= urlPriority(t, p));
+  const strongUrl = !isArticleSlug(link.url) && urlPriority(pathPart(link.url), profile) < bare;
+  if (score[2] <= -2 || strongUrl || (score[1] < bare && !both)) return page;
   // Judged by where it landed: /terms may redirect to the privacy policy itself.
   const landed = page.url || link.url;
   const wrongType =

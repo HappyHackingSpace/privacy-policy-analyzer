@@ -295,6 +295,16 @@ test("a hub reached through the bare word is followed to the document, as in dis
   assert.equal(terms.url, "https://e.com/terms-of-service/user");
 });
 
+test("a hub labeled with both documents is followed, as in discovery.py", async () => {
+  // whatsapp.com: the footer links its "/legal/" hub as "Terms & Privacy Policy".
+  const privacy = await findDocument("https://e.com", "privacy", shared, site({
+    "https://e.com": page("https://e.com/", "Home", [["https://e.com/legal/", "Terms & Privacy Policy"]]),
+    "https://e.com/legal/": page("https://e.com/legal/", HUB, [["https://e.com/legal/privacy-policy", "Privacy Policy"]]),
+    "https://e.com/legal/privacy-policy": page("https://e.com/legal/privacy-policy", DOC),
+  }));
+  assert.equal(privacy.url, "https://e.com/legal/privacy-policy");
+});
+
 test("a hub is kept when its links are dead, and a long page counts as the document", async () => {
   const dead = await findDocument("https://e.com", "terms", shared, site({
     "https://e.com": page("https://e.com/", "Home", [["https://e.com/legal", "Legal"]]),

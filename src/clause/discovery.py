@@ -702,10 +702,15 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
     and a clearly better link on it wins; strong picks are returned without a fetch.
     """
     score = _score_candidate(url, anchor_text, profile, site)
-    # An exact label ("Privacy Policy") is strong evidence however generic the URL is.
-    if score[1] < _get_url_priority(profile.doc_type, profile) or score[2] <= -2:
-        return url
+    bare = _get_url_priority(profile.doc_type, profile)
     others = [p for p in PROFILES.values() if p.doc_type != profile.doc_type]
+    # An exact label ("Privacy Policy") is strong evidence however generic the URL is; a label
+    # that names both documents is not (whatsapp.com's "/legal/" hub, "Terms & Privacy Policy").
+    label = anchor_text.lower()
+    both = any(_get_url_priority(label, o) <= _get_url_priority(o.doc_type, o) for o in others)
+    strong_url = not _is_article_slug(url) and _get_url_priority(_path_part(url), profile) < bare
+    if score[2] <= -2 or strong_url or (score[1] < bare and not both):
+        return url
     if not (resp := _http_get(url)):
         # Unread, a link that names the other document is that document: dropbox.com's
         # "Privacy & terms" on /terms, when the site throttles the second request.

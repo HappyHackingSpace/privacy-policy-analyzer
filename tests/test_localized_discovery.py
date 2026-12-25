@@ -1,5 +1,7 @@
 """Discovery ranks localized legal links above generic matches (verification stubbed)."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from clause import discovery
@@ -191,3 +193,19 @@ def test_an_unreadable_hub_named_for_the_other_document_falls_back_to_common_pat
     assert got == "https://x.com/privacy"
     # A hub that names neither document stays the pick.
     assert discovery._past_hub("https://x.com/legal", "legal", get_profile("privacy"), "https://x.com/") == "https://x.com/legal"
+
+
+def test_a_hub_labeled_with_both_documents_is_followed(monkeypatch):
+    # whatsapp.com links its "/legal/" hub as "Terms & Privacy Policy".
+    hub = '<p>Legal</p><a href="/legal/privacy-policy">Privacy Policy</a>'
+    monkeypatch.setattr(
+        discovery,
+        "_http_get",
+        lambda url, **kw: SimpleNamespace(text=hub, url=url, content=hub.encode()) if url == "https://x.com/legal/" else None,
+    )
+    monkeypatch.setattr(discovery, "_response_text", lambda resp: "Legal")
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, **kw: True)
+    got = discovery._past_hub("https://x.com/legal/", "terms & privacy policy", get_profile("privacy"), "https://x.com/")
+    assert got == "https://x.com/legal/privacy-policy"
+    # A label naming only this document is still enough on its own.
+    assert discovery._past_hub("https://x.com/legal/", "privacy policy", get_profile("privacy"), "https://x.com/") == "https://x.com/legal/"
