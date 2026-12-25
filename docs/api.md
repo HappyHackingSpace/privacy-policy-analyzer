@@ -61,7 +61,7 @@ flags and recommendations with one more model call after scoring, and adds
 `clause.prompts.normalize_language` resolves a code or name to the code, or raises `ValueError`.
 
 `flows=True` extracts a privacy policy's data practices while the chunks are scored, with one more model call
-per 10,000 characters (at most 16, four at a time), and adds `data_flows` to the detailed report:
+per 10,000 characters (at most 16, run `max_workers` at a time), and adds `data_flows` to the detailed report:
 
 ```json
 {"status": "ok", "verified": 1, "rejected": 0, "unclear": 0, "failed_parts": 0, "cut_parts": 0, "truncated": false,
