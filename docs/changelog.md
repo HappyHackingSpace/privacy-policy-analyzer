@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- The existence check confirms with GET when HEAD is redirected to an error page, so airbnb.com's terms
+  (served to GET as a help article) are found.
 - Discovery no longer takes a sitemap page whose address only happens to contain the word, such as
   booking.com's Tromso airport page (`/airport/no/tos.ar.html`) or a pharmacy product on yandex.ru: a page found
   only through the sitemap needs policy wording in its text, unless the text is too short to judge.
