@@ -1893,7 +1893,15 @@ in the previous version (<code>key</code>, <code>label</code>, <code>polarity</c
 those found before but not now (<code>key</code>, <code>label</code>, <code>polarity</code>). Both stay in the <code>summary</code> level. Only
 clauses both runs could report are compared, so a clause added to the catalog in a later release is not
 reported as new, and when the model differs from the previous run neither field appears. The model can
-still miss a quote in one run and find it in the other, so check the text before acting on either list.
+still miss a quote in one run and find it in the other, so check the text before acting on either list.</p>
+<p>With <code>flows=True</code> (<code>--flows</code>) both runs also record which kinds of data go to which kinds of recipient, and a
+changed document reports <code>flows_added</code> (<code>data</code>, <code>recipient</code>, <code>label</code> such as "Location shared with advertisers
+and ad networks", and the <code>evidence</code> quote) and <code>flows_removed</code> (<code>data</code>, <code>recipient</code>, <code>label</code>). These are
+grounded in the text rather than in two model readings: a route counts as added only when its quote is new
+text, absent from the previous version, and as removed only when none of the quotes that backed it remains.
+Data the service keeps in-house is not a route. Both runs need a complete extraction (no failed or cut-off
+part, not truncated) by the same model; otherwise neither field appears. A first <code>--flows</code> run on an
+unchanged document records its routes for the next change.
 Versions stored before clause tracking have no clause list, so the first change after upgrading reports
 neither field.</p>
 <h2 id="named-clauses">Named Clauses<a class="headerlink" href="#named-clauses" title="Permanent link">&para;</a></h2>
@@ -2153,10 +2161,12 @@ not bundled.</p>
 changed since its previous run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w">                                   </span><span class="c1"># prints {"changes": [...], "errors": [...]}</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w"> </span>--webhook<span class="w"> </span>https://hooks.example.com/clause
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--flows<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w">        </span><span class="c1"># also: "now: Location shared with advertisers ..."</span>
 </code></pre></div>
 <p>Each change entry has <code>site</code>, <code>doc_type</code>, <code>document_url</code>, <code>grade</code>, <code>previous_grade</code>, <code>added_count</code>,
-<code>removed_count</code>, up to five <code>added</code> and <code>removed</code> sentences, <code>clauses_added</code> and <code>clauses_removed</code> (see
-<a href="#change-tracking">Change Tracking</a>), and <code>seen_at</code>. The feed entry title names the clauses, as in
+<code>removed_count</code>, up to five <code>added</code> and <code>removed</code> sentences, <code>clauses_added</code> and <code>clauses_removed</code>,
+<code>flows_added</code> and <code>flows_removed</code> (empty unless <code>--flows</code>; see <a href="#change-tracking">Change Tracking</a>), and
+<code>seen_at</code>. The feed entry title names the clauses, as in
 "example.com terms changed (grade C to D): +3 / -1 sentences; now: Trains AI on your content". The first run for a document
 only records it. Changes where only a "Last updated" style line or formatting differs are skipped; <code>--include-minor</code> reports them too. <code>--feed</code> prepends entries to an Atom feed (the newest 100 are kept, with a <code>.json</code>
 sidecar next to the feed); <code>--webhook</code> POSTs <code>{"changes": [...]}</code> when anything changed. If the webhook
@@ -2517,7 +2527,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 09:53:03 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 10:03:01 UTC">December 25, 2026</span>
   </span>
 
     
