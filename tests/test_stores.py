@@ -589,6 +589,10 @@ def test_app_page_escapes_store_text_and_shows_mismatches():
     assert "Sells your personal data" in page and "Label: no data shared with third parties" in page
     assert "None declared." in page
     assert "language model" in page  # the model note appears only when the policy was analyzed
+    assert '<svg class="flow"' not in page  # no practices, no diagram
+    report["policy"]["data_flows"] = _flows(_practice(["location"], ["advertisers"], "We share location with ads."))
+    with_flows = stores.render_app_html(report)
+    assert "What the policy says it does with your data" in with_flows and '<svg class="flow"' in with_flows
     del report["policy"], report["mismatches"]
     assert "language model" not in stores.render_app_html(report)
 

@@ -683,7 +683,8 @@ An app whose page could not be read is listed with its `status` and has no cells
 are refused, because their categories differ. Library: `clause.stores.compare_labels(labels)`.
 
 `--html PATH` also writes a self-contained page (no scripts, no external requests): the label, with the
-policy's grade and mismatches when `--check` ran, or the comparison table for several links. Library:
+policy's grade, mismatches and data-practice flow diagram when `--check` ran, or the comparison table for
+several links. Library:
 `render_app_html(report)` and `render_app_compare_html(comparison)` in `clause.stores`.
 
 Library: `clause.stores.check_policy(label, model=...)`, `label_mismatches(label, clauses)` and
