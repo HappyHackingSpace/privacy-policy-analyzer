@@ -320,6 +320,7 @@ SUBCOMMANDS = {
     "mcp": ("mcp_server", "Run the MCP server for AI assistants (needs the mcp extra)."),
     "bench": ("bench", "Measure agreement with ToS;DR grades."),
     "eval": ("unfair_eval", "Score clause detection on LexGLUE UNFAIR-ToS."),
+    "eval-flows": ("flows_eval", "Score data-practice extraction on the OPP-115 corpus."),
     "history": ("history", "Show how a document changed, from Wayback Machine captures."),
     "app": ("stores", "Show an app's privacy label from the App Store or Google Play."),
     "tosdr-audit": ("tosdr_audit", "Check a site's ToS;DR points against its current text."),

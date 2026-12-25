@@ -537,6 +537,36 @@ comparable with these. The dataset
 is downloaded from the Hugging Face datasets server on the first run and kept in the cache directory; it is
 not bundled.
 
+### Data practices on OPP-115
+
+`clause eval-flows` scores the [data-practice extraction](#library) (`--flows`) on
+[OPP-115](https://usableprivacy.org/data), 115 website privacy policies whose collection and sharing
+practices three annotators labeled with the kind of data, the purpose and the third party:
+
+```bash
+uv run clause eval-flows --limit 20 --model gpt-4o-mini
+uv run clause eval-flows --json > opp115.json             # all 115 policies
+```
+
+Each policy goes through the same extraction, quote check and cut-off salvage as an analysis. Scores are per
+policy, in three tasks: `collected` (kinds of data the policy says it collects), `shared` (kinds it says it
+shares with any third party) and `purposes`, each with precision, recall, F1 and support per label,
+`micro_f1` and `macro_f1` as in `clause eval`. A label is gold for a policy when at least two of the three
+annotators marked it, from the consolidated annotations at overlap 0.75; "Does Not" annotations count for
+nothing. Only labels with a counterpart are scored: OPP-115's contact, personal identifier, device (cookies,
+IP addresses and device IDs, computer information), online activity, location, financial, health and
+demographic data, and its service, security, analytics, personalization, advertising, marketing and legal
+purposes (`DATA_TYPES` and `PURPOSES` in `flows_eval.py`). OPP-115 does not tell advertisers from other third
+parties, so recipients are scored only as shared or not. The result also has `verified_practices`,
+`rejected_practices` and `failed_policies` (no usable reply; scored as predicting nothing). Replies are cached
+per policy part like an analysis's, so an interrupted run resumes without paying twice.
+
+Published OPP-115 results label segments, not whole policies, so they are not directly comparable. The
+policies date from 2015 and 2016, and the corpus is about 100 MB: it is downloaded on the first run, reduced to
+the texts and labels in the cache directory, and not bundled. Its annotations are for research, teaching and
+scholarship only; publications that use it must cite Wilson et al., "The Creation and Analysis of a Website
+Privacy Policy Corpus", ACL 2016.
+
 ## Watching for changes
 
 `clause watch` re-checks a list of sites (one per line, `#` comments) and reports the documents whose text
