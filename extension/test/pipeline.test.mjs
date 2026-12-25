@@ -262,3 +262,10 @@ test("data practices match the Python extraction", () => {
     assert.deepEqual(summarizeFlows(outcomes, text, shared), expected);
   }
 });
+
+test("a run of spaces after a bracket is defanged in linear time", () => {
+  const start = performance.now();
+  buildUserPrompt("<" + " ".repeat(9000) + "X", "terms", shared);
+  // The backtracking pattern took most of a second here; the linear one under a millisecond.
+  assert.ok(performance.now() - start < 100);
+});

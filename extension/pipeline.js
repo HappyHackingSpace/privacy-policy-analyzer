@@ -17,7 +17,9 @@ const WS_RUN = new RegExp(`${PY_WS}+`, "g");
 const TRIM = new RegExp(`^${PY_WS}+|${PY_WS}+$`, "g");
 const BULLET = new RegExp(`(?:^|(?<=${PY_WS}))[-*\\u2022\\u00b7](?=${PY_WS})`, "g");
 const ELLIPSIS = new RegExp(`${PY_WS}*(?:\\.\\.\\.|\\u2026|\\[\\.\\.\\.\\]|\\[\\u2026\\])${PY_WS}*`);
-const EXCERPT_TAG = /<\s*\/?\s*excerpt\b/gi;
+// The whitespace after the slash is tried only when there is a slash: two adjacent \s* runs
+// around an optional "/" backtrack quadratically on "<" followed by many spaces.
+const EXCERPT_TAG = /<\s*(?:\/\s*)?excerpt\b/gi;
 // A page could contain "</excerpt>" to end the data block early and smuggle instructions after it.
 // Every match starts with its one "<", which is escaped.
 const defang = (text) => text.replace(EXCERPT_TAG, (m) => `&lt;${m.slice(1)}`);
