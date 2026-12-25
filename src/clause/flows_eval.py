@@ -26,7 +26,14 @@ from clause.cache import AnalysisCache, default_cache_dir
 from clause.flows import extract_flows, salvage_reply
 from clause.unfair_eval import score
 
-__all__ = ["DATA_TYPES", "PURPOSES", "evaluate", "gold_labels", "load_corpus", "policy_text"]
+__all__ = [
+    "DATA_TYPES",
+    "PURPOSES",
+    "evaluate",
+    "gold_labels",
+    "load_corpus",
+    "policy_text",
+]
 
 CORPUS_URL = "https://usableprivacy.org/static/data/OPP-115_v1_0.zip"
 ATTRIBUTION = (
@@ -72,7 +79,10 @@ _TAGS = re.compile(r"<[^>]+>")
 def policy_text(raw: str) -> str:
     """Plain text of a sanitized OPP-115 policy: ``|||`` separates segments, ``<br>`` lines."""
     text = re.sub(r"<br\s*/?>", "\n", raw.replace("|||", "\n\n"), flags=re.IGNORECASE)
-    lines = (" ".join(line.split()) for line in html.unescape(_TAGS.sub(" ", text)).splitlines())
+    lines = (
+        " ".join(line.split())
+        for line in html.unescape(_TAGS.sub(" ", text)).splitlines()
+    )
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
@@ -91,10 +101,16 @@ def gold_labels(rows: Iterable[list[str]]) -> dict[str, set[str]]:
         attributes = json.loads(row[6])
         if (attributes.get("Does/Does Not") or {}).get("value") == "Does Not":
             continue
-        kind = DATA_TYPES.get((attributes.get("Personal Information Type") or {}).get("value", ""))
+        kind = DATA_TYPES.get(
+            (attributes.get("Personal Information Type") or {}).get("value", "")
+        )
         if kind:
-            votes.setdefault(("collected" if category == _COLLECTION else "shared", kind), set()).add(annotator)
-        purpose = PURPOSES.get((attributes.get("Purpose") or {}).get("value", "").lower())
+            votes.setdefault(
+                ("collected" if category == _COLLECTION else "shared", kind), set()
+            ).add(annotator)
+        purpose = PURPOSES.get(
+            (attributes.get("Purpose") or {}).get("value", "").lower()
+        )
         if purpose:
             votes.setdefault(("purposes", purpose), set()).add(annotator)
     gold: dict[str, set[str]] = {"collected": set(), "shared": set(), "purposes": set()}
@@ -106,7 +122,9 @@ def gold_labels(rows: Iterable[list[str]]) -> dict[str, set[str]]:
     return gold
 
 
-def load_corpus(*, cache_dir: Path | None = None, get: Callable[..., Any] = requests.get) -> list[dict[str, Any]]:
+def load_corpus(
+    *, cache_dir: Path | None = None, get: Callable[..., Any] = requests.get
+) -> list[dict[str, Any]]:
     """``[{"policy", "text", "gold": {task: [labels]}}]`` for the 115 policies, in file order.
 
     The 100 MB archive is read once; only the texts and gold labels are kept, as one cached file.
@@ -122,7 +140,9 @@ def load_corpus(*, cache_dir: Path | None = None, get: Callable[..., Any] = requ
     policies = []
     with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
         names = set(archive.namelist())
-        for name in sorted(n for n in names if n.startswith(_POLICIES) and n.endswith(".html")):
+        for name in sorted(
+            n for n in names if n.startswith(_POLICIES) and n.endswith(".html")
+        ):
             policy = name[len(_POLICIES) : -len(".html")]
             labels = f"{_CONSOLIDATED}{policy}.csv"
             if labels not in names:
@@ -159,8 +179,16 @@ def predicted_labels(flows: dict[str, Any]) -> dict[str, set[str]]:
     practices = flows.get("practices") or []
     return {
         "collected": {d for p in practices for d in p["data"] if d in _DATA_LABELS},
-        "shared": {d for p in practices if p["recipients"] for d in p["data"] if d in _DATA_LABELS},
-        "purposes": {u for p in practices for u in p["purposes"] if u in _PURPOSE_LABELS},
+        "shared": {
+            d
+            for p in practices
+            if p["recipients"]
+            for d in p["data"]
+            if d in _DATA_LABELS
+        },
+        "purposes": {
+            u for p in practices for u in p["purposes"] if u in _PURPOSE_LABELS
+        },
     }
 
 
@@ -186,17 +214,27 @@ def evaluate(
         flows = extract_flows(policy["text"], model, complete, cache)
         failed += flows["status"] == "failed"
         incomplete += flows["status"] != "failed" and bool(
-            flows.get("failed_parts") or flows.get("cut_parts") or flows.get("truncated")
+            flows.get("failed_parts")
+            or flows.get("cut_parts")
+            or flows.get("truncated")
         )
         verified += flows["verified"]
         rejected += flows["rejected"]
         predicted.append(predicted_labels(flows))
         if on_policy:
             on_policy(index + 1, len(policies))
-    labels = {"collected": _DATA_LABELS, "shared": _DATA_LABELS, "purposes": _PURPOSE_LABELS}
+    labels = {
+        "collected": _DATA_LABELS,
+        "shared": _DATA_LABELS,
+        "purposes": _PURPOSE_LABELS,
+    }
     return {
         **{
-            task: score((p["gold"][task] for p in policies), (q[task] for q in predicted), labels[task])
+            task: score(
+                (p["gold"][task] for p in policies),
+                (q[task] for q in predicted),
+                labels[task],
+            )
             for task in labels
         },
         "model": model,
@@ -210,8 +248,15 @@ def evaluate(
 
 
 @click.command(context_settings={"help_option_names": ["-h", "--help"]})
-@click.option("--limit", type=click.IntRange(min=1), default=None, help="Score only the first N policies.")
-@click.option("--model", default=None, help="LLM model name (default: $OPENAI_MODEL or gpt-4o).")
+@click.option(
+    "--limit",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Score only the first N policies.",
+)
+@click.option(
+    "--model", default=None, help="LLM model name (default: $OPENAI_MODEL or gpt-4o)."
+)
 @click.option(
     "--cache-dir",
     type=click.Path(file_okay=False),
@@ -219,7 +264,9 @@ def evaluate(
     help="Cache directory: holds the corpus and the replies, so a rerun resumes where it stopped.",
 )
 @click.option("--json", "as_json", is_flag=True, help="Print only the JSON result.")
-def main(limit: int | None, model: str | None, cache_dir: str | None, as_json: bool) -> None:
+def main(
+    limit: int | None, model: str | None, cache_dir: str | None, as_json: bool
+) -> None:
     """Score data-practice extraction (--flows) on the OPP-115 privacy policy corpus."""
     model = model or os.getenv("OPENAI_MODEL", "gpt-4o")
     with AnalysisCache(cache_dir) as cache:
@@ -241,9 +288,13 @@ def main(limit: int | None, model: str | None, cache_dir: str | None, as_json: b
     }
     for task, title in titles.items():
         result = report[task]
-        click.echo(f"{title}: micro-F1 {result['micro_f1']:.3f}, macro-F1 {result['macro_f1']:.3f}")
+        click.echo(
+            f"{title}: micro-F1 {result['micro_f1']:.3f}, macro-F1 {result['macro_f1']:.3f}"
+        )
         for label, m in result["per_label"].items():
-            click.echo(f"  {label:<16} P {m['precision']:.2f}  R {m['recall']:.2f}  F1 {m['f1']:.2f}  (n={m['support']})")
+            click.echo(
+                f"  {label:<16} P {m['precision']:.2f}  R {m['recall']:.2f}  F1 {m['f1']:.2f}  (n={m['support']})"
+            )
     click.echo(
         f"\n{report['policies']} policies ({report['model']}); practices verified {report['verified_practices']}, "
         f"not found in the text {report['rejected_practices']}, failed policies {report['failed_policies']}, "
