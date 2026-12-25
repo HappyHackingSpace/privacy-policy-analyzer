@@ -950,25 +950,26 @@ its tests compare its output with Python's on the same inputs (<code>extension/t
 <a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a>│   ├── mcp_server.py              # `clause mcp` (MCP server)
 <a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a>│   ├── bench.py                   # `clause bench` (agreement with ToS;DR)
 <a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a>│   ├── unfair_eval.py             # `clause eval` (LexGLUE UNFAIR-ToS scores)
-<a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a>│   ├── tosdr.py                   # ToS;DR grade lookup
-<a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a>│   ├── tosdr_audit.py             # `clause tosdr-audit`
-<a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a>│   ├── htmlreport.py              # Self-contained HTML reports
-<a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a>│   ├── badge.py                   # SVG grade badges
-<a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a>│   ├── parallel.py                # Running per-site work a few at a time
-<a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a>│   └── models.py                  # Result and error types
-<a id="__codelineno-5-40" name="__codelineno-5-40" href="#__codelineno-5-40"></a>├── extension/                     # Browser extension (Chrome and Firefox)
-<a id="__codelineno-5-41" name="__codelineno-5-41" href="#__codelineno-5-41"></a>├── benchmarks/                    # Site lists for `clause bench`
-<a id="__codelineno-5-42" name="__codelineno-5-42" href="#__codelineno-5-42"></a>├── scripts/                       # Extension data and language table export, icon, banner and README example drawing
-<a id="__codelineno-5-43" name="__codelineno-5-43" href="#__codelineno-5-43"></a>├── tests/                         # pytest suite (no network or LLM needed)
-<a id="__codelineno-5-44" name="__codelineno-5-44" href="#__codelineno-5-44"></a>├── docs/                          # MkDocs site: user guide, API reference, changelog, assets
-<a id="__codelineno-5-45" name="__codelineno-5-45" href="#__codelineno-5-45"></a>├── .github/workflows/             # CI, docs, release, Dependabot
-<a id="__codelineno-5-46" name="__codelineno-5-46" href="#__codelineno-5-46"></a>├── pyproject.toml                 # Project configuration
-<a id="__codelineno-5-47" name="__codelineno-5-47" href="#__codelineno-5-47"></a>├── requirements.txt               # Legacy requirements
-<a id="__codelineno-5-48" name="__codelineno-5-48" href="#__codelineno-5-48"></a>├── .env.example                   # Environment template
-<a id="__codelineno-5-49" name="__codelineno-5-49" href="#__codelineno-5-49"></a>├── RESULTS.md                     # Early real-world runs (Facebook, TikTok)
-<a id="__codelineno-5-50" name="__codelineno-5-50" href="#__codelineno-5-50"></a>├── LICENSE
-<a id="__codelineno-5-51" name="__codelineno-5-51" href="#__codelineno-5-51"></a>├── CONTRIBUTING.md
-<a id="__codelineno-5-52" name="__codelineno-5-52" href="#__codelineno-5-52"></a>└── README.md
+<a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a>│   ├── flows_eval.py              # `clause eval-flows` (OPP-115 scores for --flows)
+<a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a>│   ├── tosdr.py                   # ToS;DR grade lookup
+<a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a>│   ├── tosdr_audit.py             # `clause tosdr-audit`
+<a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a>│   ├── htmlreport.py              # Self-contained HTML reports
+<a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a>│   ├── badge.py                   # SVG grade badges
+<a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a>│   ├── parallel.py                # Running per-site work a few at a time
+<a id="__codelineno-5-40" name="__codelineno-5-40" href="#__codelineno-5-40"></a>│   └── models.py                  # Result and error types
+<a id="__codelineno-5-41" name="__codelineno-5-41" href="#__codelineno-5-41"></a>├── extension/                     # Browser extension (Chrome and Firefox)
+<a id="__codelineno-5-42" name="__codelineno-5-42" href="#__codelineno-5-42"></a>├── benchmarks/                    # Site lists for `clause bench`
+<a id="__codelineno-5-43" name="__codelineno-5-43" href="#__codelineno-5-43"></a>├── scripts/                       # Extension data and language table export, icon, banner and README example drawing
+<a id="__codelineno-5-44" name="__codelineno-5-44" href="#__codelineno-5-44"></a>├── tests/                         # pytest suite (no network or LLM needed)
+<a id="__codelineno-5-45" name="__codelineno-5-45" href="#__codelineno-5-45"></a>├── docs/                          # MkDocs site: user guide, API reference, changelog, assets
+<a id="__codelineno-5-46" name="__codelineno-5-46" href="#__codelineno-5-46"></a>├── .github/workflows/             # CI, docs, release, Dependabot
+<a id="__codelineno-5-47" name="__codelineno-5-47" href="#__codelineno-5-47"></a>├── pyproject.toml                 # Project configuration
+<a id="__codelineno-5-48" name="__codelineno-5-48" href="#__codelineno-5-48"></a>├── requirements.txt               # Legacy requirements
+<a id="__codelineno-5-49" name="__codelineno-5-49" href="#__codelineno-5-49"></a>├── .env.example                   # Environment template
+<a id="__codelineno-5-50" name="__codelineno-5-50" href="#__codelineno-5-50"></a>├── RESULTS.md                     # Early real-world runs (Facebook, TikTok)
+<a id="__codelineno-5-51" name="__codelineno-5-51" href="#__codelineno-5-51"></a>├── LICENSE
+<a id="__codelineno-5-52" name="__codelineno-5-52" href="#__codelineno-5-52"></a>├── CONTRIBUTING.md
+<a id="__codelineno-5-53" name="__codelineno-5-53" href="#__codelineno-5-53"></a>└── README.md
 </code></pre></div>
 <h2 id="common-changes">Common changes<a class="headerlink" href="#common-changes" title="Permanent link">&para;</a></h2>
 <p><strong>A site resolves to the wrong document.</strong> Reproduce it with <code>uv run clause find &lt;site&gt;</code>, then look at

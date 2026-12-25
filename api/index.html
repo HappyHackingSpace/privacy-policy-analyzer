@@ -762,6 +762,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#data-practices-on-opp-115" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data practices on OPP-115
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1338,6 +1349,17 @@
     <span class="md-ellipsis">
       
         Clause detection on UNFAIR-ToS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#data-practices-on-opp-115" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data practices on OPP-115
       
     </span>
   </a>
@@ -2158,12 +2180,38 @@ twice. A stored group is reused only for the same model and the same sentences, 
 comparable with these. The dataset
 is downloaded from the Hugging Face datasets server on the first run and kept in the cache directory; it is
 not bundled.</p>
+<h3 id="data-practices-on-opp-115">Data practices on OPP-115<a class="headerlink" href="#data-practices-on-opp-115" title="Permanent link">&para;</a></h3>
+<p><code>clause eval-flows</code> scores the <a href="#library">data-practice extraction</a> (<code>--flows</code>) on
+<a href="https://usableprivacy.org/data">OPP-115</a>, 115 website privacy policies whose collection and sharing
+practices three annotators labeled with the kind of data, the purpose and the third party:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>eval-flows<span class="w"> </span>--limit<span class="w"> </span><span class="m">20</span><span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>eval-flows<span class="w"> </span>--json<span class="w"> </span>&gt;<span class="w"> </span>opp115.json<span class="w">             </span><span class="c1"># all 115 policies</span>
+</code></pre></div>
+<p>Each policy goes through the same extraction, quote check and cut-off salvage as an analysis. Scores are per
+policy, in three tasks: <code>collected</code> (kinds of data the policy says it collects or shares, since data it shares
+it also holds), <code>shared</code> (kinds it says it shares with any third party) and <code>purposes</code>, each with precision, recall, F1 and support per label,
+<code>micro_f1</code> and <code>macro_f1</code> as in <code>clause eval</code>. A label is gold for a policy when at least two of the three
+annotators marked it, from the consolidated annotations at overlap 0.75; "Does Not" annotations count for
+nothing. Only labels with a counterpart are scored: OPP-115's contact, personal identifier, device (cookies,
+IP addresses and device IDs, computer information), online activity, location, financial, health and
+demographic data, and its service, security, analytics, personalization, advertising, marketing and legal
+purposes (<code>DATA_TYPES</code> and <code>PURPOSES</code> in <code>flows_eval.py</code>). OPP-115 does not tell advertisers from other third
+parties, so recipients are scored only as shared or not. The result also has <code>verified_practices</code>,
+<code>rejected_practices</code>, <code>failed_policies</code> (no usable reply; scored as predicting nothing) and
+<code>incomplete_policies</code> (read only in part: a failed or cut-off part, or longer than the parts read, so some
+misses may be gaps). Replies are cached
+per policy part like an analysis's, so an interrupted run resumes without paying twice.</p>
+<p>Published OPP-115 results label segments, not whole policies, so they are not directly comparable. The
+policies date from 2015 and 2016, and the corpus is about 100 MB: it is downloaded on the first run, reduced to
+the texts and labels in the cache directory, and not bundled. Its annotations are for research, teaching and
+scholarship only; publications that use it must cite Wilson et al., "The Creation and Analysis of a Website
+Privacy Policy Corpus", ACL 2016.</p>
 <h2 id="watching-for-changes">Watching for changes<a class="headerlink" href="#watching-for-changes" title="Permanent link">&para;</a></h2>
 <p><code>clause watch</code> re-checks a list of sites (one per line, <code>#</code> comments) and reports the documents whose text
 changed since its previous run:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w">                                   </span><span class="c1"># prints {"changes": [...], "errors": [...]}</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w"> </span>--webhook<span class="w"> </span>https://hooks.example.com/clause
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--flows<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w">        </span><span class="c1"># also: "now: Location shared with advertisers ..."</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w">                                   </span><span class="c1"># prints {"changes": [...], "errors": [...]}</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w"> </span>--webhook<span class="w"> </span>https://hooks.example.com/clause
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>watch<span class="w"> </span>sites.txt<span class="w"> </span>--flows<span class="w"> </span>--feed<span class="w"> </span>changes.xml<span class="w">        </span><span class="c1"># also: "now: Location shared with advertisers ..."</span>
 </code></pre></div>
 <p>Each change entry has <code>site</code>, <code>doc_type</code>, <code>document_url</code>, <code>grade</code>, <code>previous_grade</code>, <code>added_count</code>,
 <code>removed_count</code>, up to five <code>added</code> and <code>removed</code> sentences, <code>clauses_added</code> and <code>clauses_removed</code>,
@@ -2191,8 +2239,8 @@ evenly and always including the oldest and newest), extracts each one's text as 
 compares each with the previous version. Captures whose sentences did not change, or changed only in a "Last
 updated" style line, are left out; the newest capture is also compared with the live page unless
 <code>--no-live</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>https://example.com/terms<span class="w"> </span>--no-discover<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>https://example.com/terms<span class="w"> </span>--no-discover<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--json
 </code></pre></div>
 <p><code>--json</code> prints <code>{"status", "url", "captures", "checked", "readable", "versions": [...]}</code>: each version has
 <code>timestamp</code>, <code>date</code>, <code>archive_url</code> (<code>null</code> for the live page) and, after the first, <code>changes</code> in the same
@@ -2209,7 +2257,7 @@ exits with status 1. Library: <code>clause.history.document_history(url, since=.
 and find it in the next, so a clause counts as added only if its quote is not in the previous version, and as
 removed only if its old quote is gone from this one. The privacy checklists are left out of these prompts to
 keep a long history cheap, and replies are cached by content hash like any analysis, so a rerun costs nothing.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span><span class="w"> </span>--clauses<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span><span class="nb">history</span><span class="w"> </span>reddit.com<span class="w"> </span>--since<span class="w"> </span><span class="m">2023</span><span class="w"> </span>--clauses<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
 </code></pre></div>
 <p>Library: <code>score_text(text, doc_type=..., model=...)</code> in <code>clause.analysis</code> grades text that did not come
 from a fetch.</p>
@@ -2217,8 +2265,8 @@ from a fetch.</p>
 <p><code>clause app &lt;link&gt;</code> reads the privacy label an app declares on its App Store or Google Play page, and the
 privacy policy link the store shows. Both stores serve the label in the page itself, so no browser or model
 is needed.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/signal-private-messenger/id874139669
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms"</span><span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/signal-private-messenger/id874139669
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=org.thoughtcrime.securesms"</span><span class="w"> </span>--json
 </code></pre></div>
 <p><code>--json</code> prints <code>{"status", "store", "app_id", "url", "name", "policy_url", "sections"}</code>. <code>store</code> is
 <code>app_store</code> or <code>google_play</code>, and <code>url</code> is the page that was read (the US storefront in English, so category
@@ -2284,10 +2332,10 @@ comparison may be incomplete instead of only "No mismatch found"; <code>clause.s
 that wording. Other clauses have no label equivalent and are not compared, and a section
 the page did not show is not read as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
 developer, not proof that the label is false.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=com.example.app"</span><span class="w"> </span>--check<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=com.example.app"</span><span class="w"> </span>--check<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
 </code></pre></div>
 <p>Several links from one store line the apps up instead (no <code>--check</code>):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/id874139669<span class="w"> </span>https://apps.apple.com/us/app/id310633997
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span>https://apps.apple.com/us/app/id874139669<span class="w"> </span>https://apps.apple.com/us/app/id310633997
 </code></pre></div>
 <p><code>--json</code> then prints <code>{"store", "apps": [{"app_id", "name", "url", "status"}], "rows": [{"category",
 "found": {app_id: section}}]}</code>. A cell is the strongest section the category appears in for that app
@@ -2305,9 +2353,9 @@ several links. Library:
 link is the developer's choice, and only plain requests go through the public-address guard.</p>
 <h2 id="comparing-sites">Comparing sites<a class="headerlink" href="#comparing-sites" title="Permanent link">&para;</a></h2>
 <p><code>clause compare</code> analyzes the same document type for two or more sites and lines them up:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>telegram.org<span class="w">                  </span><span class="c1"># privacy policies, JSON</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>github.com<span class="w"> </span>gitlab.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--html<span class="w"> </span>compare.html
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>--flows<span class="w"> </span>--html<span class="w"> </span>compare.html<span class="w">  </span><span class="c1"># plus who gets each kind of data</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>telegram.org<span class="w">                  </span><span class="c1"># privacy policies, JSON</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>github.com<span class="w"> </span>gitlab.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--html<span class="w"> </span>compare.html
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>--flows<span class="w"> </span>--html<span class="w"> </span>compare.html<span class="w">  </span><span class="c1"># plus who gets each kind of data</span>
 </code></pre></div>
 <p>The output is <code>{"doc_type", "sites", "clauses"}</code>. Each <code>sites</code> entry has <code>site</code>, <code>status</code>, <code>grade</code>,
 <code>overall_score</code>, and <code>resolved_url</code>, or <code>status: "error"</code> and a <code>reason</code>. Each <code>clauses</code> entry has <code>key</code>,
@@ -2327,20 +2375,20 @@ HTML page shows which, under a "Who gets your data" table.</p>
 <h2 id="finding-a-sites-documents">Finding a site's documents<a class="headerlink" href="#finding-a-sites-documents" title="Permanent link">&para;</a></h2>
 <p><code>clause find</code> runs only the discovery step of an analysis: it prints the privacy policy and terms links
 a site points to. It uses no model, so it needs no API key:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>github.com<span class="w"> </span>linkedin.com
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>duckduckgo.com<span class="w"> </span>--type<span class="w"> </span>terms<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>github.com<span class="w"> </span>linkedin.com
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>find<span class="w"> </span>duckduckgo.com<span class="w"> </span>--type<span class="w"> </span>terms<span class="w"> </span>--json
 </code></pre></div>
 <p>Each document has a <code>status</code>: <code>found</code> (discovered from the site), <code>given</code> (the URL already is that
 document) or <code>not_found</code> (<code>url</code> is then <code>null</code>). Several sites give a JSON list. Library:
 <code>clause.find.find_documents(url, doc_types=("privacy", "terms"))</code>.</p>
 <h2 id="asking-a-question">Asking a question<a class="headerlink" href="#asking-a-question" title="Permanent link">&para;</a></h2>
 <p><code>clause ask</code> answers one question from a site's privacy policy or terms:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>signal.org<span class="w"> </span><span class="s2">"Do they sell my data?"</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>github.com<span class="w"> </span><span class="s2">"Can they close my account without a reason?"</span><span class="w"> </span>--doc-type<span class="w"> </span>terms
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>signal.org<span class="w"> </span><span class="s2">"Do they sell my data?"</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>ask<span class="w"> </span>github.com<span class="w"> </span><span class="s2">"Can they close my account without a reason?"</span><span class="w"> </span>--doc-type<span class="w"> </span>terms
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">clause</span><span class="w"> </span><span class="kn">import</span> <span class="n">ask</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="s2">"signal.org"</span><span class="p">,</span> <span class="s2">"How long do they keep my messages?"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">clause</span><span class="w"> </span><span class="kn">import</span> <span class="n">ask</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">answer</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="s2">"signal.org"</span><span class="p">,</span> <span class="s2">"How long do they keep my messages?"</span><span class="p">)</span>
 </code></pre></div>
 <p>It finds the document like <code>clause</code> does, picks the passages that share the most words with the question
 (TF-IDF, no extra model or index), and asks the model to answer from those passages with verbatim quotes.
@@ -2398,20 +2446,20 @@ spend model tokens: clients that run read-only tools without asking will still a
 the HTTP API. <code>--allow-private</code> (or <code>CLAUSE_ALLOW_PRIVATE=1</code>) lifts that for trusted local use. The model
 and cache follow the usual <a href="#environment-variables">environment variables</a>.</p>
 <p>Most clients take a JSON entry like this one (Claude Desktop, Cursor, and others):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="p">{</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">    </span><span class="nt">"clause"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"uvx"</span><span class="p">,</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"--from"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause[mcp] @ git+https://github.com/HappyHackingSpace/clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mcp"</span><span class="p">],</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">      </span><span class="nt">"env"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"OPENAI_API_KEY"</span><span class="p">:</span><span class="w"> </span><span class="s2">"your-key"</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="p">{</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">    </span><span class="nt">"clause"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"uvx"</span><span class="p">,</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"--from"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause[mcp] @ git+https://github.com/HappyHackingSpace/clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"clause"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mcp"</span><span class="p">],</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="w">      </span><span class="nt">"env"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"OPENAI_API_KEY"</span><span class="p">:</span><span class="w"> </span><span class="s2">"your-key"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="http-api">HTTP API<a class="headerlink" href="#http-api" title="Permanent link">&para;</a></h2>
 <p>Install the optional extra and start the server:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>server
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>serve<span class="w">            </span><span class="c1"># http://127.0.0.1:8000, interactive docs at /docs</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>server
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>serve<span class="w">            </span><span class="c1"># http://127.0.0.1:8000, interactive docs at /docs</span>
 </code></pre></div>
 <ul>
 <li><code>GET /healthz</code>: liveness check.</li>
@@ -2445,9 +2493,9 @@ and cache follow the usual <a href="#environment-variables">environment variable
   report, with the same header and address guard. No model runs, so it counts only toward the general
   request limit.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span><span class="s1">'http://127.0.0.1:8000/v1/analyze?url=example.com&amp;doc_type=terms'</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"url": "example.com", "q": "Do they sell my data?"}'</span><span class="w"> </span>http://127.0.0.1:8000/v1/ask
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span><span class="s1">'http://127.0.0.1:8000/v1/analyze?url=example.com&amp;doc_type=terms'</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>curl<span class="w"> </span>-H<span class="w"> </span><span class="s1">'X-Clause-Client: curl'</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"url": "example.com", "q": "Do they sell my data?"}'</span><span class="w"> </span>http://127.0.0.1:8000/v1/ask
 </code></pre></div>
 <p>The header stops other web pages from using a local server: a page cannot add it to an image or form
 request, and a script that adds it needs a CORS preflight that only browser extensions pass.</p>
@@ -2490,23 +2538,23 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
 <li><code>2</code>: invalid command-line usage</li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># Privacy policy via auto-discovery</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>
-<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="c1"># Terms of service, detailed report</span>
-<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--report<span class="w"> </span>detailed
-<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>
-<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="c1"># Both documents, machine-readable</span>
-<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>both<span class="w"> </span>--json
-<a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>
-<a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="c1"># A known policy URL as-is, forcing Selenium for a client-rendered page</span>
-<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com/privacy<span class="w"> </span>--no-discover<span class="w"> </span>--fetch<span class="w"> </span>selenium
-<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>
-<a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a><span class="c1"># Terms of service with the ToS;DR community grade for comparison</span>
-<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--tosdr
-<a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a>
-<a id="__codelineno-24-16" name="__codelineno-24-16" href="#__codelineno-24-16"></a><span class="c1"># Tune chunking for very long policies</span>
-<a id="__codelineno-24-17" name="__codelineno-24-17" href="#__codelineno-24-17"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--chunk-size<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--chunk-overlap<span class="w"> </span><span class="m">300</span><span class="w"> </span>--max-chunks<span class="w"> </span><span class="m">25</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># Privacy policy via auto-discovery</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>
+<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="c1"># Terms of service, detailed report</span>
+<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--report<span class="w"> </span>detailed
+<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>
+<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="c1"># Both documents, machine-readable</span>
+<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>both<span class="w"> </span>--json
+<a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a>
+<a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a><span class="c1"># A known policy URL as-is, forcing Selenium for a client-rendered page</span>
+<a id="__codelineno-25-11" name="__codelineno-25-11" href="#__codelineno-25-11"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com/privacy<span class="w"> </span>--no-discover<span class="w"> </span>--fetch<span class="w"> </span>selenium
+<a id="__codelineno-25-12" name="__codelineno-25-12" href="#__codelineno-25-12"></a>
+<a id="__codelineno-25-13" name="__codelineno-25-13" href="#__codelineno-25-13"></a><span class="c1"># Terms of service with the ToS;DR community grade for comparison</span>
+<a id="__codelineno-25-14" name="__codelineno-25-14" href="#__codelineno-25-14"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--tosdr
+<a id="__codelineno-25-15" name="__codelineno-25-15" href="#__codelineno-25-15"></a>
+<a id="__codelineno-25-16" name="__codelineno-25-16" href="#__codelineno-25-16"></a><span class="c1"># Tune chunking for very long policies</span>
+<a id="__codelineno-25-17" name="__codelineno-25-17" href="#__codelineno-25-17"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>https://example.com<span class="w"> </span>--chunk-size<span class="w"> </span><span class="m">3000</span><span class="w"> </span>--chunk-overlap<span class="w"> </span><span class="m">300</span><span class="w"> </span>--max-chunks<span class="w"> </span><span class="m">25</span>
 </code></pre></div>
 
 
@@ -2530,7 +2578,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 10:31:51 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 11:06:48 UTC">December 25, 2026</span>
   </span>
 
     
