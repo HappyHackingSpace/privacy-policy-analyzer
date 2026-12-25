@@ -578,6 +578,33 @@ def _pick_best_verified_candidate(
 _HUB_MAX_CHARS = 5000
 
 
+# Words every privacy policy or terms page uses, in the languages discovery knows. A sitemap
+# match is judged by its URL alone, and a listing's slug can hold the word: booking.com's
+# Tromso airport page ("/airport/no/tos.ar.html"), a yandex.ru pharmacy product
+# ("...-stop-tos-30324"). Their text has none of these words; every policy measured had dozens.
+_POLICY_WORDS = re.compile(
+    r"privacy|personal (?:data|information)|terms|agree|liabilit"
+    r"|privacidad|privacidade|datos personales|dados pessoais|t[ée]rminos|termos|condiciones|condi[çc][õo]es"
+    r"|confidentialit|données personnelles|conditions|datenschutz|personenbezogen|bedingungen|haftung"
+    r"|riservatezza|dati personali|termini|condizioni|persoonsgegevens|voorwaarden"
+    r"|prywatno|dane osobowe|regulamin|warunki|gizlilik|ki[şs]isel|ko[şs]ul|s[öo]zle[şs]me"
+    r"|конфиденциальн|персональн|соглашени|услови|ответственност"
+    r"|الخصوصية|البيانات الشخصية|شروط|个人信息|隐私|條款|条款|個人情報|プライバシー|規約|개인정보|약관",
+    re.IGNORECASE,
+)
+# Text this long is enough to judge; shorter (or none, as on pages built by script) is not.
+_JUDGE_MIN_CHARS = 1000
+# A sitemap full of matching listings must not cost a page fetch each.
+_MAX_OFF_TOPIC = 3
+
+
+def _off_topic(url: str) -> bool:
+    """True when the page has text enough to judge and none of it is policy vocabulary."""
+    resp = _http_get(url)
+    text = (_response_text(resp) or "") if resp else ""
+    return len(text) >= _JUDGE_MIN_CHARS and not _POLICY_WORDS.search(text)
+
+
 def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -> str:
     """The document a weak pick links to, or the pick itself.
 
@@ -669,9 +696,13 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
     for sm in _get_sitemaps_from_robots(base):
         # Sitemap order says nothing: a "/blog/privacy-tips" post can come before "/privacy-policy".
         found = sorted(_fetch_sitemap_urls(sm, max_urls=50, profile=profile), key=lambda u: _score_candidate(u, "", profile, base))
-        if cand := _first_verified(found):
-            logger.debug("Found via sitemap: %s", cand)
-            return cand, input_url
+        for _ in range(_MAX_OFF_TOPIC):
+            if not (cand := _first_verified(found)):
+                break
+            if not _off_topic(cand):
+                logger.debug("Found via sitemap: %s", cand)
+                return cand, input_url
+            found = found[found.index(cand) + 1 :]
 
     # === PHASE 3: Common paths (last resort) ===
     if candidate_url := _first_verified([base + path for path in profile.common_paths]):

@@ -135,3 +135,41 @@ def test_a_sitemap_index_fetches_its_children_at_once_and_keeps_their_order(monk
     found = discovery._fetch_sitemap_urls("https://e.com/index.xml")
     assert found == [f"https://e.com/{i}/privacy-policy" for i in range(4)]
     assert time.monotonic() - start < 0.9  # one by one takes 1.2 s
+
+
+def _sitemap_site(monkeypatch, page_text):
+    """A site whose homepage links nothing and whose sitemap lists only an airport page."""
+    airport = "https://e.com/airport/no/tos.ar.html"
+    sitemap = f"<urlset {_NS}><url><loc>{airport}</loc></url></urlset>".encode()
+
+    def get(url, timeout=5):
+        if url == "https://e.com/robots.txt":
+            return None
+        if url == "https://e.com/sitemap.xml":
+            return _Resp(sitemap)
+        return _Resp(url.encode()) if url == airport else None
+
+    monkeypatch.setattr(discovery, "_http_get", get)
+    monkeypatch.setattr(discovery, "_response_text", lambda resp: page_text if resp.content == airport.encode() else None)
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: None)
+    live = {airport, "https://e.com/legal"}
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url in live)
+    return airport
+
+
+def test_a_sitemap_page_with_no_policy_words_is_skipped(monkeypatch):
+    # booking.com's Tromso airport page: "tos" in the URL, flights and hotels in the text.
+    _sitemap_site(monkeypatch, "Flights to Tromso. Hotels near the airport. Car rental. " * 40)
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal"
+
+
+def test_a_sitemap_page_too_short_to_judge_is_kept(monkeypatch):
+    # Pages built by script give no text over plain HTTP: no evidence either way.
+    airport = _sitemap_site(monkeypatch, None)
+    assert discovery.resolve_document_url("https://e.com/", "terms")[0] == airport
+
+
+def test_policy_words_in_other_languages_count():
+    for text in ("Bu sözleşme ve koşullar", "Условия использования", "利用規約", "Datenschutzerklärung"):
+        assert discovery._POLICY_WORDS.search(text), text
+    assert not discovery._POLICY_WORDS.search("Flights to Tromso. Hotels near the airport.")
