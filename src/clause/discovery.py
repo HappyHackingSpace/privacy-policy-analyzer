@@ -700,7 +700,13 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
     # An exact label ("Privacy Policy") is strong evidence however generic the URL is.
     if score[1] < _get_url_priority(profile.doc_type, profile) or score[2] <= -2:
         return url
+    others = [p for p in PROFILES.values() if p.doc_type != profile.doc_type]
     if not (resp := _http_get(url)):
+        # Unread, a link that names the other document is that document: dropbox.com's
+        # "Privacy & terms" on /terms, when the site throttles the second request.
+        if any(_names_document(url, o) for o in others) and not _names_document(url, profile):
+            origin = f"{urlsplit(url).scheme}://{urlsplit(url).netloc}"
+            return _first_verified([origin + p for p in profile.common_paths]) or url
         return url
     # A long page is the document itself, named in words the patterns lack (amazon.com's
     # "Conditions of Use"), unless its URL names the other document type (dropbox.com's
@@ -708,7 +714,6 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
     # documents over 9,000.
     # Judged by where it landed: /terms may redirect to the privacy policy itself.
     landed = resp.url or url
-    others = [p for p in PROFILES.values() if p.doc_type != profile.doc_type]
     wrong_type = any(_names_document(landed, o) for o in others) and not _names_document(landed, profile)
     if len(_response_text(resp) or "") >= _HUB_MAX_CHARS and not wrong_type:
         return url

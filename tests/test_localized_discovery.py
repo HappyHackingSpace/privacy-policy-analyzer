@@ -169,3 +169,13 @@ def test_links_drop_the_default_port(base, href, expected):
 def test_sitemap_picks_prefer_the_default_locale(monkeypatch, url, live, expected):
     monkeypatch.setattr(discovery, "_head_ok", lambda u, **kw: live)
     assert discovery._default_locale(url) == expected
+
+
+def test_an_unreadable_hub_named_for_the_other_document_falls_back_to_common_paths(monkeypatch):
+    # dropbox.com links "/terms" as "Privacy & terms", then throttles the request for it.
+    monkeypatch.setattr(discovery, "_http_get", lambda url, **kw: None)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, **kw: url == "https://x.com/privacy")
+    got = discovery._past_hub("https://x.com/terms", "privacy & terms", get_profile("privacy"), "https://x.com/")
+    assert got == "https://x.com/privacy"
+    # A hub that names neither document stays the pick.
+    assert discovery._past_hub("https://x.com/legal", "legal", get_profile("privacy"), "https://x.com/") == "https://x.com/legal"
