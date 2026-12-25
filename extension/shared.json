@@ -584,7 +584,7 @@
     "privacy[-_]policy[-_][a-z]+",
     "privacy[-_\\s]?(?:statement|notice)\\b",
     "\\bdata[-_]protection\\b",
-    "gizlilik|veri[-_\\s]+politikas|aydınlatma[-_\\s]+metni|aydinlatma[-_\\s]+metni|\\bkvkk\\b|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\\s]+(?:sulla[-_\\s]+)?privacy",
+    "gizlilik|veri[-_\\s]+politikas|aydınlatma[-_\\s]+metni|aydinlatma[-_\\s]+metni|\\bkvkk\\b|datenschutz|privacidad|privacidade|confidentialit[eé]|informativa[-_\\s]+(?:sulla[-_\\s]+)?privacy|ochran[auy][-_\\s]+(?:osobn[ií]ch[-_\\s]+)?[uú]daj|soukrom[ií]|prywatno[sś]|ochrona[-_\\s]+danych|privacyverklaring|privacybeleid|конфиденциальност|персональных[-_\\s]+данных",
     "\\bsecurity[-_]policy\\b",
     "\\blegal[-_]notice\\b",
     "\\bprivacy\\b",
@@ -613,7 +613,15 @@
     "隐私",
     "隱私",
     "개인정보",
-    "privatsphäre"
+    "privatsphäre",
+    "ochrana osobních údajů",
+    "ochrana-udaju",
+    "soukromí",
+    "prywatności",
+    "privacyverklaring",
+    "privacybeleid",
+    "конфиденциальност",
+    "персональных данных"
    ],
    "keywords": [
     "privacy policy",
@@ -642,7 +650,7 @@
     "\\buser-agreement\\b",
     "\\b(?:tos|eula)\\b",
     "\\bconditions-of-use\\b",
-    "kullan[iı]m[-_\\s]+(?:ko[sş]ullar|[sş]artlar)|hizmet[-_\\s]+[sş]artlar|nutzungsbedingungen|\\bagb\\b|t[eé]rminos[-_\\s]+(?:y[-_\\s]+condiciones|de[-_\\s]+uso)|condiciones[-_\\s]+(?:de[-_\\s]+uso|generales)|termos[-_\\s]+de[-_\\s]+uso|conditions[-_\\s]+g[eé]n[eé]rales|\\bcgu\\b|termini[-_\\s]+e[-_\\s]+condizioni",
+    "kullan[iı]m[-_\\s]+(?:ko[sş]ullar|[sş]artlar)|hizmet[-_\\s]+[sş]artlar|nutzungsbedingungen|\\bagb\\b|t[eé]rminos[-_\\s]+(?:y[-_\\s]+condiciones|de[-_\\s]+uso)|condiciones[-_\\s]+(?:de[-_\\s]+uso|generales)|termos[-_\\s]+de[-_\\s]+uso|conditions[-_\\s]+g[eé]n[eé]rales|\\bcgu\\b|termini[-_\\s]+e[-_\\s]+condizioni|(?:smluvn[ií]|obchodn[ií]|v[sš]eobecn[eé])[-_\\s]+podm[ií]nky|podm[ií]nky[-_\\s]+(?:pou[zž]it[ií]|u[zž][ií]v[aá]n[ií])|regulamin|warunki[-_\\s]+(?:korzystania|u[zż]ytkowania)|gebruiksvoorwaarden|algemene[-_\\s]+voorwaarden|пользовательское[-_\\s]+соглашение|условия[-_\\s]+использования|правила[-_\\s]+пользования",
     "\\bterms\\b",
     "\\blegal\\b"
    ],
@@ -665,7 +673,13 @@
     "利用規約",
     "服务条款",
     "服務條款",
-    "이용약관"
+    "이용약관",
+    "podmínky",
+    "podminky",
+    "regulamin",
+    "voorwaarden",
+    "пользовательское соглашение",
+    "условия использования"
    ],
    "keywords": [
     "terms of service",

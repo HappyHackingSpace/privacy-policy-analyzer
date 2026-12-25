@@ -2902,6 +2902,9 @@
     "https://www.example.org/wiki/Policy:Privacy_policy",
     "https://www.example.org/wiki/Policy:Donor_privacy_policy",
     "https://www.example.org/datenschutz",
+    "https://www.example.org/ochrana-udaju/",
+    "https://www.example.org/pl/polityka",
+    "https://www.example.org/ru/legal",
     "https://www.example.org/privacy",
     "https://www.example.org/legal",
     "https://www.example.org/about"
@@ -2912,13 +2915,19 @@
     false,
     true,
     false,
-    true
+    true,
+    true,
+    false,
+    false
    ]
   },
   "terms": {
    "ranked": [
     "https://www.example.org/legal/terms-of-use",
     "https://www.example.org/eula",
+    "https://www.example.org/smluvni-podminky",
+    "https://www.example.org/regulamin",
+    "https://www.example.org/ru/rules",
     "https://www.example.org/legal",
     "https://www.example.org/terms"
    ],
@@ -2926,6 +2935,9 @@
     true,
     true,
     false,
+    false,
+    true,
+    true,
     false
    ]
   }
@@ -2955,6 +2967,18 @@
    [
     "https://www.example.org/privacy",
     "privacy"
+   ],
+   [
+    "https://www.example.org/ochrana-udaju/",
+    "ochrana údajů"
+   ],
+   [
+    "https://www.example.org/pl/polityka",
+    "polityka prywatności"
+   ],
+   [
+    "https://www.example.org/ru/legal",
+    "политика конфиденциальности"
    ]
   ],
   "terms": [
@@ -2973,6 +2997,18 @@
    [
     "https://www.example.org/legal",
     "terms and conditions"
+   ],
+   [
+    "https://www.example.org/smluvni-podminky",
+    "smluvní podmínky"
+   ],
+   [
+    "https://www.example.org/regulamin",
+    "regulamin"
+   ],
+   [
+    "https://www.example.org/ru/rules",
+    "пользовательское соглашение"
    ]
   ]
  }

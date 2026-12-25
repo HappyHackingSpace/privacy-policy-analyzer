@@ -253,12 +253,18 @@ CANDIDATES = {
         ("https://www.example.org/datenschutz", "datenschutz"),
         ("https://www.example.org/about", "about us"),
         ("https://www.example.org/privacy", "privacy"),
+        ("https://www.example.org/ochrana-udaju/", "ochrana údajů"),
+        ("https://www.example.org/pl/polityka", "polityka prywatności"),
+        ("https://www.example.org/ru/legal", "политика конфиденциальности"),
     ],
     "terms": [
         ("https://www.example.org/legal/terms-of-use", "terms of use"),
         ("https://www.example.org/terms", "terms"),
         ("https://www.example.org/eula", "license"),
         ("https://www.example.org/legal", "terms and conditions"),
+        ("https://www.example.org/smluvni-podminky", "smluvní podmínky"),
+        ("https://www.example.org/regulamin", "regulamin"),
+        ("https://www.example.org/ru/rules", "пользовательское соглашение"),
     ],
 }
 

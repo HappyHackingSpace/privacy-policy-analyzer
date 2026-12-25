@@ -56,6 +56,42 @@ def _verify_everything(monkeypatch):
             ],
             "https://x.fr/cgu",
         ),
+        # seznam.cz links its documents in Czech only.
+        (
+            "privacy",
+            [("https://o.x.cz/napoveda/", "nápověda"), ("https://o.x.cz/ochrana-udaju/", "ochrana údajů")],
+            "https://o.x.cz/ochrana-udaju/",
+        ),
+        (
+            "terms",
+            [("https://o.x.cz/napoveda/", "nápověda"), ("https://o.x.cz/smluvni-podminky/", "smluvní podmínky")],
+            "https://o.x.cz/smluvni-podminky/",
+        ),
+        (
+            "privacy",
+            [("https://x.pl/pomoc", "pomoc"), ("https://x.pl/polityka-prywatnosci", "polityka prywatności")],
+            "https://x.pl/polityka-prywatnosci",
+        ),
+        (
+            "terms",
+            [("https://x.pl/pomoc", "pomoc"), ("https://x.pl/regulamin", "regulamin")],
+            "https://x.pl/regulamin",
+        ),
+        (
+            "terms",
+            [("https://x.nl/hulp", "hulp"), ("https://x.nl/algemene-voorwaarden", "algemene voorwaarden")],
+            "https://x.nl/algemene-voorwaarden",
+        ),
+        (
+            "privacy",
+            [("https://x.ru/help", "помощь"), ("https://x.ru/legal/privacy-ru", "политика конфиденциальности")],
+            "https://x.ru/legal/privacy-ru",
+        ),
+        (
+            "terms",
+            [("https://x.ru/help", "помощь"), ("https://x.ru/legal/rules", "пользовательское соглашение")],
+            "https://x.ru/legal/rules",
+        ),
         # A real English policy link still wins over a localized one.
         (
             "privacy",

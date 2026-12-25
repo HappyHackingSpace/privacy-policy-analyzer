@@ -256,9 +256,10 @@ See the [API reference](api.md) for the output fields behind each of these.
 - **Repeatable runs**: pin `--fetch http` or `--fetch selenium`, or analyze a fixed policy URL with
   `--no-discover`. Some sites serve different text per region or session.
 - **International sites**: requests send `Accept-Language: en-US,en;q=0.9` to reduce locale variance.
-  Discovery also recognizes privacy and terms links in Turkish, German, Spanish, Portuguese, French, and
-  Italian (for example "Gizlilik Politikası", "AGB", "Términos y condiciones", "CGU"), and documents in any
-  language can be analyzed: quotes are checked in the original language.
+  Discovery also recognizes privacy and terms links in Turkish, German, Spanish, Portuguese, French, Italian,
+  Czech, Polish, Dutch and Russian (for example "Gizlilik Politikası", "AGB", "Términos y condiciones", "CGU",
+  "Smluvní podmínky", "Regulamin"), and documents in any language can be analyzed: quotes are checked in
+  the original language.
 - **Selenium**: needs Chrome or Chromium on the machine; `chromedriver-autoinstaller` fetches a matching
   driver.
 - **Models**: small local models (3B) score harshly and often skip the named clauses; use at least a
