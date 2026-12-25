@@ -144,6 +144,14 @@ CLI flags that control analysis:
   `translation` field gives the language code and says whether it worked; on a bad reply the English
   wording stays.
 
+- `--flows`  
+  For a privacy policy, also list what data it says it collects, what for, and who receives it. Each
+  practice keeps the sentence it comes from, and practices whose sentence is not in the policy are
+  dropped. The categories are the model's reading of that sentence, so check the quote: a small local
+  model mislabels more often (a 3B model filed a donation processor under health data). One more model
+  call (per 40,000 characters), run while the chunks are scored. Needs `--report detailed` or `full`, or
+  `--html`, which shows it as a table.
+
 - `--no-cache`, `--cache-dir DIR`  
   Skip or relocate the content-hash cache (unchanged policies are not re-sent to the model).
 
@@ -226,6 +234,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Model override** with `--model` or `OPENAI_MODEL`
 - **Change tracking**: rerun on the same site to see which sentences were added or removed since the last run, and which named clauses appeared or went away
 - **ToS;DR grade** for comparison with `--tosdr`
+- **Data practices** with `--flows`: what the privacy policy says it collects, why, and who gets it, each with its quote
 - **Undisclosed third parties**: privacy reports list trackers and other services on the homepage that the policy never names
 - **Questions**: `clause ask <site> "<question>"` answers from the document, quoting the sentences behind it;
   the question can be in another language than the document, and the answer comes in the question's language

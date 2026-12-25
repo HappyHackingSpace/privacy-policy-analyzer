@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- `--flows` (and `flows` in the library, HTTP API and MCP tool) lists a privacy policy's data practices:
+  what it collects, what for, and who receives it, each with a verified quote, as JSON and as a table in
+  the HTML report.
 - `--lang` (library `language=`, API `lang=`, MCP `language`) translates the rationales, red flags and
   recommendations of a detailed report with one more model call. Scoring stays in English and quotes are
   never translated, so they are still checked against the document.

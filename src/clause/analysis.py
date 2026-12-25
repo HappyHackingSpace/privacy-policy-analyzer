@@ -30,6 +30,7 @@ from clause.models import AnalysisError, AnalysisResult, FetchError
 from clause.grading import classify
 from clause.reading import reading_time
 from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric, normalize_language
+from clause.flows import extract_flows
 from clause.translation import translate_findings
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
@@ -203,7 +204,7 @@ def complete_json(system: str, user: str, model: str) -> dict[str, Any] | None:
 
 
 def _complete_or_none(system: str, user: str, model: str) -> dict[str, Any] | None:
-    # A cut-off translation must not throw away a finished analysis; the English stays.
+    # A cut-off translation or extraction must not throw away a finished analysis.
     try:
         return complete_json(system, user, model)
     except ReplyTruncatedError:
@@ -440,6 +441,7 @@ def analyze(
     source: str = "site",
     laws: Iterable[str] = DEFAULT_LAWS,
     language: str | None = None,
+    flows: bool = False,
 ) -> AnalysisResult:
     """Analyze a site's privacy policy or terms of service end to end.
 
@@ -460,7 +462,8 @@ def analyze(
         max_workers: Parallel LLM requests.
         on_progress: Optional callback receiving (event, payload) pairs:
             ``resolve_start``, ``resolved``, ``fetch_start``, ``fetched``,
-            ``analyze_start``, ``analyzed``, and ``translate_start`` right before an
+            ``analyze_start``, ``analyzed``, ``flows_start`` right before an uncached
+            data-practice extraction call, and ``translate_start`` right before an
             uncached translation call.
         cache: Optional ``AnalysisCache``. When given, the discovered document
             URL and the per-chunk LLM results are reused for unchanged text, and
@@ -473,6 +476,9 @@ def analyze(
         language: Language code or name (``"tr"``, ``"Turkish"``, ``"Türkçe"``, ``"pt-BR"``) to
             translate the rationales, red flags and recommendations into, with one more model
             call. Quotes, clause names and per-chunk results stay as they are. None keeps English.
+        flows: For a privacy policy, also extract what data it says it collects, why, and who
+            receives it (``data_flows`` in the report), with one more model call per 40,000
+            characters. It runs while the chunks are scored. Ignored for terms of service.
 
     Returns:
         An AnalysisResult with the aggregated report, per-chunk results,
@@ -516,6 +522,21 @@ def analyze(
     # text, so they run while the model scores instead of after it.
     third_parties_job = _in_background(check_third_parties, url, content) if doc_type == "privacy" else None
     gpc_job = _in_background(check_gpc, url, content) if doc_type == "privacy" else None
+    flows_job = None
+    if flows and doc_type == "privacy":
+
+        def complete_flows(system: str, user: str, model: str) -> dict[str, Any] | None:
+            # Called only on a cache miss: the HTTP API charges its budget here.
+            _emit("flows_start", {})
+            try:
+                return complete_json(system, user, model)
+            except Exception as exc:
+                # The extraction is an add-on: a failing backend must not take the finished
+                # scores down with it. It reports "failed" instead.
+                logger.warning("data-practice extraction failed: %s", type(exc).__name__)
+                return None
+
+        flows_job = _in_background(extract_flows, content, model, complete_flows, cache, max_workers, url)
 
     scored = score_text(
         content,
@@ -532,11 +553,12 @@ def analyze(
         resolved_url=resolved_url,
     )
     agg, digest, analysis_time = scored.aggregate, scored.content_sha256, scored.seconds
-    total_time = time.time() - start_total
     if third_parties_job and gpc_job:
         if (third_parties := third_parties_job.result()) is not None:
             agg["third_parties"] = third_parties
         agg["gpc"] = gpc_job.result()
+    if flows_job:
+        agg["data_flows"] = flows_job.result()
     if ota_doc:
         agg["source"] = ota_doc["source"]
     changes = None
@@ -566,6 +588,8 @@ def analyze(
 
         # After change tracking, so stored snapshots and badges stay in English.
         translate_findings(agg, language, model, complete_translation, cache)
+    # Measured last: the background jobs can outlast scoring, and translation runs after both.
+    total_time = time.time() - start_total
     return AnalysisResult(
         url=url,
         resolved_url=resolved_url,

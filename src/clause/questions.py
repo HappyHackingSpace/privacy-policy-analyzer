@@ -20,7 +20,7 @@ from clause.cache import AnalysisCache
 from clause.discovery import DOC_TYPES, get_profile
 from clause.evidence import _normalized_source, is_verbatim, normalize
 from clause.models import AnalysisError, AnalyzerError
-from clause.prompts import _EXCERPT_TAG
+from clause.prompts import defang_excerpt
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ def _fenced(passage: str) -> str:
     # Same defence as the scoring prompt: a page must not be able to close the data block.
     return (
         "<excerpt>\n"
-        + _EXCERPT_TAG.sub(lambda m: m.group(0).replace("<", "&lt;"), passage)
+        + defang_excerpt(passage)
         + "\n</excerpt>"
     )
 

@@ -26,20 +26,25 @@ def _stubs(monkeypatch):
 
 laws_seen: list[tuple] = []
 languages_seen: list[str | None] = []
+flows_seen: list[bool] = []
 
 
 def _client(tmp_path, monkeypatch, cached=False, limit=2, error=None):
     calls: list[dict] = []
     laws_seen.clear()
     languages_seen.clear()
+    flows_seen.clear()
 
-    def fake_analyze(url, *, doc_type, fetch_method, cache, on_progress, laws, language):
+    def fake_analyze(url, *, doc_type, fetch_method, cache, on_progress, laws, language, flows):
         calls.append({"url": url, "doc_type": doc_type, "fetch_method": fetch_method})
+        flows_seen.append(flows)
         laws_seen.append(tuple(laws))
         languages_seen.append(language)
         if error:
             raise error
         on_progress("analyze_start", {"num_chunks": 1, "cached": cached})
+        if flows:
+            on_progress("flows_start", {})
         if language:
             on_progress("translate_start", {})
         return AnalysisResult(url, url + "/privacy", "m", 1, 1, dict(AGG), doc_type=doc_type, cached=cached)
@@ -345,3 +350,16 @@ def test_lang_reaches_the_analysis_and_only_a_language_name_is_accepted(tmp_path
     assert bad.status_code == 422 and "language" in bad.text
     assert client.get("/v1/analyze", params={"url": "example.com", "lang": "x" * 41}).status_code == 422
     assert len(calls) == 2
+
+
+def test_flows_of_a_cached_result_spend_the_limit_once(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch, cached=True, limit=1)
+    params = {"url": "example.com", "report": "detailed", "flows": "true", "lang": "tr"}
+    codes = [client.get("/v1/analyze", params=params).status_code for _ in range(2)]
+    assert codes == [200, 429] and flows_seen[0] is True
+
+
+def test_flows_need_a_report_that_shows_them(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch)
+    r = client.get("/v1/analyze", params={"url": "example.com", "flows": "true"})
+    assert r.status_code == 422 and "report=detailed" in r.text and calls == []

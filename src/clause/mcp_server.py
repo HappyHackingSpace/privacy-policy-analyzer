@@ -82,6 +82,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
         source: Literal["site", "ota", "auto"] = "site",
         laws: list[Literal["gdpr", "ccpa", "lgpd", "dpdp"]] | None = None,
         language: str | None = None,
+        flows: bool = False,
     ) -> dict[str, Any]:
         """Grade a site's privacy policy or terms of service.
 
@@ -93,6 +94,8 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             laws: Privacy notice checklists to report: "gdpr", "ccpa" (the default pair) "lgpd" (Brazil) and "dpdp" (India).
             language: Translate the rationales, red flags and recommendations into this language, such as
                 "Turkish" (detailed report only); quotes stay as written.
+            flows: For a privacy policy, also list what data it says it collects, why, and who receives
+                it, each with a verified quote (detailed report only; one more model call).
         """
         url = _checked(url)
         try:
@@ -101,6 +104,8 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
             raise ToolError(str(exc)) from exc
         if language and report == "summary":
             raise ToolError("language translates the findings, which only the detailed report shows")
+        if flows and report == "summary":
+            raise ToolError("flows adds data practices, which only the detailed report shows")
         try:
             result = analyze(
                 url,
@@ -110,6 +115,7 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
                 source=source,
                 laws=DEFAULT_LAWS if laws is None else laws,
                 language=language,
+                flows=flows,
             )
         except AnalyzerError as exc:
             raise ToolError(_ERRORS.get(exc.reason, f"Analysis failed: {exc.reason}")) from exc

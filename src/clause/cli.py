@@ -62,6 +62,11 @@ def _language_option(ctx: click.Context, param: click.Parameter, value: str | No
     callback=_language_option,
     help="Translate rationales, red flags and recommendations (detailed or full report, --html) into this language, for example Turkish or pt-BR; quotes stay as written.",
 )
+@click.option(
+    "--flows",
+    is_flag=True,
+    help="Also list what data the privacy policy says it collects, why, and who receives it (detailed or full report, --html); one more model call.",
+)
 @click.option("--no-discover", is_flag=True, help="Skip auto-discovery; analyze the given URL as-is.")
 @click.option("--no-cache", is_flag=True, help="Ignore and do not update the on-disk cache.")
 @click.option("--cache-dir", type=click.Path(file_okay=False), default=None, help="Cache directory (default: $CLAUSE_CACHE_DIR or ~/.cache/clause).")
@@ -81,6 +86,7 @@ def main(
     source: str,
     laws: tuple[str, ...],
     language: str | None,
+    flows: bool,
     no_discover: bool,
     no_cache: bool,
     cache_dir: str | None,
@@ -168,6 +174,10 @@ def main(
     if language and report == "summary" and not html_path:
         # The summary has no finding text, so a translation would be a model call nobody sees.
         raise click.UsageError("--lang translates the findings, which only --report detailed or full and --html show.")
+    if flows and report == "summary" and not html_path:
+        raise click.UsageError("--flows adds data practices, which only --report detailed or full and --html show.")
+    if flows and doc_type == "terms":
+        raise click.UsageError("--flows reads privacy policies; use it with --doc-type privacy or both.")
     chosen_laws = normalize_laws([law for law in laws if law != "none"]) if laws else DEFAULT_LAWS
     results = {}
     errors: dict[str, AnalyzerError] = {}
@@ -189,6 +199,7 @@ def main(
                 source=source,
                 laws=chosen_laws,
                 language=language,
+                flows=flows,
             )
         except AnalyzerError as exc:
             return dt, None, exc

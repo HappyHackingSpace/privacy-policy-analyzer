@@ -122,3 +122,58 @@ def test_a_language_code_cannot_break_out_of_its_attribute():
     hostile = _report(translation={"language": '"><script>x</script>', "status": "translated"})
     page = render_html("https://example.com", {"privacy": hostile})
     assert "<script>x" not in page
+
+
+def test_data_practices_are_one_row_per_kind_of_data():
+    flows = {
+        "status": "ok",
+        "practices": [
+            {"data": ["location"], "purposes": ["advertising"], "recipients": ["advertisers"], "named": [HOSTILE], "quote": "We share location."},
+            {"data": ["contact", "location"], "purposes": ["service"], "recipients": [], "named": [], "quote": "We use your email."},
+        ],
+        "verified": 2,
+        "rejected": 1,
+        "truncated": False,
+    }
+    page = render_html("https://example.com", {"privacy": _report(data_flows=flows)})
+    assert "What it collects, why, and who gets it" in page
+    contact, location = page.index("<strong>Contact details"), page.index("<strong>Location")
+    assert contact < location  # the fixed category order, not the order of the reply
+    row = page[location : page.index("</tr>", location)]
+    assert "Advertising, Providing the service" in row
+    assert "Advertisers and ad networks" in row and "&lt;script&gt;" in row and "<script>" not in row
+    contact_row = page[contact : page.index("</tr>", contact)]
+    assert "kept by the service" in contact_row
+    assert "1 practice(s) left out" in page
+    # Both practices behind the location row keep their quote.
+    assert "We share location." in row and "We use your email." in row
+
+
+def test_no_practices_means_no_table():
+    empty = {"status": "ok", "practices": [], "verified": 0, "rejected": 0, "truncated": False}
+    assert "What it collects" not in render_html("https://example.com", {"privacy": _report(data_flows=empty)})
+
+
+def test_extraction_notices_show_without_a_table():
+    rejected = {"status": "ok", "practices": [], "verified": 0, "rejected": 2, "failed_parts": 0, "truncated": True}
+    page = render_html("https://example.com", {"privacy": _report(data_flows=rejected)})
+    assert "2 practice(s) left out" in page and "longer than the part read" in page and "<th>Used for" not in page
+    failed = {"status": "failed", "practices": [], "verified": 0, "rejected": 0, "failed_parts": 1, "truncated": False}
+    assert "no usable list" in render_html("https://example.com", {"privacy": _report(data_flows=failed)})
+
+
+def test_every_quote_in_a_row_shows_the_claims_it_backs():
+    practices = [
+        {"data": ["contact"], "purposes": ["service"], "recipients": [], "named": [], "quote": "One."},
+        {"data": ["contact"], "purposes": ["marketing"], "recipients": [], "named": [], "quote": "Two."},
+        {"data": ["contact"], "purposes": [], "recipients": ["advertisers"], "named": ["Acme Ads"], "quote": "Three."},
+        {"data": ["contact"], "purposes": ["legal"], "recipients": ["authorities"], "named": [], "quote": "Four."},
+    ]
+    flows = {"status": "ok", "practices": practices, "verified": 4, "rejected": 0, "unclear": 1, "failed_parts": 0, "truncated": False}
+    page = render_html("https://example.com", {"privacy": _report(data_flows=flows)})
+    row = page[page.index("<strong>Contact details") : page.index("</tr>", page.index("<strong>Contact details"))]
+    assert "Advertisers and ad networks, Acme Ads" in row
+    # The fourth quote is still in the row, with the claims it backs, behind a details toggle.
+    assert "<details>" in row and row.index("<details>") < row.index("Four.")
+    assert "Legal obligations, Law enforcement and authorities" in row[row.index("Four.") :]
+    assert "1 practice(s) left out: the model listed nearly every category" in page
