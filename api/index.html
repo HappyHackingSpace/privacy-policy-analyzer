@@ -2292,6 +2292,7 @@ link is the developer's choice, and only plain requests go through the public-ad
 <p><code>clause compare</code> analyzes the same document type for two or more sites and lines them up:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>telegram.org<span class="w">                  </span><span class="c1"># privacy policies, JSON</span>
 <a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>github.com<span class="w"> </span>gitlab.com<span class="w"> </span>--doc-type<span class="w"> </span>terms<span class="w"> </span>--html<span class="w"> </span>compare.html
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>compare<span class="w"> </span>signal.org<span class="w"> </span>whatsapp.com<span class="w"> </span>--flows<span class="w"> </span>--html<span class="w"> </span>compare.html<span class="w">  </span><span class="c1"># plus who gets each kind of data</span>
 </code></pre></div>
 <p>The output is <code>{"doc_type", "sites", "clauses"}</code>. Each <code>sites</code> entry has <code>site</code>, <code>status</code>, <code>grade</code>,
 <code>overall_score</code>, and <code>resolved_url</code>, or <code>status: "error"</code> and a <code>reason</code>. Each <code>clauses</code> entry has <code>key</code>,
@@ -2301,6 +2302,13 @@ analyzed has no entry in <code>found</code>, and the HTML page lists it under th
 "not seen" would be a false claim there. Results are cached like <code>clause</code>'s, so comparing again is free when
 the documents have not changed. Sites are analyzed <code>--jobs</code> (default 4) at a time, and the output keeps the
 order they were given in. The command exits with status 1 only when no site could be analyzed.</p>
+<p>With <code>--flows</code> (privacy policies only), each site's <a href="#library">data practices</a> are extracted too, one more
+model call per site, and lined up per kind of data. Each analyzed site gets <code>flows</code>: <code>ok</code>, <code>incomplete</code> (part
+of the extraction failed or was cut off) or <code>failed</code>. The output gets <code>data</code>: one entry per kind of data any
+site mentions, in taxonomy order, with <code>key</code>, <code>label</code> and <code>found</code>: site to <code>{"purposes", "recipients",
+"named", "quote"}</code> (all its practices for that kind of data merged, with the first quote), or <code>null</code>. A <code>null</code>
+means "not mentioned" for a site whose extraction ran, and "not read" for one whose <code>flows</code> is <code>failed</code>; the
+HTML page shows which, under a "Who gets your data" table.</p>
 <h2 id="finding-a-sites-documents">Finding a site's documents<a class="headerlink" href="#finding-a-sites-documents" title="Permanent link">&para;</a></h2>
 <p><code>clause find</code> runs only the discovery step of an analysis: it prints the privacy policy and terms links
 a site points to. It uses no model, so it needs no API key:</p>
@@ -2507,7 +2515,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 09:25:45 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 09:32:52 UTC">December 25, 2026</span>
   </span>
 
     
