@@ -2942,7 +2942,9 @@
     "https://www.example.org/ru/rules",
     "https://www.example.org/terms",
     "https://www.example.org/legal/offer-terms/#Free_Trial",
-    "https://www.example.org/legal/terms/"
+    "https://www.example.org/legal/terms/",
+    "https://www.example.org/privacy",
+    "https://www.example.org/legal/ssa"
    ],
    "home_ranked": [
     "https://www.example.org/legal/terms-of-use",
@@ -2953,7 +2955,9 @@
     "https://www.example.org/ru/rules",
     "https://www.example.org/terms",
     "https://www.example.org/legal/terms/",
-    "https://www.example.org/legal/offer-terms/#Free_Trial"
+    "https://www.example.org/legal/ssa",
+    "https://www.example.org/legal/offer-terms/#Free_Trial",
+    "https://www.example.org/privacy"
    ],
    "document_like": [
     true,
@@ -2964,7 +2968,9 @@
     true,
     false,
     true,
-    true
+    true,
+    false,
+    false
    ]
   }
  },
@@ -3043,6 +3049,14 @@
    [
     "https://www.example.org/legal/terms/",
     "terms"
+   ],
+   [
+    "https://www.example.org/privacy",
+    "privacy and terms"
+   ],
+   [
+    "https://www.example.org/legal/ssa",
+    "product terms"
    ]
   ]
  }
