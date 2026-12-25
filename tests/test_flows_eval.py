@@ -148,13 +148,13 @@ def test_a_damaged_corpus_cache_is_rebuilt_and_partial_reads_are_counted(tmp_pat
     (tmp_path / "opp115.json").write_text('[{"policy": "1_a.ex')
     corpus = flows_eval.load_corpus(cache_dir=tmp_path, get=lambda url, timeout: _Response(_archive()))
     assert [p["policy"] for p in corpus] == ["1_a.example"] and not (tmp_path / "opp115.json.part").exists()
-    long_policy = {**POLICIES[0], "text": "We collect your email address to send receipts. " * 2500}
+    long_policy = {**POLICIES[0], "text": "We collect your email address to send receipts. " * 1000 + "Last words."}
 
     def complete(system, user, model):
         return {"practices": [{"data": ["contact"], "purposes": [], "recipients": [], "named": [], "quote": "We collect your email address to send receipts."}]}
 
     report = flows_eval.evaluate([long_policy], "m", complete=complete)
     assert report["incomplete_policies"] == 0  # every part read
-    # The policy splits into three 40,000-character parts and a short last one; only that one fails.
-    report = flows_eval.evaluate([long_policy], "m", complete=lambda *a: None if len(a[1]) < 20_000 else complete(*a))
+    # The 49,000-character policy takes more than one part; only the last one fails.
+    report = flows_eval.evaluate([long_policy], "m", complete=lambda *a: None if "Last words." in a[1] else complete(*a))
     assert report["incomplete_policies"] == 1 and report["failed_policies"] == 0

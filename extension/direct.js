@@ -248,19 +248,18 @@ async function extractFlowsDirect(text, site, settings, deps, storedReplies) {
   const parts = flowsParts(text, shared);
   let replies = Array.isArray(storedReplies) && storedReplies.length === parts.length ? storedReplies : null;
   if (!replies) {
-    replies = await Promise.all(
-      parts.map(async (part) => {
-        try {
-          const prompt = buildFlowsPrompt(part, shared);
-          const reply = await callModel(settings, shared.flows.system, prompt, shared, deps.fetch, deps.sleep, { partial: true });
-          // Small models can loop on one entry until the limit; the entries before it still count.
-          const usable = reply instanceof CutOff ? salvageReply(reply.text) : reply;
-          return usable && Array.isArray(usable.practices) ? usable : null;
-        } catch {
-          return null;
-        }
-      }),
-    );
+    // A long policy has up to max_parts parts: a few at a time, as the chunks are scored.
+    replies = await mapLimited(parts, CONCURRENCY, async (part) => {
+      try {
+        const prompt = buildFlowsPrompt(part, shared);
+        const reply = await callModel(settings, shared.flows.system, prompt, shared, deps.fetch, deps.sleep, { partial: true });
+        // Small models can loop on one entry until the limit; the entries before it still count.
+        const usable = reply instanceof CutOff ? salvageReply(reply.text) : reply;
+        return usable && Array.isArray(usable.practices) ? usable : null;
+      } catch {
+        return null;
+      }
+    });
   }
   const own = serviceName(site, shared);
   const outcomes = replies.map((reply, i) => (reply ? [parseFlows(reply, parts[i], own, shared), Boolean(reply.cut_off)] : null));

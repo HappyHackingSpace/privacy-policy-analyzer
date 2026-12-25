@@ -437,3 +437,27 @@ test("a cut-off extraction keeps the complete practices and is not stored", asyn
   // Scoring itself still treats a cut-off reply as unusable.
   assert.equal(await callModel(settings, "s", "u", shared, modelReplying(reply({ a: 1 }, "length")).fetchImpl), TRUNCATED);
 });
+
+test("a long policy's extraction calls run a few at a time", async () => {
+  const long = `${POLICY}\n${"We keep records of your orders for tax purposes. ".repeat(1500)}`;
+  const url = "https://www.example.com/legal/privacy-policy";
+  const longPages = { ...pages, [url]: { ...pages[url], text: long } };
+  let inFlight = 0;
+  let most = 0;
+  let flowsCalls = 0;
+  const fetchImpl = async (url, init) => {
+    const isFlows = JSON.parse(init.body).messages[0].content === shared.flows.system;
+    if (!isFlows) return new Response(JSON.stringify({ choices: [reply({ scores: { retention_and_deletion: 7 } })] }), { status: 200 });
+    flowsCalls += 1;
+    inFlight += 1;
+    most = Math.max(most, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    inFlight -= 1;
+    return new Response(JSON.stringify({ choices: [reply({ practices: [] })] }), { status: 200 });
+  };
+  const loadLong = async (u) => longPages[u] ?? null;
+  const { report } = await analyzeDirect("https://www.example.com", "privacy", { ...settings, flows: true }, { shared, loadPage: loadLong, fetch: fetchImpl });
+  assert.ok(flowsCalls > 3, `only ${flowsCalls} parts`);
+  assert.ok(most <= 3, `${most} extraction calls at once`);
+  assert.equal(report.data_flows.status, "ok");
+});
