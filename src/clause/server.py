@@ -142,6 +142,7 @@ def create_app(
         lang: str | None = Query(
             None, max_length=40, description="Translate the findings (detailed or full report) into this language, such as Turkish"
         ),
+        flows: bool = Query(False, description="Privacy policies: list the data practices (detailed or full report)"),
         client_header: str | None = Header(None, alias=CLIENT_HEADER, description="Any value; blocks cross-site requests"),
     ) -> dict[str, Any]:
         if not client_header:
@@ -163,19 +164,29 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if language and report == "summary":
             raise HTTPException(status_code=422, detail="lang translates the findings, which only report=detailed or full shows")
+        if flows and report == "summary":
+            raise HTTPException(status_code=422, detail="flows adds data practices, which only report=detailed or full shows")
 
         spent = False
+        # The data-practice extraction reports from its own thread while the chunks are scored.
+        spending = threading.Lock()
 
         def on_progress(event: str, payload: dict[str, Any]) -> None:
             # Spend a rate-limit token only when the LLM is actually about to run, and at most
             # one per request: a translation of a cached result costs one, scoring plus its
-            # translation costs one too.
+            # translation or extraction costs one too.
             nonlocal spent
-            uncached = (event == "analyze_start" and not payload.get("cached")) or event == "translate_start"
-            if uncached and not spent:
-                if not limiter.allow(client):
-                    raise _RateLimited
-                spent = True
+            uncached = (event == "analyze_start" and not payload.get("cached")) or event in (
+                "translate_start",
+                "flows_start",
+            )
+            if not uncached:
+                return
+            with spending:
+                if not spent:
+                    if not limiter.allow(client):
+                        raise _RateLimited
+                    spent = True
 
         try:
             result = analyze(
@@ -186,6 +197,7 @@ def create_app(
                 on_progress=on_progress,
                 laws=DEFAULT_LAWS if law is None else [x for x in law if x != "none"],
                 language=language,
+                flows=flows,
             )
         except _RateLimited:
             raise HTTPException(status_code=429, detail="rate limit exceeded; try again later") from None

@@ -220,3 +220,12 @@ def test_find_documents_guards_the_url_and_uses_no_model(server, monkeypatch):
     assert seen == ["https://example.com"] and calls == []
     with pytest.raises(ToolError, match="not allowed"):
         _call(srv, "find_documents", {"url": "http://127.0.0.1/"})
+
+
+def test_analyze_passes_flows_and_refuses_them_with_the_summary(server):
+    srv, calls = server
+    assert not _call(srv, "analyze_document", {"url": "example.com", "flows": True}).is_error
+    assert calls[0][1]["flows"] is True
+    with pytest.raises(ToolError, match="detailed report"):
+        _call(srv, "analyze_document", {"url": "example.com", "flows": True, "report": "summary"})
+    assert len(calls) == 1

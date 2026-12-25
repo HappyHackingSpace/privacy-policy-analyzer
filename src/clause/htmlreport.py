@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from clause.disclosures import CHECKLISTS
+from clause.flows import DATA, PURPOSES, RECIPIENTS
 
 __all__ = ["quote_link", "render_compare_html", "render_html"]
 
@@ -109,6 +110,38 @@ def _quote(doc_url: str | None, text: str) -> str:
     return f"<blockquote>{body}</blockquote>"
 
 
+def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
+    """One row per kind of data: what it is used for, who receives it, and a quote."""
+    rows: dict[str, dict[str, Any]] = {}
+    for practice in flows.get("practices") or []:
+        for data in practice.get("data") or []:
+            row = rows.setdefault(data, {"purposes": {}, "recipients": {}, "quote": practice.get("quote")})
+            row["purposes"].update(dict.fromkeys(practice.get("purposes") or []))
+            row["recipients"].update(dict.fromkeys(practice.get("recipients") or []))
+            row["recipients"].update(dict.fromkeys(practice.get("named") or []))
+    if not rows:
+        return ""
+
+    def names(keys: dict[str, None], table: dict[str, str], empty: str) -> str:
+        shown = [table.get(k, k) for k in keys]
+        return escape(", ".join(shown)) if shown else f'<span class="muted">{empty}</span>'
+
+    body = "".join(
+        f"<tr><td><strong>{escape(DATA.get(data, data))}</strong>"
+        f'{_quote(url, row["quote"]) if row["quote"] else ""}</td>'
+        f'<td>{names(row["purposes"], PURPOSES, "not stated")}</td>'
+        f'<td>{names(row["recipients"], RECIPIENTS, "kept by the service")}</td></tr>'
+        for data, row in sorted(rows.items(), key=lambda kv: list(DATA).index(kv[0]) if kv[0] in DATA else len(DATA))
+    )
+    note = f'<p class="muted">{int(flows.get("rejected") or 0)} more practice(s) left out: their quotes were not found in the text.</p>' if flows.get("rejected") else ""
+    if flows.get("truncated"):
+        note += '<p class="muted">The policy is longer than the part read for this table.</p>'
+    return (
+        "<h3>What it collects, why, and who gets it</h3><table><thead><tr><th>Data</th><th>Used for</th>"
+        f"<th>Shared with</th></tr></thead><tbody>{body}</tbody></table>{note}"
+    )
+
+
 def _label(key: str) -> str:
     return key.replace("_", " ").capitalize()
 
@@ -161,6 +194,8 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
             for c in clauses
         )
         parts.append(f'<h3>What it says</h3><ul class="plain">{items}</ul>')
+    if doc.get("data_flows"):
+        parts.append(_flows_section(url, doc["data_flows"]))
     translation = doc.get("translation") or {}
     # Translated findings sit among English labels; marking them lets screen readers switch voice.
     lang = (

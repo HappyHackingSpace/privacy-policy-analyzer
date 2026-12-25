@@ -140,6 +140,15 @@ class AnalysisCache:
     def set_translation(self, key: str, texts: list[str]) -> None:
         self._cache.set(key, texts)
 
+    # --- data-practice extraction replies, keyed in clause.flows by model, prompt and text ---
+
+    def get_flows(self, key: str) -> dict[str, Any] | None:
+        value = self._cache.get(key)
+        return value if isinstance(value, dict) else None
+
+    def set_flows(self, key: str, reply: dict[str, Any]) -> None:
+        self._cache.set(key, reply)
+
     def get_results(self, key: str) -> list[dict[str, Any]] | None:
         value = self._cache.get(key)
         return value if isinstance(value, list) else None

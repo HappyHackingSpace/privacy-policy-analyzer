@@ -122,3 +122,31 @@ def test_a_language_code_cannot_break_out_of_its_attribute():
     hostile = _report(translation={"language": '"><script>x</script>', "status": "translated"})
     page = render_html("https://example.com", {"privacy": hostile})
     assert "<script>x" not in page
+
+
+def test_data_practices_are_one_row_per_kind_of_data():
+    flows = {
+        "status": "ok",
+        "practices": [
+            {"data": ["location"], "purposes": ["advertising"], "recipients": ["advertisers"], "named": [HOSTILE], "quote": "We share location."},
+            {"data": ["contact", "location"], "purposes": ["service"], "recipients": [], "named": [], "quote": "We use your email."},
+        ],
+        "verified": 2,
+        "rejected": 1,
+        "truncated": False,
+    }
+    page = render_html("https://example.com", {"privacy": _report(data_flows=flows)})
+    assert "What it collects, why, and who gets it" in page
+    contact, location = page.index("<strong>Contact details"), page.index("<strong>Location")
+    assert contact < location  # the fixed category order, not the order of the reply
+    row = page[location : page.index("</tr>", location)]
+    assert "Advertising, Providing the service" in row
+    assert "Advertisers and ad networks" in row and "&lt;script&gt;" in row and "<script>" not in row
+    contact_row = page[contact : page.index("</tr>", contact)]
+    assert "kept by the service" in contact_row
+    assert "1 more practice(s) left out" in page
+
+
+def test_no_practices_means_no_table():
+    empty = {"status": "failed", "practices": [], "verified": 0, "rejected": 0, "truncated": False}
+    assert "What it collects" not in render_html("https://example.com", {"privacy": _report(data_flows=empty)})

@@ -95,6 +95,7 @@ clause/
 │   ├── evidence.py                # Checking quotes against the document
 │   ├── clauses.py                 # Named clauses (selling data, arbitration, ...)
 │   ├── disclosures.py             # GDPR, CCPA, LGPD and DPDP checklists
+│   ├── flows.py                   # `--flows`: data collected, why, and who gets it
 │   ├── thirdparty.py              # Trackers the policy does not name
 │   ├── gpc.py                     # Global Privacy Control
 │   ├── changes.py                 # Differences between two versions
