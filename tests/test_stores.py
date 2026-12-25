@@ -316,6 +316,102 @@ def test_a_section_the_page_did_not_show_is_not_read_as_none():
     ]
 
 
+def _flows(*practices):
+    return {"status": "ok", "practices": list(practices)}
+
+
+def _practice(data, recipients=(), quote="We do this with your data."):
+    return {
+        "data": list(data),
+        "purposes": [],
+        "recipients": list(recipients),
+        "named": [],
+        "quote": quote,
+    }
+
+
+def test_data_shared_with_advertisers_must_be_tracked_or_for_third_party_ads_on_the_app_store():
+    label = {"store": "app_store", **stores.parse_app_store(APPLE)}
+    flows = _flows(
+        _practice(
+            ["identifiers"], ["advertisers"], "IDs go to ad networks."
+        ),  # tracked: declared
+        _practice(
+            ["location"], ["advertisers"], "Location goes to ad networks."
+        ),  # Third-Party Advertising
+        _practice(
+            ["contact"], ["advertisers"], "Emails go to ad networks."
+        ),  # App Functionality only
+        _practice(
+            ["health"], ["data_buyers"], "We sell health data."
+        ),  # not on the label at all
+        _practice(
+            ["contacts"], ["service_providers"], "Your contacts go to our host."
+        ),  # not sharing
+    )
+    mismatches = stores.flow_mismatches(label, flows)
+    assert [(m["key"], m["evidence"]) for m in mismatches] == [
+        ("shared:contact", "Emails go to ad networks."),
+        ("shared:health", "We sell health data."),
+        ("collected:health", "We sell health data."),
+        ("collected:contacts", "Your contacts go to our host."),
+    ]
+    assert mismatches[0]["label"] == "Contact details go to advertisers"
+    assert (
+        mismatches[0]["store_label"]
+        == "Contact Info not used to track you or for third-party advertising"
+    )
+    assert mismatches[1]["label"] == "Health data go to buyers of the data"
+    assert mismatches[2]["store_label"] == "no Health & Fitness collected"
+
+
+def test_play_compares_shared_and_sensitive_collected_data():
+    label = {"store": "google_play", **stores.parse_google_play(PLAY)}
+    flows = _flows(
+        _practice(
+            ["location"], ["advertisers"], "Location goes to ad networks."
+        ),  # shared: declared
+        _practice(
+            ["contact"], ["advertisers"], "Emails go to ad networks."
+        ),  # collected only
+        _practice(
+            ["device"], [], "We read your device ID."
+        ),  # not sensitive: not checked
+        _practice(["financial"], [], "We keep your card number."),
+    )
+    mismatches = stores.flow_mismatches(label, flows)
+    assert [(m["key"], m["store_label"]) for m in mismatches] == [
+        ("shared:contact", "no Personal info shared"),
+        ("collected:financial", "no Financial info collected"),
+    ]
+
+
+def test_flow_checks_skip_unshown_sections_repeats_and_kinds_without_a_category():
+    unshown = {"store": "google_play", "sections": {}}
+    assert (
+        stores.flow_mismatches(unshown, _flows(_practice(["health"], ["advertisers"])))
+        == []
+    )
+    nothing = {"store": "google_play", **stores.parse_google_play(PLAY_NOTHING_SHARED)}
+    twice = _flows(
+        _practice(["location"], ["advertisers"], "A."),
+        _practice(["location"], ["advertisers"], "B."),
+    )
+    assert [m["evidence"] for m in stores.flow_mismatches(nothing, twice)] == [
+        "A.",
+        "A.",
+    ]
+    assert (
+        stores.flow_mismatches(
+            nothing, _flows(_practice(["inferences", "demographic"], ["advertisers"]))
+        )
+        == []
+    )
+    # A quote a named-clause mismatch already shows gets no sharing entry; collection is still checked.
+    assert [m["key"] for m in stores.flow_mismatches(nothing, twice, {"A.", "B."})] == ["collected:location"]
+    assert stores.flow_mismatches(nothing, None) == []
+
+
 def _fake_analyze(monkeypatch, clauses, error=None):
     calls = []
 
@@ -323,8 +419,12 @@ def _fake_analyze(monkeypatch, clauses, error=None):
         calls.append((url, kwargs))
         if error:
             raise error
+        flows = _flows(
+            _practice(["contact"], ["advertisers"], ADS["evidence"]),
+            _practice(["health"], ["advertisers"], "Health data go to ad partners."),
+        )
         return SimpleNamespace(
-            resolved_url=url, aggregate={"grade": "D", "clauses": clauses}
+            resolved_url=url, aggregate={"grade": "D", "clauses": clauses, "data_flows": flows}
         )
 
     monkeypatch.setattr(stores, "analyze", fake)
@@ -342,7 +442,9 @@ def test_check_analyzes_the_linked_policy_as_is(monkeypatch):
     assert calls[0][0] == "https://notes.example/privacy"
     assert calls[0][1]["discover"] is False and calls[0][1]["doc_type"] == "privacy"
     assert report["policy"]["grade"] == "D"
-    assert _keys(report["mismatches"]) == ["shares_for_targeted_ads"]
+    assert calls[0][1]["flows"] is True
+    # The contact practice repeats the ad-sharing clause's quote, so only the health one is added.
+    assert _keys(report["mismatches"]) == ["shares_for_targeted_ads", "shared:health", "collected:health"]
 
 
 def test_check_without_a_policy_link_or_with_a_failed_fetch(monkeypatch):
@@ -503,3 +605,41 @@ def test_cli_writes_the_comparison_page(monkeypatch, tmp_path):
     html = page.read_text()
     assert "App Store privacy labels compared" in html and "tracks you" in html
     assert "Not read:" in html
+
+
+def test_play_content_declared_as_a_data_type_under_app_activity_counts():
+    label = {
+        "store": "google_play",
+        "sections": {
+            "collected": [
+                {"category": "App activity", "data_types": [{"name": "Other user-generated content", "optional": False, "purposes": []}]}
+            ],
+            "shared": [],
+        },
+    }
+    flows = _flows(_practice(["content"], (), "We store the notes you create."))
+    assert stores.flow_mismatches(label, flows) == []
+
+
+def test_a_quote_a_clause_already_shows_is_still_checked_for_collection():
+    label = {"store": "app_store", "sections": {"linked": [], "tracking": []}}
+    quote = "We share your precise location with advertisers."
+    flows = _flows(_practice(["location"], ["advertisers"], quote))
+    keys = [m["key"] for m in stores.flow_mismatches(label, flows, {quote})]
+    assert keys == ["collected:location"]
+
+
+@pytest.mark.parametrize(
+    "flows, expected",
+    [
+        (None, None),
+        ({"status": "ok", "failed_parts": 0, "truncated": False}, None),
+        ({"status": "failed", "failed_parts": 1}, "could not be read, so kinds of data were not compared"),
+        ({"status": "ok", "failed_parts": 1}, "may be incomplete"),
+        ({"status": "ok", "failed_parts": 0, "cut_parts": 1}, "may be incomplete"),
+        ({"status": "ok", "failed_parts": 0, "truncated": True}, "may be incomplete"),
+    ],
+)
+def test_an_incomplete_flow_comparison_is_disclosed(flows, expected):
+    note = stores.flows_note({"status": "ok", "data_flows": flows})
+    assert (note is None) if expected is None else (expected in note)

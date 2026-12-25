@@ -215,9 +215,9 @@ def create_server(cache: AnalysisCache | None = None, *, public_only: bool = Tru
     def check_app_label(url: str) -> dict[str, Any]:
         """Compare an app's store privacy label with its privacy policy.
 
-        Analyzes the policy the store links and lists mismatches: clauses the policy backs
-        with a verified quote (data shared for targeted ads, data sold, precise location)
-        that the label does not declare. A mismatch is a question for the developer, not
+        Analyzes the policy the store links and lists mismatches: what the policy states with a
+        verified quote (data shared for targeted ads, data sold, precise location, a kind of data
+        going to advertisers, sensitive data collected) that the label does not declare. A mismatch is a question for the developer, not
         proof that the label is false: the policy may also cover a website.
 
         Args:

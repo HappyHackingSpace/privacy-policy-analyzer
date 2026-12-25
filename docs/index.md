@@ -48,7 +48,7 @@ clause github.com --doc-type both --html report.html   # one page to share
 | **Data practices** | `--flows` lists what the privacy policy says it collects, what for, and who receives it, by name when the policy names them, each with its sentence. The HTML report shows it as one table. |
 | **Laws** | Checklists for GDPR (14 items), CCPA/CPRA (15), and on request Brazil's LGPD and India's DPDP. |
 | **The site itself** | Trackers on the homepage the policy never names, and whether the site declares that it honors Global Privacy Control. |
-| **Apps** | An App Store or Google Play privacy label next to the app's own policy: `clause app <link> --check` flags where the policy admits to selling data, ads sharing, or precise location that the label leaves out. |
+| **Apps** | An App Store or Google Play privacy label next to the app's own policy: `clause app <link> --check` flags where the policy admits to selling data, sharing a kind of data with advertisers, or collecting sensitive data that the label leaves out. |
 | **Changes** | Each run is compared with the last one, down to "Now: Trains AI on your content". `clause watch` turns that into an Atom feed or webhook; `clause history` replays years of Wayback Machine captures. |
 | **Your language** | `clause ask` answers in the language you ask in, and `--lang` translates a report's findings. Quotes stay in the document's own language, so they are still checked. |
 

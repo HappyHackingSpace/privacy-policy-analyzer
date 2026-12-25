@@ -609,10 +609,10 @@ A link that is not an app page on either store is refused. When the page cannot 
 `clause.stores.store_label(url)`.
 
 `--check` (with `--model`) also analyzes the linked policy as `clause <url> --no-discover` would, and adds
-`policy` (`url`, `status`, `grade`, `clauses`; or `status: "error"` and a `reason`, such as
-`no_policy_link`) and `mismatches`. A mismatch is a [named clause](#named-clauses) the policy backs with a
-verified quote that the label does not declare, with `key`, `label`, `evidence` and `store_label` (what the
-label says instead):
+`policy` (`url`, `status`, `grade`, `clauses`, `data_flows`; or `status: "error"` and a `reason`, such as
+`no_policy_link`) and `mismatches`. A mismatch is something the policy states with a verified quote that the
+label does not declare, with `key`, `label`, `evidence` and `store_label` (what the label says instead). It
+comes from a [named clause](#named-clauses):
 
 | Clause | App Store label must show | Google Play label must show |
 | --- | --- | --- |
@@ -620,8 +620,25 @@ label says instead):
 | `sells_personal_data` | data used to track you (Apple counts sharing with data brokers as tracking) | some shared data |
 | `collects_precise_location` | a Location category | Precise location under data collected |
 
-Other clauses have no label equivalent and are not compared, and a section the page did not show is not read
-as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
+or from the policy's [data practices](#library) (`--check` turns them on, one more model call), with keys such as
+`shared:contact` and `collected:health`:
+
+- `shared:<data>`: the policy says this kind of data goes to advertisers or buyers of the data, and the label
+  does not declare it as used to track you or for Third-Party Advertising (App Store) or as shared (Google
+  Play, whose "shared" leaves out service providers and legal requests, as this check does).
+- `collected:<data>`: the policy says it collects a sensitive kind (location, health, financial, biometric,
+  contacts, or content you create), and no matching label category declares it. Other kinds are not checked,
+  because app policies often cover a website too.
+
+Each kind of data maps to the label categories that declare it (`contact` to Contact Info or Personal info,
+`content` to User Content or Messages, Photos and videos, Audio, Files and docs, Calendar, ...); kinds with no
+label category (demographics, inferences) are not compared. On Google Play, content also counts when declared
+as the "Other user-generated content" data type under App activity. A quote a named-clause mismatch already
+shows gets no `shared:` entry, but its `collected:` check still runs. When the data practices could not be
+read in full (`data_flows` failed, or has `failed_parts`, `cut_parts` or `truncated`), the output says the
+comparison may be incomplete instead of only "No mismatch found"; `clause.stores.flows_note(policy)` gives
+that wording. Other clauses have no label equivalent and are not compared, and a section
+the page did not show is not read as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
 developer, not proof that the label is false.
 
 ```bash
@@ -645,7 +662,8 @@ are refused, because their categories differ. Library: `clause.stores.compare_la
 policy's grade and mismatches when `--check` ran, or the comparison table for several links. Library:
 `render_app_html(report)` and `render_app_compare_html(comparison)` in `clause.stores`.
 
-Library: `clause.stores.check_policy(label, model=...)` and `label_mismatches(label, clauses)`. Pass
+Library: `clause.stores.check_policy(label, model=...)`, `label_mismatches(label, clauses)` and
+`flow_mismatches(label, data_flows)`. Pass
 `fetch_method="http"` to `check_policy` when the store link comes from someone you do not trust: the policy
 link is the developer's choice, and only plain requests go through the public-address guard.
 

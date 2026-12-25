@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- `clause app --check` compares the label with the policy's data practices too: each kind of data the
+  policy says goes to advertisers or data buyers, and each sensitive kind it collects, must appear on the
+  label.
 - The browser extension can list a privacy policy's data practices too (an option, in both modes), as
   `--flows` does.
 - `--flows` (and `flows` in the library, HTTP API and MCP tool) lists a privacy policy's data practices:
