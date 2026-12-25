@@ -124,6 +124,24 @@ def _verify_everything(monkeypatch):
             [("https://x.com/legal", "legal & privacy"), ("https://x.com/legal/privacy", "privacy")],
             "https://x.com/legal/privacy",
         ),
+        # wp.pl: the exact label "Regulamin" beats a longer label that contains it.
+        (
+            "terms",
+            [
+                ("https://onas.x.pl/regulamin-dodawania-opinii.html", "regulamin dodawania opinii"),
+                ("https://onas.x.pl/zasady.html", "regulamin"),
+            ],
+            "https://onas.x.pl/zasady.html",
+        ),
+        # An exact "Datenschutz" beats the privacy settings.
+        (
+            "privacy",
+            [
+                ("https://x.de/datenschutz-einstellungen", "datenschutzeinstellungen"),
+                ("https://x.de/datenschutz", "datenschutz"),
+            ],
+            "https://x.de/datenschutz",
+        ),
         # A real English policy link still wins over a localized one.
         (
             "privacy",
@@ -209,3 +227,16 @@ def test_a_hub_labeled_with_both_documents_is_followed(monkeypatch):
     assert got == "https://x.com/legal/privacy-policy"
     # A label naming only this document is still enough on its own.
     assert discovery._past_hub("https://x.com/legal/", "privacy policy", get_profile("privacy"), "https://x.com/") == "https://x.com/legal/"
+
+
+def test_a_hub_in_the_visitors_language_leads_to_the_default_copy(monkeypatch):
+    # spotify.com's privacy hub, served in Turkish, links "/tr-tr/legal/privacy-policy/".
+    hub = '<a href="/tr-tr/legal/privacy-policy/">Gizlilik Politikası</a>'
+    monkeypatch.setattr(
+        discovery,
+        "_http_get",
+        lambda url, **kw: SimpleNamespace(text=hub, url="https://x.com/tr-tr/privacy-hub", content=hub.encode()),
+    )
+    monkeypatch.setattr(discovery, "_response_text", lambda resp: "Gizlilik")
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, **kw: True)
+    assert discovery._past_hub("https://x.com/privacy", "", get_profile("privacy"), "https://x.com/") == "https://x.com/legal/privacy-policy/"

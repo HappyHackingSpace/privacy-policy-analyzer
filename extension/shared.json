@@ -627,7 +627,18 @@
     "privacy policy",
     "privacy-policy",
     "privacy notice",
-    "privacy statement"
+    "privacy statement",
+    "gizlilik politikası",
+    "datenschutzerklärung",
+    "datenschutz",
+    "política de privacidad",
+    "política de privacidade",
+    "politique de confidentialité",
+    "informativa sulla privacy",
+    "polityka prywatności",
+    "privacyverklaring",
+    "ochrana osobních údajů",
+    "политика конфиденциальности"
    ],
    "common_paths": [
     "/privacy",
@@ -693,7 +704,21 @@
     "terms of use",
     "terms and conditions",
     "terms & conditions",
-    "user agreement"
+    "user agreement",
+    "kullanım koşulları",
+    "allgemeine geschäftsbedingungen",
+    "nutzungsbedingungen",
+    "términos y condiciones",
+    "términos de uso",
+    "termos de uso",
+    "conditions générales d'utilisation",
+    "termini e condizioni",
+    "regulamin",
+    "algemene voorwaarden",
+    "gebruiksvoorwaarden",
+    "obchodní podmínky",
+    "smluvní podmínky",
+    "пользовательское соглашение"
    ],
    "common_paths": [
     "/terms",
