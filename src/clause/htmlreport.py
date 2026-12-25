@@ -153,44 +153,49 @@ def _flow_text(x: float, y: float, label: str, anchor: str) -> str:
 def _flows_diagram(practices: list[dict[str, Any]]) -> str:
     """A static flow diagram: kinds of data, to purposes, to who receives them, sized by practices.
 
+    A purpose gets one box per set of recipients it leads to, so every drawn path (data, box,
+    recipient) is one some practice states: merged boxes would draw routes nobody stated.
     Inline SVG with no script, so the report stays self-contained; the table after it carries
     the same facts with their quotes, for screen readers and for checking.
     """
-    left: dict[tuple[str, str], int] = {}
-    right: dict[tuple[str, str], int] = {}
+    recipient_order, purpose_order = list(RECIPIENTS) + [_KEPT], list(PURPOSES) + [_NOT_STATED]
+    left: dict[tuple[str, Any], int] = {}
+    right: dict[tuple[Any, str], int] = {}
     for practice in practices:
+        kinds_here = [d for d in practice.get("data") or [] if d in DATA]
+        if not kinds_here:
+            continue
         purposes = [p for p in practice.get("purposes") or [] if p in PURPOSES] or [_NOT_STATED]
         recipients = [r for r in practice.get("recipients") or [] if r in RECIPIENTS] or [_KEPT]
-        for data in practice.get("data") or []:
-            if data in DATA:
-                for purpose in purposes:
-                    left[(data, purpose)] = left.get((data, purpose), 0) + 1
+        to = tuple(sorted(set(recipients), key=recipient_order.index))
         for purpose in purposes:
-            for recipient in recipients:
-                right[(purpose, recipient)] = right.get((purpose, recipient), 0) + 1
+            box = (purpose, to)
+            for data in kinds_here:
+                left[(data, box)] = left.get((data, box), 0) + 1
+            for recipient in to:
+                right[(box, recipient)] = right.get((box, recipient), 0) + 1
     if not left:
         return ""
 
-    def order(keys: set[str], table: dict[str, str], last: str) -> list[str]:
-        return [k for k in table if k in keys] + ([last] if last in keys else [])
+    kinds = [d for d in DATA if any(pair[0] == d for pair in left)]
+    boxes = sorted(
+        {box for _, box in left},
+        key=lambda b: (purpose_order.index(b[0]), [recipient_order.index(r) for r in b[1]]),
+    )
+    recipients = [r for r in recipient_order if any(pair[1] == r for pair in right)]
 
-    kinds = order({d for d, _ in left}, DATA, "")
-    purposes = order({p for _, p in left}, PURPOSES, _NOT_STATED)
-    recipients = order({r for p, r in right if p in purposes}, RECIPIENTS, _KEPT)
-    right = {(p, r): w for (p, r), w in right.items() if p in purposes}
-
-    def total(pairs: dict[tuple[str, str], int], node: str, side: int) -> int:
+    def total(pairs: dict[tuple[Any, Any], int], node: Any, side: int) -> int:
         return sum(w for pair, w in pairs.items() if pair[side] == node)
 
     values = {
         "d": {d: total(left, d, 0) for d in kinds},
-        "p": {p: max(total(left, p, 1), total(right, p, 0)) for p in purposes},
+        "p": {b: max(total(left, b, 1), total(right, b, 0)) for b in boxes},
         "r": {r: total(right, r, 1) for r in recipients},
     }
     biggest = max(sum(v.values()) for v in values.values())
     unit = min(10.0, 360 / biggest)
 
-    def place(column: str, nodes: list[str]) -> dict[str, tuple[float, float]]:
+    def place(column: str, nodes: list[Any]) -> dict[Any, tuple[float, float]]:
         y, out = _FLOW_TOP, {}
         for node in nodes:
             slot = max(_FLOW_SLOT, values[column][node] * unit)
@@ -198,7 +203,7 @@ def _flows_diagram(practices: list[dict[str, Any]]) -> str:
             y += slot + _FLOW_GAP
         return out
 
-    at = {"d": place("d", kinds), "p": place("p", purposes), "r": place("r", recipients)}
+    at = {"d": place("d", kinds), "p": place("p", boxes), "r": place("r", recipients)}
     height = max(y + slot for column in at.values() for y, slot in column.values()) + 6
 
     def bands(pairs: dict[tuple[str, str], int], src: str, dst: str, x0: float, x1: float, alert: set[str]) -> str:
@@ -214,9 +219,10 @@ def _flows_diagram(practices: list[dict[str, Any]]) -> str:
             out_used[a] = out_used.get(a, 0) + w
             in_used[b] = in_used.get(b, 0) + w
             mid = (x0 + x1) / 2
-            cls = "band alert" if b in alert else "band"
+            # A box is keyed by (purpose, recipients); the purpose decides its colour.
+            cls = "band alert" if (b[0] if isinstance(b, tuple) else b) in alert else "band"
             paths.append(
-                f'<path class="{cls}" stroke-width="{max(w, 1):.1f}" '
+                f'<path class="{cls}" stroke-width="{w:.2f}" '
                 f'd="M{x0},{y0:.1f} C{mid},{y0:.1f} {mid},{y1:.1f} {x1},{y1:.1f}"/>'
             )
         return "".join(paths)
@@ -231,7 +237,7 @@ def _flows_diagram(practices: list[dict[str, Any]]) -> str:
     for d, (y, slot) in at["d"].items():
         parts.append(f'<rect class="node" x="{_FLOW_LEFT}" y="{y:.1f}" width="6" height="{slot:.1f}" rx="2"/>')
         parts.append(_flow_text(_FLOW_LEFT - 6, y + slot / 2, DATA[d], "end"))
-    for p, (y, slot) in at["p"].items():
+    for (p, _), (y, slot) in at["p"].items():
         parts.append(
             f'<rect class="box" x="{_FLOW_MID}" y="{y:.1f}" width="{_FLOW_MID_END - _FLOW_MID}" height="{slot:.1f}" rx="6"/>'
         )
@@ -241,8 +247,8 @@ def _flows_diagram(practices: list[dict[str, Any]]) -> str:
         parts.append(f'<rect class="node" x="{_FLOW_RIGHT}" y="{y:.1f}" width="6" height="{slot:.1f}" rx="2"/>')
         parts.append(_flow_text(_FLOW_RIGHT + 14, y + slot / 2, RECIPIENTS.get(r, "Kept by the service"), "start"))
     summary = (
-        f"{len(kinds)} kind(s) of data flowing to {len(purposes)} purpose(s) and {len(recipients)} kind(s) of "
-        "recipient; the table below lists each with its quote."
+        f"{len(kinds)} kind(s) of data flowing to {len({b[0] for b in boxes})} purpose(s) and {len(recipients)} "
+        "kind(s) of recipient; the table below lists each with its quote."
     )
     return (
         f'<svg class="flow" viewBox="0 0 {_FLOW_WIDTH} {height:.0f}" role="img" aria-label="{escape(summary)}">'

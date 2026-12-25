@@ -219,3 +219,27 @@ def test_the_report_puts_the_diagram_above_the_table():
     flows = {"status": "ok", "practices": [_practice(["location"], ["advertising"], ["advertisers"])], "verified": 1, "rejected": 0, "failed_parts": 0, "truncated": False}
     page = render_html("https://example.com", {"privacy": _report(data_flows=flows)})
     assert page.index('<svg class="flow"') < page.index("<th>Used for</th>")
+
+
+def test_a_practice_with_no_known_kind_of_data_changes_nothing():
+    from clause.htmlreport import _flows_diagram
+
+    contact = _practice(["contact"], [], [])
+    assert _flows_diagram([contact, _practice(["bogus"], [], [])]) == _flows_diagram([contact])
+
+
+def test_the_diagram_draws_no_route_that_no_practice_states():
+    from clause.htmlreport import _flows_diagram
+
+    # Location stays with the service; contact details go to advertisers. One shared
+    # "Providing the service" box would draw Location -> advertisers.
+    svg = _flows_diagram(
+        [_practice(["location"], ["service"], []), _practice(["contact"], ["service"], ["advertisers"])]
+    )
+    assert svg.count(">Providing the service<") == 2
+    assert svg.count('class="band"') + svg.count('class="band alert"') == 4
+    # Practices with the same purpose and recipients still share one box.
+    shared = _flows_diagram(
+        [_practice(["location"], ["service"], ["advertisers"]), _practice(["contact"], ["service"], ["advertisers"])]
+    )
+    assert shared.count(">Providing the service<") == 1
