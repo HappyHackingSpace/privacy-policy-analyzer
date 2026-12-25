@@ -8,8 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- `--flows` reads a policy in 10,000-character parts instead of 40,000. On the first 8 OPP-115 policies a
-  3B local model found 26 verified practices instead of 6, and F1 for collected data rose from 0.20 to 0.40.
+- `--flows` reads a policy in 10,000-character parts instead of 40,000. On the first 20 OPP-115 policies a
+  3B local model found 41 verified practices instead of 10, and micro-F1 rose from 0.14 to 0.35 for collected
+  data, 0.12 to 0.27 for shared data and 0.05 to 0.33 for purposes.
 - The docs site's home page matches the README: banner, a first command that needs no key, what Clause
   checks, and cards to the guides. Links to the API reference's category tables now resolve.
 - `clause ask` answers in the language of the question; quotes stay in the document's language.
