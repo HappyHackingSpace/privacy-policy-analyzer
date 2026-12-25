@@ -119,6 +119,7 @@ prompts and checks in the browser with your own endpoint.
 | Any site, on demand | Yes | Only reviewed services | Yes | Yes |
 | Quotes checked against the document | Yes, unbacked findings are dropped | Human-curated | Not checked | No |
 | Published grading formula | Yes (ToS;DR's) | Yes | No | No |
+| Accuracy you can measure yourself | Yes, on LexGLUE UNFAIR-ToS, OPP-115 and PrivacyQA | Human-reviewed | No | No |
 | Privacy policies and terms | Both | Both | Mostly both | Privacy only |
 | Data practices: what data, why, who gets it | Yes, each with its quote, drawn as a flow diagram | No | No | No |
 | Change tracking with clause-level alerts | Yes, only when the text itself changed (Atom feed, webhook) | Partial | No | Paid monitoring |
