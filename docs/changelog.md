@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Among equally ranked homepage links, one whose address names only the other document comes last, in the CLI
+  and the extension: stripe.com's terms resolve to its services agreement instead of `/privacy` labeled "Privacy
+  and terms".
 - When a hub link named for the other document cannot be read (dropbox.com's "Privacy & terms" on `/terms`,
   when the site throttles), discovery tries the common paths such as `/privacy` instead of returning the terms as the
   privacy policy.

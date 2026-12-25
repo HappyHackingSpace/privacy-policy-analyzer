@@ -85,10 +85,11 @@ const sameSiteAs = (site, shared) => {
 
 /** Candidate links ({url, text}), best first: the page itself if it already is one (given: true), ranked links, common paths. */
 async function candidateLinks(site, profile, loadPage, shared) {
+  const docType = Object.keys(shared.discovery).find((t) => shared.discovery[t] === profile);
   if (isDocumentLike(new URL(site).pathname, profile)) return [{ url: site, text: "", given: true }];
   const origin = new URL(site).origin;
   const home = await loadPage(origin);
-  const ranked = home ? rankCandidates(home.links, profile, sameSiteAs(site, shared), { homeTies: true }) : [];
+  const ranked = home ? rankCandidates(home.links, profile, sameSiteAs(site, shared), { homeTies: { docType, discovery: shared.discovery } }) : [];
   const seen = new Set();
   return [...ranked, ...profile.common_paths.map((p) => ({ url: origin + p, text: "" }))].filter(
     ({ url }) => !seen.has(url) && seen.add(url),

@@ -429,24 +429,28 @@ export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
   return [isSameSite(url) && !isArchived(url) ? 0 : 1, Math.min(fromUrl, urlPriority(label, profile)), bonus];
 }
 
-/**
- * Relevant links of a page, best first. ``links`` are {url, text} with absolute http(s) URLs;
- * ``isSameSite(url)`` says whether a link stays on the page's site, whose own links rank first.
- */
 // As discovery._home_tiebreak: Python's [^\W_]+ words of the path.
 const PATH_WORD = /[\p{L}\p{N}]+/gu;
-const homeTiebreak = (url) => {
+const homeTiebreak = (url, profile, docType, others) => {
   let path = url;
+  let other = false;
   try {
     path = new URL(url).pathname;
+    other = others.some(([t, p]) => namesDocument(url, p, t)) && !namesDocument(url, profile, docType);
   } catch {
     // A link that does not parse keeps its whole text as the path.
   }
-  return [url.includes("#") ? 1 : 0, (path.match(PATH_WORD) || []).length];
+  return [other ? 1 : 0, url.includes("#") ? 1 : 0, (path.match(PATH_WORD) || []).length];
 };
 
-/** Ranked candidate links; with homeTies, ties go to whole pages, then shorter paths (a hub's keep page order). */
-export function rankCandidates(links, profile, isSameSite = () => true, { homeTies = false } = {}) {
+/**
+ * Relevant links of a page, best first. ``links`` are {url, text} with absolute http(s) URLs;
+ * ``isSameSite(url)`` says whether a link stays on the page's site, whose own links rank first.
+ * With homeTies ({docType, discovery}), ties go to links not named for the other document, then
+ * whole pages, then shorter paths; a hub's links keep page order.
+ */
+export function rankCandidates(links, profile, isSameSite = () => true, { homeTies = null } = {}) {
+  const others = homeTies ? Object.entries(homeTies.discovery).filter(([t]) => t !== homeTies.docType) : [];
   const best = new Map();
   for (const { url, text } of links) {
     const anchor = String(text || "").toLowerCase();
@@ -463,10 +467,10 @@ export function rankCandidates(links, profile, isSameSite = () => true, { homeTi
     if (existing === undefined || (hasKw(anchor) && !hasKw(existing))) best.set(url, anchor);
   }
   return [...best.entries()]
-    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile, isSameSite), tie: homeTies ? homeTiebreak(url) : [0, 0] }))
+    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile, isSameSite), tie: homeTies ? homeTiebreak(url, profile, homeTies.docType, others) : [0, 0, 0] }))
     .sort(
       (a, b) =>
-        a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.score[2] - b.score[2] || a.tie[0] - b.tie[0] || a.tie[1] - b.tie[1],
+        a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.score[2] - b.score[2] || a.tie[0] - b.tie[0] || a.tie[1] - b.tie[1] || a.tie[2] - b.tie[2],
     )
     .map(({ url, text }) => ({ url, text }));
 }

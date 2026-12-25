@@ -95,7 +95,7 @@ test("link ranking matches discovery.py", () => {
     // Python ranks every candidate; rankCandidates also drops irrelevant links, so compare the relevant order.
     const ranked = rankCandidates(cands.map(([url, text]) => ({ url, text })), profile).map((c) => c.url);
     assert.deepEqual(ranked, golden.ranking[docType].ranked.filter((u) => ranked.includes(u)));
-    const home = rankCandidates(cands.map(([url, text]) => ({ url, text })), profile, undefined, { homeTies: true }).map((c) => c.url);
+    const home = rankCandidates(cands.map(([url, text]) => ({ url, text })), profile, undefined, { homeTies: { docType, discovery: shared.discovery } }).map((c) => c.url);
     assert.deepEqual(home, golden.ranking[docType].home_ranked.filter((u) => home.includes(u)));
   }
 });

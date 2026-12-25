@@ -268,6 +268,9 @@ CANDIDATES = {
         # mailchimp.com: a section of an offer page, listed before the terms and the hub.
         ("https://www.example.org/legal/offer-terms/#Free_Trial", "free trial terms"),
         ("https://www.example.org/legal/terms/", "terms"),
+        # stripe.com: the privacy policy labeled "Privacy and terms" ties with the services agreement.
+        ("https://www.example.org/privacy", "privacy and terms"),
+        ("https://www.example.org/legal/ssa", "product terms"),
     ],
 }
 
@@ -586,7 +589,7 @@ def build_golden() -> dict[str, Any]:
                         cands,
                         key=lambda c: (
                             discovery._score_candidate(c[0], c[1], discovery.PROFILES[dt]),
-                            *discovery._home_tiebreak(c[0]),
+                            *discovery._home_tiebreak(c[0], discovery.PROFILES[dt]),
                         ),
                     )
                 ],

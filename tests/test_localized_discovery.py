@@ -110,6 +110,12 @@ def _verify_everything(monkeypatch):
             ],
             "https://x.com/legal/terms/",
         ),
+        # stripe.com: "/privacy" labeled "Privacy and terms" names the other document.
+        (
+            "terms",
+            [("https://x.com/legal/ssa", "product terms"), ("https://x.com/privacy", "privacy and terms")],
+            "https://x.com/legal/ssa",
+        ),
         # A real English policy link still wins over a localized one.
         (
             "privacy",
