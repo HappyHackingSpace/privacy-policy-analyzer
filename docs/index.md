@@ -45,12 +45,15 @@ clause github.com --doc-type both --html report.html   # one page to share
 | **Grade** | A to E on [ToS;DR's published rules](https://docs.tosdr.org/phoenix/how-are-classifications-calculated), from ten weighted categories for [privacy policies](api.md#privacy-categories-weights) and for [terms](api.md#terms-of-service-categories-weights). Categories the text never mentions are left out, not counted against it. |
 | **Named clauses** | Privacy: selling data, ads targeting, AI training, data brokers, biometrics, precise location, keeping data forever, and the good ones (no sale, deletion, breach notice). Terms: forced arbitration, class-action waivers, changes without notice, termination without reason, broad content licenses, auto-renewal, no refunds, and more, covering all eight [CLAUDETTE](https://arxiv.org/abs/1805.01217) unfair-clause categories. |
 | **Proof** | Every finding carries a verbatim quote, matched against the document. Invented or paraphrased quotes are dropped and counted, so you see how much the model made up. |
-| **Data practices** | `--flows` lists what the privacy policy says it collects, what for, and who receives it, by name when the policy names them, each with its sentence. The HTML report shows it as one table. |
+| **Data practices** | `--flows` lists what the privacy policy says it collects, what for, and who receives it, by name when the policy names them, each with its sentence. The HTML report draws it as a flow diagram, data to purposes to recipients, with ad and data-sale flows in red, above a table of the quotes. |
 | **Laws** | Checklists for GDPR (14 items), CCPA/CPRA (15), and on request Brazil's LGPD and India's DPDP. |
 | **The site itself** | Trackers on the homepage the policy never names, and whether the site declares that it honors Global Privacy Control. |
 | **Apps** | An App Store or Google Play privacy label next to the app's own policy: `clause app <link> --check` flags where the policy admits to selling data, sharing a kind of data with advertisers, or collecting sensitive data that the label leaves out. |
 | **Changes** | Each run is compared with the last one, down to "Now: Trains AI on your content". `clause watch` turns that into an Atom feed or webhook; `clause history` replays years of Wayback Machine captures. |
 | **Your language** | `clause ask` answers in the language you ask in, and `--lang` translates a report's findings. Quotes stay in the document's own language, so they are still checked. |
+
+![Example of the --flows diagram for a fictional app: kinds of data on the left, what they are used for in the middle, who receives them on the right. Location and browsing data flow into advertising and on to advertisers and data buyers, drawn in red.](assets/flows-light.svg#only-light)
+![Example of the --flows diagram for a fictional app: kinds of data on the left, what they are used for in the middle, who receives them on the right. Location and browsing data flow into advertising and on to advertisers and data buyers, drawn in red.](assets/flows-dark.svg#only-dark)
 
 ## Where to go next
 

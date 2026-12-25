@@ -72,6 +72,10 @@ th { font-weight:500; color:var(--quiet); font-size:13px; }
 .matrix .site { overflow-wrap:anywhere; }
 .matrix .law { margin-left:1.2em; }
 footer { margin-top:32px; }
+svg.flow { width:100%; height:auto; display:block; margin:8px 0 4px; font:400 12px/1 var(--sans); }
+.flow text { fill:var(--ink); } .flow .node { fill:var(--sub); } .flow .box { fill:var(--raised); }
+.flow .band { fill:none; stroke:var(--edge); stroke-opacity:.45; } .flow .band.alert { stroke:var(--bad); stroke-opacity:.6; }
+.flow .head { fill:var(--quiet); font-size:11px; }
 """
 
 
@@ -112,6 +116,145 @@ def _quote(doc_url: str | None, text: str) -> str:
 
 
 _QUOTES_PER_ROW = 3
+
+
+_FLOW_WIDTH = 760
+_FLOW_LEFT, _FLOW_MID, _FLOW_MID_END, _FLOW_RIGHT = 182, 292, 468, 572
+_FLOW_SLOT, _FLOW_GAP, _FLOW_TOP = 30, 8, 22
+# Where the data ends up when the policy names no purpose or no recipient.
+_NOT_STATED, _KEPT = "not stated", "kept"
+_ALERT_PURPOSES, _ALERT_RECIPIENTS = {"advertising"}, {"advertisers", "data_buyers"}
+
+
+def _wrap(label: str, width: int = 26) -> list[str]:
+    """Up to two lines of at most about ``width`` characters; the rest is cut with an ellipsis."""
+    lines, line = [], ""
+    for word in label.split():
+        if line and len(line) + 1 + len(word) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    lines.append(line)
+    if len(lines) > 2:
+        lines = [lines[0], lines[1][: width - 1].rstrip() + "\u2026"]
+    return lines
+
+
+def _flow_text(x: float, y: float, label: str, anchor: str) -> str:
+    lines = _wrap(label)
+    first = y - (len(lines) - 1) * 7 + 4
+    spans = "".join(
+        f'<tspan x="{x:.1f}" y="{first + i * 14:.1f}">{escape(line)}</tspan>' for i, line in enumerate(lines)
+    )
+    return f'<text text-anchor="{anchor}">{spans}</text>'
+
+
+def _flows_diagram(practices: list[dict[str, Any]]) -> str:
+    """A static flow diagram: kinds of data, to purposes, to who receives them, sized by practices.
+
+    A purpose gets one box per set of recipients it leads to, so every drawn path (data, box,
+    recipient) is one some practice states: merged boxes would draw routes nobody stated.
+    Inline SVG with no script, so the report stays self-contained; the table after it carries
+    the same facts with their quotes, for screen readers and for checking.
+    """
+    recipient_order, purpose_order = list(RECIPIENTS) + [_KEPT], list(PURPOSES) + [_NOT_STATED]
+    left: dict[tuple[str, Any], int] = {}
+    right: dict[tuple[Any, str], int] = {}
+    for practice in practices:
+        kinds_here = [d for d in practice.get("data") or [] if d in DATA]
+        if not kinds_here:
+            continue
+        purposes = [p for p in practice.get("purposes") or [] if p in PURPOSES] or [_NOT_STATED]
+        recipients = [r for r in practice.get("recipients") or [] if r in RECIPIENTS] or [_KEPT]
+        to = tuple(sorted(set(recipients), key=recipient_order.index))
+        for purpose in purposes:
+            box = (purpose, to)
+            for data in kinds_here:
+                left[(data, box)] = left.get((data, box), 0) + 1
+            for recipient in to:
+                right[(box, recipient)] = right.get((box, recipient), 0) + 1
+    if not left:
+        return ""
+
+    kinds = [d for d in DATA if any(pair[0] == d for pair in left)]
+    boxes = sorted(
+        {box for _, box in left},
+        key=lambda b: (purpose_order.index(b[0]), [recipient_order.index(r) for r in b[1]]),
+    )
+    recipients = [r for r in recipient_order if any(pair[1] == r for pair in right)]
+
+    def total(pairs: dict[tuple[Any, Any], int], node: Any, side: int) -> int:
+        return sum(w for pair, w in pairs.items() if pair[side] == node)
+
+    values = {
+        "d": {d: total(left, d, 0) for d in kinds},
+        "p": {b: max(total(left, b, 1), total(right, b, 0)) for b in boxes},
+        "r": {r: total(right, r, 1) for r in recipients},
+    }
+    biggest = max(sum(v.values()) for v in values.values())
+    unit = min(10.0, 360 / biggest)
+
+    def place(column: str, nodes: list[Any]) -> dict[Any, tuple[float, float]]:
+        y, out = _FLOW_TOP, {}
+        for node in nodes:
+            slot = max(_FLOW_SLOT, values[column][node] * unit)
+            out[node] = (y, slot)
+            y += slot + _FLOW_GAP
+        return out
+
+    at = {"d": place("d", kinds), "p": place("p", boxes), "r": place("r", recipients)}
+    height = max(y + slot for column in at.values() for y, slot in column.values()) + 6
+
+    def bands(pairs: dict[tuple[str, str], int], src: str, dst: str, x0: float, x1: float, alert: set[str]) -> str:
+        out_used: dict[str, float] = {}
+        in_used: dict[str, float] = {}
+        paths = []
+        src_nodes, dst_nodes = list(at[src]), list(at[dst])
+        for a, b in sorted(pairs, key=lambda pair: (src_nodes.index(pair[0]), dst_nodes.index(pair[1]))):
+            w = pairs[(a, b)] * unit
+            (ya, sa), (yb, sb) = at[src][a], at[dst][b]
+            y0 = ya + (sa - values[src][a] * unit) / 2 + out_used.get(a, 0) + w / 2
+            y1 = yb + (sb - values[dst][b] * unit) / 2 + in_used.get(b, 0) + w / 2
+            out_used[a] = out_used.get(a, 0) + w
+            in_used[b] = in_used.get(b, 0) + w
+            mid = (x0 + x1) / 2
+            # A box is keyed by (purpose, recipients); the purpose decides its colour.
+            cls = "band alert" if (b[0] if isinstance(b, tuple) else b) in alert else "band"
+            paths.append(
+                f'<path class="{cls}" stroke-width="{w:.2f}" '
+                f'd="M{x0},{y0:.1f} C{mid},{y0:.1f} {mid},{y1:.1f} {x1},{y1:.1f}"/>'
+            )
+        return "".join(paths)
+
+    parts = [
+        bands(left, "d", "p", _FLOW_LEFT + 6, _FLOW_MID, _ALERT_PURPOSES),
+        bands(right, "p", "r", _FLOW_MID_END, _FLOW_RIGHT, _ALERT_RECIPIENTS),
+        f'<text class="head" x="{_FLOW_LEFT + 6}" y="12" text-anchor="end">Data</text>',
+        f'<text class="head" x="{(_FLOW_MID + _FLOW_MID_END) / 2}" y="12" text-anchor="middle">Used for</text>',
+        f'<text class="head" x="{_FLOW_RIGHT}" y="12">Goes to</text>',
+    ]
+    for d, (y, slot) in at["d"].items():
+        parts.append(f'<rect class="node" x="{_FLOW_LEFT}" y="{y:.1f}" width="6" height="{slot:.1f}" rx="2"/>')
+        parts.append(_flow_text(_FLOW_LEFT - 6, y + slot / 2, DATA[d], "end"))
+    for (p, _), (y, slot) in at["p"].items():
+        parts.append(
+            f'<rect class="box" x="{_FLOW_MID}" y="{y:.1f}" width="{_FLOW_MID_END - _FLOW_MID}" height="{slot:.1f}" rx="6"/>'
+        )
+        label = PURPOSES.get(p, "Purpose not stated")
+        parts.append(_flow_text((_FLOW_MID + _FLOW_MID_END) / 2, y + slot / 2, label, "middle"))
+    for r, (y, slot) in at["r"].items():
+        parts.append(f'<rect class="node" x="{_FLOW_RIGHT}" y="{y:.1f}" width="6" height="{slot:.1f}" rx="2"/>')
+        parts.append(_flow_text(_FLOW_RIGHT + 14, y + slot / 2, RECIPIENTS.get(r, "Kept by the service"), "start"))
+    summary = (
+        f"{len(kinds)} kind(s) of data flowing to {len({b[0] for b in boxes})} purpose(s) and {len(recipients)} "
+        "kind(s) of recipient; the table below lists each with its quote."
+    )
+    return (
+        f'<svg class="flow" viewBox="0 0 {_FLOW_WIDTH} {height:.0f}" role="img" aria-label="{escape(summary)}">'
+        + "".join(parts)
+        + "</svg>"
+    )
 
 
 def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
@@ -180,6 +323,7 @@ def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
     )
     return (
         "<h3>What it collects, why, and who gets it</h3>"
+        + _flows_diagram(flows.get("practices") or [])
         + table
         + "".join(f'<p class="muted">{escape(n)}</p>' for n in notes)
     )

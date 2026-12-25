@@ -77,7 +77,9 @@ prompt's order, which small models do instead of reading the sentence. `status` 
 long policy without one; a failed extraction never fails the analysis. A reply cut off at the output token
 limit (small models sometimes repeat one entry until they hit it) still gives the practices completed before
 the cut; `cut_parts` counts such replies, which are not cached. `truncated` says the policy was longer
-than the parts read. Terms of service get no `data_flows`.
+than the parts read. Terms of service get no `data_flows`. The HTML report (`--html`) draws the practices as
+a static SVG flow diagram (kinds of data, to purposes, to recipients, band width by number of practices, flows
+into advertising or to advertisers and data buyers in the alert color), followed by the table of quotes.
 
 Building blocks: `resolve_document_url(url, doc_type)`, `resolve_privacy_url(url)`,
 `fetch_policy_text(url, prefer="auto")`, `split_text_into_chunks(text)`,
