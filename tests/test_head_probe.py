@@ -52,4 +52,20 @@ def test_head_ok_falls_back_to_get_when_head_is_refused(monkeypatch, head_status
 def test_a_redirect_to_an_error_page_does_not_count(monkeypatch, final_url, redirected, expected):
     resp = _Resp(status_code=200, url=final_url, history=[object()] if redirected else [])
     monkeypatch.setattr(fetching._session, "head", lambda url, **kw: resp)
+    # GET lands on the same error page, so the second look agrees.
+    monkeypatch.setattr(fetching._session, "get", lambda url, **kw: resp)
     assert fetching._head_ok("https://e.com/terms") is expected
+
+
+def test_head_redirected_to_an_error_is_checked_with_get(monkeypatch):
+    # airbnb.com: HEAD /terms -> /help/article/2908 -> /404, while GET serves the terms.
+    head = _Resp(status_code=404, url="https://e.com/404", history=[object(), object()])
+    calls = []
+    monkeypatch.setattr(fetching._session, "head", lambda url, **kw: head)
+
+    def fake_get(url, **kw):
+        calls.append(url)
+        return _Resp(status_code=200, url="https://e.com/help/article/2908", history=[object()])
+
+    monkeypatch.setattr(fetching._session, "get", fake_get)
+    assert fetching._head_ok("https://e.com/terms") is True and calls == ["https://e.com/terms"]
