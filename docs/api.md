@@ -318,8 +318,10 @@ A changed document also reports `clauses_added`, the [named clauses](#named-clau
 in the previous version (`key`, `label`, `polarity` and the verified `evidence`), and `clauses_removed`,
 those found before but not now (`key`, `label`, `polarity`). Both stay in the `summary` level. Only
 clauses both runs could report are compared, so a clause added to the catalog in a later release is not
-reported as new, and when the model differs from the previous run neither field appears. The model can
-still miss a quote in one run and find it in the other, so check the text before acting on either list.
+reported as new, and when the model differs from the previous run neither field appears. Each change must
+also show in the text, since a model can miss a quote in one run and find it in the next: a clause counts as
+added only when its quote is new text, absent from the previous version, and as removed only when the quote
+that backed it is gone. A change the text does not support is left out rather than reported.
 
 With `flows=True` (`--flows`) both runs also record which kinds of data go to which kinds of recipient, and a
 changed document reports `flows_added` (`data`, `recipient`, `label` such as "Location shared with advertisers

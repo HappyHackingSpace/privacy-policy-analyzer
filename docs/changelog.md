@@ -97,6 +97,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A named clause the model missed in one run is no longer reported as "Now:" or "No longer found:" on
+  the next change: an added clause needs a quote that is new text, and a removed one needs its old quote to
+  be gone from the document.
 - A quote that denies a practice is no longer evidence for it: "We do not sell your personal information"
   made small models report "Sells your personal data", and `clause app --check` then flagged it against the
   label. Applies to the CLI, the extension and `clause eval`.
