@@ -19,7 +19,7 @@ from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wai
 from clause.cache import AnalysisCache, content_hash
 from clause.changes import diff_texts
 from clause.discovery import get_profile, resolve_document_url
-from clause.clauses import CLAUSES, aggregate_clauses
+from clause.clauses import CLAUSES, aggregate_clauses, drop_denials
 from clause.disclosures import DEFAULT_LAWS, aggregate_disclosures, normalize_laws
 from clause.gpc import check_gpc
 from clause.evidence import is_verbatim, verify_evidence
@@ -764,7 +764,7 @@ def _check_reply(res: dict[str, Any], document: str, doc_type: str, rubric: str)
     checked = verify_evidence(res, document)
     res["verified_evidence"] = checked["verified"]
     res["rejected_evidence"] = checked["rejected"]
-    res["verified_clauses"] = verify_evidence(res, document, "clauses")["verified"]
+    res["verified_clauses"] = drop_denials(verify_evidence(res, document, "clauses")["verified"])
     if doc_type == "privacy":
         res["verified_disclosures"] = verify_evidence(res, document, "disclosures")["verified"]
     res["rubric_echoes"] = _drop_rubric_echoes(res, rubric, doc_type)

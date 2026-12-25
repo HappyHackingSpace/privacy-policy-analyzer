@@ -6,9 +6,19 @@ contains, in the style of ToS;DR's points. A clause the model cannot quote verba
 not reported, so absence means "not seen in the analyzed text", never "not there".
 """
 
+import re
 from typing import Any, Final
 
-__all__ = ["CLAUSES", "CLAUSE_LAW", "POLARITIES", "aggregate_clauses", "clause_prompt_lines"]
+__all__ = [
+    "CLAUSES",
+    "CLAUSE_LAW",
+    "DENIAL_VERBS",
+    "POLARITIES",
+    "aggregate_clauses",
+    "clause_prompt_lines",
+    "denies",
+    "drop_denials",
+]
 
 # Same polarity words as ToS;DR, best to worst; reports list clauses worst first.
 POLARITIES: Final[tuple[str, ...]] = ("good", "neutral", "bad", "blocker")
@@ -80,6 +90,49 @@ CLAUSE_LAW: Final[dict[str, dict[str, str]]] = {
 def clause_prompt_lines(doc_type: str) -> str:
     """One prompt line per clause: ``- key: description``."""
     return "\n".join(f"- {key}: {desc}" for key, (_, _, desc) in CLAUSES[doc_type].items())
+
+
+# Clauses that assert a practice, with the verbs that state it. A quote is a denial, not
+# evidence, when it only negates them ("We do not sell your personal information"): small
+# models offer such quotes, and the quote check alone accepts them. A negation covers the
+# rest of its part of the sentence ("not use your content to train", "never sell or rent"),
+# up to punctuation or a turn such as "but".
+# Clauses negative by nature ("No refunds", "Changes terms without notice", "you may not use
+# ad blockers") are not listed, since a negation is how they are worded.
+DENIAL_VERBS: Final[dict[str, str]] = {
+    "sells_personal_data": "sell|sells|sold|selling|rent|rents|rented|renting",
+    "shares_for_targeted_ads": "share|shares|shared|sharing|disclose|discloses|disclosed|sell|sells|sold|use|uses|used",
+    "trains_ai_on_user_data": "train|trains|trained|training|use|uses|used",
+    "trains_ai_on_user_content": "train|trains|trained|training|use|uses|used",
+    "buys_data_from_third_parties": "buy|buys|bought|purchase|purchases|purchased|obtain|obtains|obtained|receive|receives|received|collect|collects|collected",
+    "collects_biometric_data": "collect|collects|collected|use|uses|used|process|processes|processed|store|stores|stored",
+    "collects_precise_location": "collect|collects|collected|use|uses|used|track|tracks|tracked|access|accesses|accessed",
+    "requires_id_or_face_scan": "ask|asks|asked|require|requires|required|request|requests|requested|collect|collects|collected",
+}
+# A negation, then up to four words ("do not and will not", "never knowingly"), then the verb.
+# Plain ASCII classes and flags both languages share, so the extension's copy matches the same text.
+NEGATED_PREFIX: Final[str] = r"(?:\bnot|\bnever|n['\u2019]t|\bno longer)\s+(?:[A-Za-z'\u2019-]+,?\s+){0,4}?"
+SENTENCE_PARTS: Final[str] = r"[.;:!?]|\b(?:but|however|except|although|whereas|while)\b"
+
+
+def denies(key: str, quote: str) -> bool:
+    """True if ``quote`` denies the practice clause ``key`` asserts.
+
+    That is when, in every part of the sentence that states the practice, the first verb
+    stating it is negated.
+    """
+    verbs = DENIAL_VERBS.get(key)
+    if not verbs:
+        return False
+    first = re.compile(rf"({NEGATED_PREFIX})?\b(?:{verbs})\b", re.IGNORECASE)
+    found = [m for part in re.split(SENTENCE_PARTS, quote, flags=re.IGNORECASE) if (m := first.search(part))]
+    return bool(found) and all(m.group(1) for m in found)
+
+
+def drop_denials(verified: dict[str, list[str]]) -> dict[str, list[str]]:
+    """The verified clause quotes without denials; a clause left with none is dropped."""
+    kept = {key: [q for q in quotes if not denies(key, q)] for key, quotes in verified.items()}
+    return {key: quotes for key, quotes in kept.items() if quotes}
 
 
 def aggregate_clauses(chunk_results: list[dict[str, Any]], doc_type: str) -> list[dict[str, Any]]:

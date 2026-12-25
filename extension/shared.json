@@ -400,6 +400,20 @@
    "distant_court": "EU Unfair Terms Directive 93/13/EEC, Annex point 1(q) (may be unfair)"
   }
  },
+ "clause_denials": {
+  "verbs": {
+   "sells_personal_data": "sell|sells|sold|selling|rent|rents|rented|renting",
+   "shares_for_targeted_ads": "share|shares|shared|sharing|disclose|discloses|disclosed|sell|sells|sold|use|uses|used",
+   "trains_ai_on_user_data": "train|trains|trained|training|use|uses|used",
+   "trains_ai_on_user_content": "train|trains|trained|training|use|uses|used",
+   "buys_data_from_third_parties": "buy|buys|bought|purchase|purchases|purchased|obtain|obtains|obtained|receive|receives|received|collect|collects|collected",
+   "collects_biometric_data": "collect|collects|collected|use|uses|used|process|processes|processed|store|stores|stored",
+   "collects_precise_location": "collect|collects|collected|use|uses|used|track|tracks|tracked|access|accesses|accessed",
+   "requires_id_or_face_scan": "ask|asks|asked|require|requires|required|request|requests|requested|collect|collects|collected"
+  },
+  "negated": "(?:\\bnot|\\bnever|n['\\u2019]t|\\bno longer)\\s+(?:[A-Za-z'\\u2019-]+,?\\s+){0,4}?",
+  "parts": "[.;:!?]|\\b(?:but|however|except|although|whereas|while)\\b"
+ },
  "polarities": [
   "good",
   "neutral",

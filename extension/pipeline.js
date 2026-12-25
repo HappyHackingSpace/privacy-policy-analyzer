@@ -278,13 +278,34 @@ export function dropRubricEchoes(result, rubric, docType, shared) {
   return dropped;
 }
 
+/** True if the quote denies the practice the clause asserts (clause.clauses.denies). */
+export function denies(key, quote, shared) {
+  const { verbs, negated, parts } = shared.clause_denials;
+  if (!verbs[key]) return false;
+  const first = new RegExp(`(${negated})?\\b(?:${verbs[key]})\\b`, "i");
+  const found = quote
+    .split(new RegExp(parts, "i"))
+    .map((part) => first.exec(part))
+    .filter(Boolean);
+  return found.length > 0 && found.every((m) => m[1] !== undefined);
+}
+
+function dropDenials(verified, shared) {
+  const kept = {};
+  for (const [key, quotes] of Object.entries(verified)) {
+    const left = quotes.filter((q) => !denies(key, q, shared));
+    if (left.length) kept[key] = left;
+  }
+  return kept;
+}
+
 /** Verify a model reply against the document text and drop rubric echoes. */
 export function checkReply(reply, documentText, docType, shared) {
   const res = structuredClone(reply);
   const { verified, rejected } = verifyEvidence(res, documentText, shared);
   res.verified_evidence = verified;
   res.rejected_evidence = rejected;
-  res.verified_clauses = verifyEvidence(res, documentText, shared, "clauses").verified;
+  res.verified_clauses = dropDenials(verifyEvidence(res, documentText, shared, "clauses").verified, shared);
   if (docType === "privacy") res.verified_disclosures = verifyEvidence(res, documentText, shared, "disclosures").verified;
   res.rubric_echoes = dropRubricEchoes(res, shared.echo_rubrics[docType], docType, shared);
   return res;

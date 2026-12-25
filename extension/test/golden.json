@@ -58,6 +58,7 @@
      "breach_notification": "contact us at privacy@example.com",
      "shares_for_targeted_ads": "we may share data with advertising partners for targeted ads",
      "does_not_sell_data": "We never sell your data.",
+     "sells_personal_data": "We do not sell your personal information, and we don't rent it to data brokers.",
      "collects_precise_location": [
       "",
       3
@@ -180,6 +181,7 @@
       "breach_notification": "contact us at privacy@example.com",
       "shares_for_targeted_ads": "we may share data with advertising partners for targeted ads",
       "does_not_sell_data": "We never sell your data.",
+      "sells_personal_data": "We do not sell your personal information, and we don't rent it to data brokers.",
       "collects_precise_location": [
        "",
        3
@@ -1368,6 +1370,73 @@
     "words": 1,
     "minutes": 1
    }
+  ]
+ ],
+ "denials": [
+  [
+   "sells_personal_data",
+   "We do not sell your personal information.",
+   true
+  ],
+  [
+   "sells_personal_data",
+   "We don’t and will NEVER sell or rent your data.",
+   true
+  ],
+  [
+   "sells_personal_data",
+   "We share your data with advertisers, but we do not sell it.",
+   true
+  ],
+  [
+   "shares_for_targeted_ads",
+   "We share your data with advertisers, but we do not sell it.",
+   false
+  ],
+  [
+   "shares_for_targeted_ads",
+   "We do not sell your data; we share it with advertisers.",
+   false
+  ],
+  [
+   "shares_for_targeted_ads",
+   "We share your data with advertisers who do not identify you.",
+   false
+  ],
+  [
+   "trains_ai_on_user_content",
+   "We do not use your content to train our models.",
+   true
+  ],
+  [
+   "collects_precise_location",
+   "We do not knowingly collect data from children, but we collect your precise location.",
+   false
+  ],
+  [
+   "collects_precise_location",
+   "We no longer collect precise location.",
+   true
+  ],
+  [
+   "collects_precise_location",
+   "not  collect",
+   true
+  ],
+  [
+   "sells_personal_data",
+   "Unsold, resold, wholesale: we do not resell.",
+   false
+  ],
+  [
+   "no_refunds",
+   "Fees are not refundable.",
+   false
+  ],
+  [
+   "sells_personal_data",
+   "",
+   false
   ]
  ],
  "flows": {

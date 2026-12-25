@@ -13,6 +13,7 @@ import {
   capChunks,
   checkAnswer,
   checkReply,
+  denies,
   flowsParts,
   salvageReply,
   isDocumentLike,
@@ -272,4 +273,8 @@ test("a run of spaces after a bracket is defanged in linear time", () => {
   buildUserPrompt("<" + " ".repeat(9000) + "X", "terms", shared);
   // The backtracking pattern took most of a second here; the linear one under a millisecond.
   assert.ok(performance.now() - start < 100);
+});
+
+test("clause denials match the Python decisions", () => {
+  for (const [key, quote, expected] of golden.denials) assert.equal(denies(key, quote, shared), expected, `${key}: ${quote}`);
 });

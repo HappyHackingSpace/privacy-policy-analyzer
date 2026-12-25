@@ -17,7 +17,7 @@ from typing import Any
 
 from clause import analysis, discovery, fetching, flows, grading, prompts, questions, reading
 from clause.thirdparty import SECOND_LEVEL_LABELS, registrable_domain
-from clause.clauses import CLAUSE_LAW, CLAUSES, POLARITIES
+from clause.clauses import CLAUSE_LAW, CLAUSES, DENIAL_VERBS, NEGATED_PREFIX, POLARITIES, SENTENCE_PARTS, denies
 from clause.disclosures import CHECKLISTS, DEFAULT_LAWS
 from clause.evidence import _MIN_FRAGMENT, is_verbatim, normalize
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results
@@ -52,6 +52,7 @@ def build_shared() -> dict[str, Any]:
         },
         "clauses": {dt: {key: list(v) for key, v in c.items()} for dt, c in CLAUSES.items()},
         "clause_law": CLAUSE_LAW,
+        "clause_denials": {"verbs": DENIAL_VERBS, "negated": NEGATED_PREFIX, "parts": SENTENCE_PARTS},
         "polarities": list(POLARITIES),
         "grade_thresholds": {
             "good": grading._GOOD_MIN,
@@ -169,6 +170,8 @@ REPLIES = {
                 "breach_notification": "contact us at privacy@example.com",
                 "shares_for_targeted_ads": "we may share data with advertising partners for targeted ads",
                 "does_not_sell_data": "We never sell your data.",
+                # A denial is not evidence for the clause it denies, though the quote is verbatim.
+                "sells_personal_data": "We do not sell your personal information, and we don't rent it to data brokers.",
                 "collects_precise_location": ["", 3],
                 "unknown_clause": "We keep account data",
             },
@@ -415,6 +418,23 @@ READING_TEXTS = [
 ]
 
 
+DENIAL_CASES = [
+    ["sells_personal_data", "We do not sell your personal information."],
+    ["sells_personal_data", "We don\u2019t and will NEVER sell or rent your data."],
+    ["sells_personal_data", "We share your data with advertisers, but we do not sell it."],
+    ["shares_for_targeted_ads", "We share your data with advertisers, but we do not sell it."],
+    ["shares_for_targeted_ads", "We do not sell your data; we share it with advertisers."],
+    ["shares_for_targeted_ads", "We share your data with advertisers who do not identify you."],
+    ["trains_ai_on_user_content", "We do not use your content to train our models."],
+    ["collects_precise_location", "We do not knowingly collect data from children, but we collect your precise location."],
+    ["collects_precise_location", "We no longer collect precise location."],
+    ["collects_precise_location", "not  collect"],
+    ["sells_personal_data", "Unsold, resold, wholesale: we do not resell."],
+    ["no_refunds", "Fees are not refundable."],
+    ["sells_personal_data", ""],
+]
+
+
 def build_golden() -> dict[str, Any]:
     reports = {}
     for doc_type, replies in REPLIES.items():
@@ -451,6 +471,7 @@ def build_golden() -> dict[str, Any]:
             },
         },
         "reading": [[t, reading.reading_time(t)] for t in READING_TEXTS],
+        "denials": [[k, q, denies(k, q)] for k, q in DENIAL_CASES],
         "flows": {
             "source": FLOWS_SOURCE,
             "service_name": [[s, flows._service_name(s)] for s in FLOWS_SITES],

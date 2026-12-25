@@ -328,6 +328,13 @@ each listed practice the excerpt states, and a clause is reported only when its 
 missing clause means it was not seen, not that the document rules it out. Clauses do not change the score
 or grade.
 
+A verified quote that denies the practice it is offered for ("We do not sell your personal information" as
+evidence for `sells_personal_data`) is dropped: for the clauses that assert a practice (selling, ad sharing,
+AI training, buying data, biometrics, precise location, ID checks), a quote whose verbs for that practice are
+all negated within their part of the sentence is not evidence. Clauses worded as negations (`no_refunds`,
+`changes_without_notice`, `bans_ad_blockers`) are not filtered. `clause.clauses.denies(key, quote)` gives
+the decision.
+
 | Privacy policy | Polarity | Terms of service | Polarity |
 |---|---|---|---|
 | `sells_personal_data` | blocker | `trains_ai_on_user_content` | bad |
