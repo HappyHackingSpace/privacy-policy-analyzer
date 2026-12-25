@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Among equally ranked homepage links, one whose address names the document comes first, in the CLI and the
+  extension: coinbase.com resolves to `/legal/privacy` instead of the hub labeled "Legal & privacy", which the site
+  often throttles when it is fetched.
 - The extension applies the CLI's rule that an abbreviation (AGB, ToS, EULA, CGU) names the terms only as a whole
   path segment, so a listing such as ebay.de's "/b/AGB-Polyester-..." no longer counts as a terms page there either.
 - Among equally ranked homepage links, one whose address names only the other document comes last, in the CLI

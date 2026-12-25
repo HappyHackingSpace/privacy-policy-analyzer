@@ -582,17 +582,18 @@ def _without_default_port(url: str) -> str:
     return urlunsplit(parts._replace(netloc=host))
 
 
-def _home_tiebreak(url: str, profile: DocumentProfile) -> tuple[bool, bool, int]:
-    """Among a homepage's equally scored links: not the other document, a whole page, the shorter path.
+def _home_tiebreak(url: str, profile: DocumentProfile) -> tuple[bool, bool, bool, int]:
+    """Among a homepage's equally scored links: not the other document, one that names this one,
+    a whole page, the shorter path.
 
     stripe.com labels "/privacy" "Privacy and terms" and its services agreement "/legal/ssa"
-    "Product terms"; mailchimp.com's footer lists "/legal/promotional-offer-terms/#Promotional_14-Day..."
+    "Product terms"; coinbase.com labels its hub "/legal" "Legal & privacy" and "/legal/privacy"
+    "Privacy"; mailchimp.com's footer lists "/legal/promotional-offer-terms/#Promotional_14-Day..."
     before "/legal/terms/". A hub's links keep page order instead (see _past_hub).
     """
-    other = any(_names_document(url, p) for p in PROFILES.values() if p is not profile) and not _names_document(
-        url, profile
-    )
-    return other, "#" in url, len(_SLUG_WORD.findall(urlsplit(url).path))
+    names_this = _names_document(url, profile)
+    other = not names_this and any(_names_document(url, p) for p in PROFILES.values() if p is not profile)
+    return other, not names_this, "#" in url, len(_SLUG_WORD.findall(urlsplit(url).path))
 
 
 def _pick_best_verified_candidate(

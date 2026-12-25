@@ -116,6 +116,12 @@ def _verify_everything(monkeypatch):
             [("https://x.com/legal/ssa", "product terms"), ("https://x.com/privacy", "privacy and terms")],
             "https://x.com/legal/ssa",
         ),
+        # coinbase.com: the hub's label mentions privacy; the policy's address names it.
+        (
+            "privacy",
+            [("https://x.com/legal", "legal & privacy"), ("https://x.com/legal/privacy", "privacy")],
+            "https://x.com/legal/privacy",
+        ),
         # A real English policy link still wins over a localized one.
         (
             "privacy",

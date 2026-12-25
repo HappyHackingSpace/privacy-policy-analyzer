@@ -254,6 +254,9 @@ CANDIDATES = {
         ("https://www.example.org/datenschutz", "datenschutz"),
         ("https://www.example.org/about", "about us"),
         ("https://www.example.org/privacy", "privacy"),
+        # coinbase.com: the hub labeled "Legal & privacy" ties with "/legal/privacy".
+        ("https://www.example.org/legal-center", "legal & privacy"),
+        ("https://www.example.org/legal/privacy", "privacy"),
         ("https://www.example.org/ochrana-udaju/", "ochrana údajů"),
         ("https://www.example.org/pl/polityka", "polityka prywatności"),
         ("https://www.example.org/ru/legal", "политика конфиденциальности"),

@@ -2906,6 +2906,8 @@
     "https://www.example.org/pl/polityka",
     "https://www.example.org/ru/legal",
     "https://www.example.org/privacy",
+    "https://www.example.org/legal-center",
+    "https://www.example.org/legal/privacy",
     "https://www.example.org/legal",
     "https://www.example.org/about"
    ],
@@ -2917,11 +2919,15 @@
     "https://www.example.org/pl/polityka",
     "https://www.example.org/ru/legal",
     "https://www.example.org/privacy",
+    "https://www.example.org/legal/privacy",
+    "https://www.example.org/legal-center",
     "https://www.example.org/legal",
     "https://www.example.org/about"
    ],
    "document_like": [
     true,
+    true,
+    false,
     true,
     false,
     true,
@@ -2998,6 +3004,14 @@
    ],
    [
     "https://www.example.org/privacy",
+    "privacy"
+   ],
+   [
+    "https://www.example.org/legal-center",
+    "legal & privacy"
+   ],
+   [
+    "https://www.example.org/legal/privacy",
     "privacy"
    ],
    [
