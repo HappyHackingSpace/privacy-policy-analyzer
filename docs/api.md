@@ -320,6 +320,15 @@ those found before but not now (`key`, `label`, `polarity`). Both stay in the `s
 clauses both runs could report are compared, so a clause added to the catalog in a later release is not
 reported as new, and when the model differs from the previous run neither field appears. The model can
 still miss a quote in one run and find it in the other, so check the text before acting on either list.
+
+With `flows=True` (`--flows`) both runs also record which kinds of data go to which kinds of recipient, and a
+changed document reports `flows_added` (`data`, `recipient`, `label` such as "Location shared with advertisers
+and ad networks", and the `evidence` quote) and `flows_removed` (`data`, `recipient`, `label`). These are
+grounded in the text rather than in two model readings: a route counts as added only when its quote is new
+text, absent from the previous version, and as removed only when none of the quotes that backed it remains.
+Data the service keeps in-house is not a route. Both runs need a complete extraction (no failed or cut-off
+part, not truncated) by the same model; otherwise neither field appears. A first `--flows` run on an
+unchanged document records its routes for the next change.
 Versions stored before clause tracking have no clause list, so the first change after upgrading reports
 neither field.
 
@@ -534,11 +543,13 @@ changed since its previous run:
 ```bash
 uv run clause watch sites.txt                                   # prints {"changes": [...], "errors": [...]}
 uv run clause watch sites.txt --doc-type terms --feed changes.xml --webhook https://hooks.example.com/clause
+uv run clause watch sites.txt --flows --feed changes.xml        # also: "now: Location shared with advertisers ..."
 ```
 
 Each change entry has `site`, `doc_type`, `document_url`, `grade`, `previous_grade`, `added_count`,
-`removed_count`, up to five `added` and `removed` sentences, `clauses_added` and `clauses_removed` (see
-[Change Tracking](#change-tracking)), and `seen_at`. The feed entry title names the clauses, as in
+`removed_count`, up to five `added` and `removed` sentences, `clauses_added` and `clauses_removed`,
+`flows_added` and `flows_removed` (empty unless `--flows`; see [Change Tracking](#change-tracking)), and
+`seen_at`. The feed entry title names the clauses, as in
 "example.com terms changed (grade C to D): +3 / -1 sentences; now: Trains AI on your content". The first run for a document
 only records it. Changes where only a "Last updated" style line or formatting differs are skipped; `--include-minor` reports them too. `--feed` prepends entries to an Atom feed (the newest 100 are kept, with a `.json`
 sidecar next to the feed); `--webhook` POSTs `{"changes": [...]}` when anything changed. If the webhook

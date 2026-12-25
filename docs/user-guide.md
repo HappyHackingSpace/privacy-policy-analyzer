@@ -239,7 +239,7 @@ Each dimension is scored **0–10**; weights are applied to compute the overall 
 - **Questions**: `clause ask <site> "<question>"` answers from the document, quoting the sentences behind it;
   the question can be in another language than the document, and the answer comes in the question's language
 - **Comparison**: `clause compare <site> <site> ...` lines up grades and named clauses, and with `--flows` who gets each kind of data
-- **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents, and changed store labels for app links
+- **Watching**: `clause watch sites.txt --feed changes.xml` reports changed documents, and changed store labels for app links; `--flows` adds kinds of data a policy newly shares or stops sharing
 - **History**: `clause history <site> --since 2023` shows how a document changed, from Wayback Machine captures
 - **App store labels**: `clause app <store link>` shows what an app declares on the App Store or Google Play, or lines up several apps;
   `--check` flags what its policy says that the label leaves out

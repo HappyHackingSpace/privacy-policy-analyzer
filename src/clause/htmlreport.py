@@ -366,6 +366,8 @@ def _doc_section(doc_type: str, doc: dict[str, Any]) -> str:
         )
         moved = [("Now", c["label"]) for c in changes.get("clauses_added") or []]
         moved += [("No longer found", c["label"]) for c in changes.get("clauses_removed") or []]
+        moved += [("Now", c["label"]) for c in changes.get("flows_added") or []]
+        moved += [("No longer", c["label"]) for c in changes.get("flows_removed") or []]
         if moved:
             parts.append(
                 '<ul class="change-clauses">' + "".join(f"<li>{w}: {escape(label)}</li>" for w, label in moved) + "</ul>"

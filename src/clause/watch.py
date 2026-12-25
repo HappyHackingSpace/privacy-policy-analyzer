@@ -62,6 +62,8 @@ def change_entry(site: str, result_dict: dict[str, Any], *, include_minor: bool 
         "removed": changes.get("removed", [])[:_LISTED],
         "clauses_added": changes.get("clauses_added", []),
         "clauses_removed": changes.get("clauses_removed", []),
+        "flows_added": changes.get("flows_added", []),
+        "flows_removed": changes.get("flows_removed", []),
         "seen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
 
@@ -105,13 +107,19 @@ def _title(entry: dict[str, Any]) -> str:
     if entry["previous_grade"] and entry["previous_grade"] != grade:
         grade = f"{entry['previous_grade']} to {grade}"
     title = f"{entry['site']} {entry['doc_type']} changed (grade {grade}): +{entry['added_count']} / -{entry['removed_count']} sentences"
-    # Entries stored before clause tracking have no clause keys.
+    # Entries stored before clause or route tracking have no such keys.
     new = [c["label"] for c in entry.get("clauses_added", [])]
     gone = [c["label"] for c in entry.get("clauses_removed", [])]
     if new:
         title += f"; now: {', '.join(new)}"
     if gone:
         title += f"; no longer found: {', '.join(gone)}"
+    shared = [c["label"] for c in entry.get("flows_added", [])]
+    stopped = [c["label"] for c in entry.get("flows_removed", [])]
+    if shared:
+        title += f"; now: {', '.join(shared)}"
+    if stopped:
+        title += f"; no longer: {', '.join(stopped)}"
     return title
 
 
@@ -136,6 +144,8 @@ def render_atom(entries: list[dict[str, Any]]) -> str:
         ET.SubElement(node, "link", href=_xml_safe(e["document_url"]))
         lines = [f"Now: {c['label']}: \"{c['evidence']}\"" for c in e.get("clauses_added", [])]
         lines += [f"No longer found: {c['label']}" for c in e.get("clauses_removed", [])]
+        lines += [f"Now: {c['label']}: \"{c['evidence']}\"" for c in e.get("flows_added", [])]
+        lines += [f"No longer: {c['label']}" for c in e.get("flows_removed", [])]
         lines += [f"+ {s}" for s in e["added"]] + [f"- {s}" for s in e["removed"]]
         ET.SubElement(node, "summary").text = _xml_safe("\n".join(lines))
     return ET.tostring(feed, encoding="unicode", xml_declaration=True)
@@ -171,15 +181,20 @@ def watch_sites(
     cache: AnalysisCache,
     include_minor: bool = False,
     jobs: int = 4,
+    flows: bool = False,
 ) -> tuple[list[dict], list[dict]]:
-    """Analyze every site and document type, ``jobs`` at once; return (change entries, errors)."""
+    """Analyze every site and document type, ``jobs`` at once; return (change entries, errors).
+
+    ``flows`` also extracts each privacy policy's data practices, so a change can report a kind
+    of data newly shared with, or no longer shared with, a kind of recipient.
+    """
 
     def check(item: tuple[str, str]) -> tuple[dict | None, dict | None]:
         site, doc_type = item
         try:
             if doc_type == "app_label":
                 return label_change_entry(site, cache)
-            result = analyze(site, doc_type=doc_type, model=model, cache=cache)
+            result = analyze(site, doc_type=doc_type, model=model, cache=cache, flows=flows and doc_type == "privacy")
         except AnalyzerError as exc:
             return None, {"site": site, "doc_type": doc_type, **exc.to_dict()}
         except Exception as exc:  # noqa: BLE001
@@ -237,6 +252,11 @@ def watch_sites(
     help="Cache directory (holds the last-seen versions).",
 )
 @click.option("--jobs", type=click.IntRange(1, 16), default=4, show_default=True, help="Documents checked at once.")
+@click.option(
+    "--flows",
+    is_flag=True,
+    help="Also report kinds of data a changed privacy policy newly shares, or stops sharing (one more model call per policy).",
+)
 def main(
     sites_file: str,
     doc_type: str,
@@ -246,6 +266,7 @@ def main(
     include_minor: bool,
     cache_dir: str | None,
     jobs: int,
+    flows: bool,
 ) -> None:
     """Re-check the sites in SITES_FILE (one per line, # comments) and report changed policies.
 
@@ -258,7 +279,9 @@ def main(
     ]
     doc_types = list(DOC_TYPES) if doc_type == "both" else [doc_type]
     cache = AnalysisCache(cache_dir)
-    entries, errors = watch_sites(sites, doc_types, model=model, cache=cache, include_minor=include_minor, jobs=jobs)
+    entries, errors = watch_sites(
+        sites, doc_types, model=model, cache=cache, include_minor=include_minor, jobs=jobs, flows=flows
+    )
     if feed:
         _update_feed(Path(feed), entries)
     webhook_error = (

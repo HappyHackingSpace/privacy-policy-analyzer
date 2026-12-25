@@ -30,7 +30,7 @@ from clause.models import AnalysisError, AnalysisResult, FetchError
 from clause.grading import classify
 from clause.reading import reading_time
 from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric, normalize_language
-from clause.flows import extract_flows, salvage_reply
+from clause.flows import DATA, RECIPIENTS, extract_flows, salvage_reply
 from clause.translation import translate_findings
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
@@ -648,22 +648,25 @@ def _track_changes(
     """
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     previous = cache.get_snapshot(document_url, doc_type)
+    routes = flow_routes(aggregate.get("data_flows"))
     if previous and previous.get("sha256") == digest:
+        if routes is not None and previous.get("flow_routes") is None and previous.get("model") == model:
+            # A first run with --flows on an unchanged document: remember its routes for the next change.
+            cache.set_snapshot(document_url, doc_type, {**previous, "flow_routes": routes})
         return {"changed": False, "since": previous.get("seen_at")}
-    cache.set_snapshot(
-        document_url,
-        doc_type,
-        {
-            "sha256": digest,
-            "text": text,
-            "seen_at": now,
-            "overall_score": aggregate.get("overall_score"),
-            "grade": aggregate.get("grade"),
-            "clauses": [c["key"] for c in aggregate.get("clauses", [])],
-            "clause_catalog": list(CLAUSES[doc_type]),
-            "model": model,
-        },
-    )
+    snapshot = {
+        "sha256": digest,
+        "text": text,
+        "seen_at": now,
+        "overall_score": aggregate.get("overall_score"),
+        "grade": aggregate.get("grade"),
+        "clauses": [c["key"] for c in aggregate.get("clauses", [])],
+        "clause_catalog": list(CLAUSES[doc_type]),
+        "model": model,
+    }
+    if routes is not None:
+        snapshot["flow_routes"] = routes
+    cache.set_snapshot(document_url, doc_type, snapshot)
     if not previous:
         return None
     return {
@@ -674,7 +677,65 @@ def _track_changes(
         "previous_grade": previous.get("grade"),
         **diff_texts(previous.get("text", ""), text),
         **_clause_changes(previous, aggregate.get("clauses", []), doc_type, model),
+        **_flow_changes(previous, routes, text, model),
     }
+
+
+def flow_routes(flows: dict[str, Any] | None) -> dict[str, list[str]] | None:
+    """Which kinds of data go to which kinds of recipient, ``"data>recipient"`` to quotes.
+
+    None unless the extraction read the whole policy: a partial one would make every route it
+    missed look removed. Practices that keep the data in-house are not routes.
+    """
+    if not flows or flows.get("status") != "ok":
+        return None
+    if flows.get("failed_parts") or flows.get("cut_parts") or flows.get("truncated"):
+        return None
+    routes: dict[str, list[str]] = {}
+    for practice in flows.get("practices") or []:
+        for data in practice.get("data") or []:
+            for recipient in practice.get("recipients") or []:
+                if data in DATA and recipient in RECIPIENTS:
+                    quotes = routes.setdefault(f"{data}>{recipient}", [])
+                    if practice.get("quote") and practice["quote"] not in quotes:
+                        quotes.append(practice["quote"])
+    return routes
+
+
+def _route_label(route: str) -> str:
+    data, _, recipient = route.partition(">")
+    label = RECIPIENTS[recipient]
+    return f"{DATA[data]} shared with {label[0].lower()}{label[1:]}"
+
+
+def _flow_changes(
+    previous: dict[str, Any], routes: dict[str, list[str]] | None, text: str, model: str
+) -> dict[str, Any]:
+    """Routes the new version adds or drops, each backed by the text itself.
+
+    A route counts as added only when its quote is new (not in the previous text), and as
+    removed only when none of its old quotes remains: a model reading the same sentence
+    differently on a re-run is not a change in the document. Both versions need a complete
+    extraction by the same model.
+    """
+    before = previous.get("flow_routes")
+    if routes is None or not isinstance(before, dict) or previous.get("model") != model:
+        return {}
+    old_text = previous.get("text", "")
+    added = []
+    for route, quotes in routes.items():
+        fresh = [q for q in quotes if not is_verbatim(q, old_text)]
+        if route not in before and fresh:
+            data, _, recipient = route.partition(">")
+            added.append({"data": data, "recipient": recipient, "label": _route_label(route), "evidence": fresh[0]})
+    removed = []
+    for route, quotes in before.items():
+        data, _, recipient = route.partition(">")
+        if route in routes or data not in DATA or recipient not in RECIPIENTS:
+            continue
+        if not any(is_verbatim(q, text) for q in quotes):
+            removed.append({"data": data, "recipient": recipient, "label": _route_label(route)})
+    return {"flows_added": added, "flows_removed": removed}
 
 
 def _clause_changes(
