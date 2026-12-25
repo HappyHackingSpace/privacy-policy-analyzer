@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- When a hub link named for the other document cannot be read (dropbox.com's "Privacy & terms" on `/terms`,
+  when the site throttles), discovery tries the common paths such as `/privacy` instead of returning the terms as the
+  privacy policy.
 - A document found through the sitemap under a locale prefix ("/ru/", "/ar_eg/") is replaced by the same page
   without it when that exists: adobe.com and canva.com resolve to their default English policy and terms instead of
   the Russian and Egyptian Arabic copies.
