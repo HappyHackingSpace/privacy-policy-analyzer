@@ -216,6 +216,11 @@ def test_a_guessed_legal_hub_leads_to_the_terms(monkeypatch):
         ("https://e.com/terms-of-service/user", False),
         ("https://e.com/blog/2024/privacy", False),  # a year alone is a blog path, not a version
         ("https://e.com/legal/privacy-policy", False),
+        # avito.ru's past versions sit under a "<document>-archive" segment.
+        ("https://e.com/legal/rules/terms-of-use-archive/v12032026/", True),
+        ("https://e.com/legal/policy_archive", True),
+        # Only a segment that ends in the word: this one is named for the archive, not in it.
+        ("https://e.com/legal/archived-terms", False),
     ],
 )
 def test_past_versions_rank_after_the_current_document(url, archived):

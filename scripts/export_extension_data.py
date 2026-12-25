@@ -100,6 +100,7 @@ def build_shared() -> dict[str, Any]:
                 "keywords": list(profile.keywords),
                 "common_paths": list(profile.common_paths),
                 "abbreviations": list(discovery._ABBREVIATIONS),
+                "archive_segment": discovery._ARCHIVE_SEGMENT.pattern,
             }
             for dt, profile in discovery.PROFILES.items()
         },

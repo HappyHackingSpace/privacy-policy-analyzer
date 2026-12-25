@@ -401,9 +401,11 @@ def _is_article_slug(url: str) -> bool:
     return any(len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", seg))) > _MAX_SLUG_WORDS for seg in segments)
 
 
-# A past version, not the one in force: slack.com/policy-archives/terms-of-service-api/2015-05-25.
+# A past version, not the one in force: slack.com/policy-archives/terms-of-service-api/2015-05-25,
+# avito.ru/legal/rules/terms-of-use-archive/v12032026/. Shared with the extension.
 _ARCHIVE_SEGMENT = re.compile(
-    r"(?:policy-)?archives?|archived|(?:past|previous|prior|old)-versions?|\d{4}-\d{2}-\d{2}|(?:19|20)\d{6}", re.I
+    r"(?:[a-z0-9_-]*[-_])?(?:archives?|archived)|(?:past|previous|prior|old)-versions?|\d{4}-\d{2}-\d{2}|(?:19|20)\d{6}",
+    re.I,
 )
 
 
