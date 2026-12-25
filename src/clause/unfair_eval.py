@@ -104,8 +104,10 @@ def _download(split: str, get: Callable[..., Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def label_sentences(sentences: list[str], verified_clauses: dict[str, list[str]]) -> list[list[str]]:
-    """CLAUDETTE labels per sentence from verified clause quotes.
+def label_sentences(
+    sentences: list[str], verified_clauses: dict[str, list[str]], labels: dict[str, str] = CLAUSE_LABEL
+) -> list[list[str]]:
+    """Labels per sentence from verified quotes: CLAUDETTE ones by default, via ``labels`` (key -> label).
 
     A quote labels every sentence it overlaps in the joined text, so a quote that runs
     across a sentence boundary labels both. An ellipsis quote labels the sentences of
@@ -123,7 +125,7 @@ def label_sentences(sentences: list[str], verified_clauses: dict[str, list[str]]
     joined = " ".join(doc)
     predicted: list[set[str]] = [set() for _ in sentences]
     for key, quotes in verified_clauses.items():
-        label = CLAUSE_LABEL.get(key)
+        label = labels.get(key)
         if not label:
             continue
         for quote in quotes:
