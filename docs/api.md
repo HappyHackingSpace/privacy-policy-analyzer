@@ -632,8 +632,12 @@ or from the policy's [data practices](#library) (`--check` turns them on, one mo
 
 Each kind of data maps to the label categories that declare it (`contact` to Contact Info or Personal info,
 `content` to User Content or Messages, Photos and videos, Audio, Files and docs, Calendar, ...); kinds with no
-label category (demographics, inferences) are not compared. A practice whose quote a named-clause mismatch
-already shows is not listed twice. Other clauses have no label equivalent and are not compared, and a section
+label category (demographics, inferences) are not compared. On Google Play, content also counts when declared
+as the "Other user-generated content" data type under App activity. A quote a named-clause mismatch already
+shows gets no `shared:` entry, but its `collected:` check still runs. When the data practices could not be
+read in full (`data_flows` failed, or has `failed_parts`, `cut_parts` or `truncated`), the output says the
+comparison may be incomplete instead of only "No mismatch found"; `clause.stores.flows_note(policy)` gives
+that wording. Other clauses have no label equivalent and are not compared, and a section
 the page did not show is not read as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
 developer, not proof that the label is false.
 

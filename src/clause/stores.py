@@ -341,6 +341,8 @@ def render_app_html(report: dict[str, Any]) -> str:
                 )
         else:
             parts.append('<p class="muted">No mismatch found between the label and what the policy says.</p>')
+        if note := flows_note(policy):
+            parts.append(f'<p class="muted">{escape(note)}</p>')
         parts.append("</section>")
     elif policy:
         parts.append(f'<p class="error">Policy not analyzed: {escape(str(policy.get("reason")))}</p>')
@@ -454,6 +456,9 @@ _PLAY_CATEGORIES = {
     "content": ("Messages", "Photos and videos", "Audio", "Files and docs", "Calendar"),
     "contacts": ("Contacts",),
 }
+# Play files some kinds under a broader category by data type: "Other user-generated content"
+# (notes, bios) sits under App activity.
+_PLAY_DATA_TYPES = {"content": ("Other user-generated content",)}
 # Collection is checked only for sensitive kinds: app policies often cover the website too, so
 # "we collect your IP address" says little about what the app itself collects.
 _SENSITIVE = ("location", "health", "financial", "biometric", "contacts", "content")
@@ -466,7 +471,16 @@ def _apple_categories(sections: dict[str, Any], keys: tuple[str, ...]) -> set[st
     return {c["category"] for key in keys for c in sections.get(key, [])}
 
 
-def _shares_verdict(store: str, sections: dict[str, Any], cats: tuple[str, ...]) -> tuple[bool, str] | None:
+def _play_lists(sections: dict[str, Any], keys: tuple[str, ...], data: str, cats: tuple[str, ...]) -> bool:
+    types = _PLAY_DATA_TYPES.get(data, ())
+    return any(
+        c["category"] in cats or any(t["name"] in types for t in c.get("data_types", []))
+        for key in keys
+        for c in sections.get(key, [])
+    )
+
+
+def _shares_verdict(store: str, sections: dict[str, Any], data: str, cats: tuple[str, ...]) -> tuple[bool, str] | None:
     names = " or ".join(cats)
     if store == "app_store":
         if not any(k in sections for k in ("tracking", "linked", "not_linked", "not_collected")):
@@ -481,11 +495,10 @@ def _shares_verdict(store: str, sections: dict[str, Any], cats: tuple[str, ...])
         return bool(declared), f"{names} not used to track you or for third-party advertising"
     if "shared" not in sections:
         return None
-    declared = {c["category"] for c in sections["shared"]} & set(cats)
-    return bool(declared), f"no {names} shared"
+    return _play_lists(sections, ("shared",), data, cats), f"no {names} shared"
 
 
-def _collects_verdict(store: str, sections: dict[str, Any], cats: tuple[str, ...]) -> tuple[bool, str] | None:
+def _collects_verdict(store: str, sections: dict[str, Any], data: str, cats: tuple[str, ...]) -> tuple[bool, str] | None:
     names = " or ".join(cats)
     if store == "app_store":
         if not any(k in sections for k in ("tracking", "linked", "not_linked", "not_collected")):
@@ -494,8 +507,7 @@ def _collects_verdict(store: str, sections: dict[str, Any], cats: tuple[str, ...
         return bool(declared), f"no {names} collected"
     if "collected" not in sections:
         return None
-    listed = {c["category"] for key in ("collected", "shared") for c in sections.get(key, [])}
-    return bool(listed & set(cats)), f"no {names} collected"
+    return _play_lists(sections, ("collected", "shared"), data, cats), f"no {names} collected"
 
 
 def flow_mismatches(
@@ -504,9 +516,9 @@ def flow_mismatches(
     """Data the policy says it shares with advertisers or data buyers, or (for sensitive kinds)
     collects, that the store label does not declare. One per kind of data and check.
 
-    ``data_flows`` is the policy's ``clause.flows`` result. Quotes in ``skip_quotes`` (those a
-    named-clause mismatch already shows) are not repeated. A section the page did not show is
-    not taken to mean "none".
+    ``data_flows`` is the policy's ``clause.flows`` result. A quote in ``skip_quotes`` (one a
+    named-clause mismatch already shows) gets no sharing entry, but its collection is still
+    checked. A section the page did not show is not taken to mean "none".
     """
     from clause.flows import DATA
 
@@ -516,24 +528,38 @@ def flow_mismatches(
     seen: set[tuple[str, str]] = set()
     for practice in (data_flows or {}).get("practices") or []:
         quote = practice["quote"]
-        if quote in skip_quotes:
-            continue
         sharing = [_SHARING_RECIPIENTS[r] for r in practice["recipients"] if r in _SHARING_RECIPIENTS]
         for data in practice["data"]:
             cats = table.get(data)
             if not cats:
                 continue
             checks = []
-            if sharing:
-                checks.append(("shared", f"{DATA[data]} go to {' and '.join(sharing)}", _shares_verdict(store, label["sections"], cats)))
+            # A clause mismatch with this quote already shows the sharing; collection is a separate claim.
+            if sharing and quote not in skip_quotes:
+                verdict = _shares_verdict(store, label["sections"], data, cats)
+                checks.append(("shared", f"{DATA[data]} go to {' and '.join(sharing)}", verdict))
             if data in _SENSITIVE:
-                checks.append(("collected", f"{DATA[data]} collected", _collects_verdict(store, label["sections"], cats)))
+                verdict = _collects_verdict(store, label["sections"], data, cats)
+                checks.append(("collected", f"{DATA[data]} collected", verdict))
             for kind, what, verdict in checks:
                 if verdict is None or verdict[0] or (data, kind) in seen:
                     continue
                 seen.add((data, kind))
                 out.append({"key": f"{kind}:{data}", "label": what, "evidence": quote, "store_label": verdict[1]})
     return out
+
+
+def flows_note(policy: dict[str, Any] | None) -> str | None:
+    """Why the data-type comparison may be incomplete, or None when it ran in full."""
+    flows = (policy or {}).get("data_flows")
+    if not flows:
+        return None
+    if flows.get("status") == "failed":
+        return "The policy's data practices could not be read, so kinds of data were not compared."
+    missing = int(flows.get("failed_parts") or 0) + int(flows.get("cut_parts") or 0)
+    if missing or flows.get("truncated"):
+        return "Part of the policy's data practices could not be read, so the data-type comparison may be incomplete."
+    return None
 
 
 def label_mismatches(
@@ -722,6 +748,8 @@ def main(
                 click.echo(
                     "No mismatch found between the label and what the policy says."
                 )
+            if note := flows_note(policy):
+                click.secho(note, fg="yellow")
         elif policy:
             click.echo(f"Policy not analyzed: {policy['reason']}")
     if report["status"] != "ok":

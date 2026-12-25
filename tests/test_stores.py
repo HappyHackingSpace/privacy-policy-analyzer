@@ -407,8 +407,8 @@ def test_flow_checks_skip_unshown_sections_repeats_and_kinds_without_a_category(
         )
         == []
     )
-    # A quote a named-clause mismatch already shows is not listed again.
-    assert stores.flow_mismatches(nothing, twice, {"A.", "B."}) == []
+    # A quote a named-clause mismatch already shows gets no sharing entry; collection is still checked.
+    assert [m["key"] for m in stores.flow_mismatches(nothing, twice, {"A.", "B."})] == ["collected:location"]
     assert stores.flow_mismatches(nothing, None) == []
 
 
@@ -605,3 +605,41 @@ def test_cli_writes_the_comparison_page(monkeypatch, tmp_path):
     html = page.read_text()
     assert "App Store privacy labels compared" in html and "tracks you" in html
     assert "Not read:" in html
+
+
+def test_play_content_declared_as_a_data_type_under_app_activity_counts():
+    label = {
+        "store": "google_play",
+        "sections": {
+            "collected": [
+                {"category": "App activity", "data_types": [{"name": "Other user-generated content", "optional": False, "purposes": []}]}
+            ],
+            "shared": [],
+        },
+    }
+    flows = _flows(_practice(["content"], (), "We store the notes you create."))
+    assert stores.flow_mismatches(label, flows) == []
+
+
+def test_a_quote_a_clause_already_shows_is_still_checked_for_collection():
+    label = {"store": "app_store", "sections": {"linked": [], "tracking": []}}
+    quote = "We share your precise location with advertisers."
+    flows = _flows(_practice(["location"], ["advertisers"], quote))
+    keys = [m["key"] for m in stores.flow_mismatches(label, flows, {quote})]
+    assert keys == ["collected:location"]
+
+
+@pytest.mark.parametrize(
+    "flows, expected",
+    [
+        (None, None),
+        ({"status": "ok", "failed_parts": 0, "truncated": False}, None),
+        ({"status": "failed", "failed_parts": 1}, "could not be read, so kinds of data were not compared"),
+        ({"status": "ok", "failed_parts": 1}, "may be incomplete"),
+        ({"status": "ok", "failed_parts": 0, "cut_parts": 1}, "may be incomplete"),
+        ({"status": "ok", "failed_parts": 0, "truncated": True}, "may be incomplete"),
+    ],
+)
+def test_an_incomplete_flow_comparison_is_disclosed(flows, expected):
+    note = stores.flows_note({"status": "ok", "data_flows": flows})
+    assert (note is None) if expected is None else (expected in note)

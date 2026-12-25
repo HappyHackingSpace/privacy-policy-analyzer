@@ -69,6 +69,17 @@ function renderQuote(docUrl, quote) {
   return el("a", { className: "quote-link", href, target: "_blank", rel: "noopener", title: "Show this passage in the document" }, quoteEl);
 }
 
+/** Why the data-type comparison may be incomplete (clause.stores.flows_note), or null. */
+function flowsNote(policy) {
+  const flows = policy?.data_flows;
+  if (!flows) return null;
+  if (flows.status === "failed") return "The policy's data practices could not be read, so kinds of data were not compared.";
+  if ((flows.failed_parts || 0) + (flows.cut_parts || 0) || flows.truncated) {
+    return "Part of the policy's data practices could not be read, so the data-type comparison may be incomplete.";
+  }
+  return null;
+}
+
 function renderFlows(report) {
   const flows = report.data_flows;
   const rows = flowRows(flows, shared.flows);
@@ -193,6 +204,8 @@ function renderAppCard(app, { report, error }) {
           : "No mismatch found between the label and what the policy says.",
       }),
     );
+    const note = flowsNote(report.policy);
+    if (note) card.append(el("p", { className: "muted", textContent: note }));
     if (mismatches.length) {
       card.append(
         el(
