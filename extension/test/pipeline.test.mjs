@@ -248,6 +248,9 @@ test("past versions rank after the current document, as in discovery.py", () => 
   for (const [url, archived] of [
     ["https://e.com/policy-archives/terms-of-service-api/2015-05-25", true],
     ["https://e.com/privacy/previous-versions", true],
+    ["https://e.com/legal/rules/terms-of-use-archive/v12032026/", true],
+    ["https://e.com/legal/policy_archive", true],
+    ["https://e.com/legal/archived-terms", false],
     ["https://e.com/terms-of-service/user", false],
     ["https://e.com/blog/2024/privacy", false],
   ]) {

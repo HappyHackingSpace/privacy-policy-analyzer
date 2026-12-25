@@ -646,7 +646,8 @@
     "eula",
     "agb",
     "cgu"
-   ]
+   ],
+   "archive_segment": "(?:[a-z0-9_-]*[-_])?(?:archives?|archived)|(?:past|previous|prior|old)-versions?|\\d{4}-\\d{2}-\\d{2}|(?:19|20)\\d{6}"
   },
   "terms": {
    "patterns": [
@@ -712,7 +713,8 @@
     "eula",
     "agb",
     "cgu"
-   ]
+   ],
+   "archive_segment": "(?:[a-z0-9_-]*[-_])?(?:archives?|archived)|(?:past|previous|prior|old)-versions?|\\d{4}-\\d{2}-\\d{2}|(?:19|20)\\d{6}"
   }
  }
 }
