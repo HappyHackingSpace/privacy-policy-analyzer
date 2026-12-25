@@ -23,6 +23,7 @@ import {
   parseFlows,
   pyRound,
   isArticleSlug,
+  namesDocument,
   rankCandidates,
   scoreCandidate,
   rankPassages,
@@ -86,6 +87,12 @@ test("prompt is built and defanged like Python", () => {
 test("buildUserPrompt keeps the whole chunk when there is no cap", () => {
   const chunk = "A".repeat(9999) + "END";
   assert.ok(buildUserPrompt(chunk, "terms", { ...shared, prompt_max_len: null }).includes(chunk));
+});
+
+test("whether a URL names the document matches discovery.py", () => {
+  for (const [docType, rows] of Object.entries(golden.names_document)) {
+    for (const [url, expected] of rows) assert.equal(namesDocument(url, shared.discovery[docType], docType), expected, `${docType} ${url}`);
+  }
 });
 
 test("link ranking matches discovery.py", () => {

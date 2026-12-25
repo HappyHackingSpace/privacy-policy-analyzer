@@ -3059,5 +3059,83 @@
     "product terms"
    ]
   ]
+ },
+ "names_document": {
+  "privacy": [
+   [
+    "https://x.de/b/AGB-Polyester-Clothing-for-Women/123",
+    false
+   ],
+   [
+    "https://x.com/shop/inflyunet-stop-tos-30324",
+    false
+   ],
+   [
+    "https://x.de/agb",
+    false
+   ],
+   [
+    "https://x.com/legal/tos.html",
+    false
+   ],
+   [
+    "https://x.com/legal/eula",
+    false
+   ],
+   [
+    "https://x.com/privacy",
+    true
+   ],
+   [
+    "https://x.com/legal/terms-of-service-europe",
+    false
+   ],
+   [
+    "https://x.com/legal/datenschutz.html",
+    true
+   ],
+   [
+    "https://x.com/blog/privacy-tips",
+    false
+   ]
+  ],
+  "terms": [
+   [
+    "https://x.de/b/AGB-Polyester-Clothing-for-Women/123",
+    false
+   ],
+   [
+    "https://x.com/shop/inflyunet-stop-tos-30324",
+    false
+   ],
+   [
+    "https://x.de/agb",
+    true
+   ],
+   [
+    "https://x.com/legal/tos.html",
+    true
+   ],
+   [
+    "https://x.com/legal/eula",
+    true
+   ],
+   [
+    "https://x.com/privacy",
+    false
+   ],
+   [
+    "https://x.com/legal/terms-of-service-europe",
+    true
+   ],
+   [
+    "https://x.com/legal/datenschutz.html",
+    false
+   ],
+   [
+    "https://x.com/blog/privacy-tips",
+    false
+   ]
+  ]
  }
 }

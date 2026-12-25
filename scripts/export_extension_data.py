@@ -99,6 +99,7 @@ def build_shared() -> dict[str, Any]:
                 "cues": list(profile.cues),
                 "keywords": list(profile.keywords),
                 "common_paths": list(profile.common_paths),
+                "abbreviations": list(discovery._ABBREVIATIONS),
             }
             for dt, profile in discovery.PROFILES.items()
         },
@@ -274,6 +275,19 @@ CANDIDATES = {
     ],
 }
 
+
+# Abbreviations name the document only as a whole segment (ebay.de's "AGB-Polyester" listing).
+NAMED_URLS = [
+    "https://x.de/b/AGB-Polyester-Clothing-for-Women/123",
+    "https://x.com/shop/inflyunet-stop-tos-30324",
+    "https://x.de/agb",
+    "https://x.com/legal/tos.html",
+    "https://x.com/legal/eula",
+    "https://x.com/privacy",
+    "https://x.com/legal/terms-of-service-europe",
+    "https://x.com/legal/datenschutz.html",
+    "https://x.com/blog/privacy-tips",
+]
 
 ASK_TERMS = [
     "Do they SELL my data? Selling, sold, sells; deleted, deletes, delete.",
@@ -602,6 +616,10 @@ def build_golden() -> dict[str, Any]:
         },
         "candidates": {
             dt: [list(c) for c in cands] for dt, cands in CANDIDATES.items()
+        },
+        "names_document": {
+            dt: [[u, discovery._names_document(u, profile)] for u in NAMED_URLS]
+            for dt, profile in discovery.PROFILES.items()
         },
     }
 
