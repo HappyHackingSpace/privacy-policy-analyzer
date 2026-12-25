@@ -90,9 +90,26 @@ def _http_fetch(url: str, timeout: int = 5) -> tuple[requests.Response | None, i
                 return None, r.status_code
         # Hand back a normal response: .text, .content and .json() read the capped body.
         r._content = body
+        r.encoding = _encoding(r, body)
         return (r if r.text else None), r.status_code
     except Exception:
         return None, None
+
+
+def _encoding(r: requests.Response, body: bytes) -> str | None:
+    """The response's encoding, with UTF-8 for text that declares no charset and decodes as UTF-8.
+
+    requests falls back to ISO-8859-1 for text/* without a charset (the App Store sends plain
+    "text/html"), which turns every curly quote into mojibake. UTF-8 decoding fails on almost
+    any other encoding's non-ASCII bytes, so a successful decode is a safe signal.
+    """
+    if "charset" in r.headers.get("Content-Type", "").lower():
+        return r.encoding
+    try:
+        body.decode("utf-8")
+    except UnicodeDecodeError:
+        return r.encoding
+    return "utf-8"
 
 
 # URLs can come from untrusted API callers: cap what one download may cost.

@@ -65,3 +65,32 @@ def test_sitemap_with_entity_declarations_is_refused(monkeypatch):
     )
     _serve(monkeypatch, xml)
     assert discovery._fetch_sitemap_urls("https://site.example/sitemap.xml") == []
+
+
+def test_a_utf8_page_without_a_declared_charset_is_read_as_utf8(monkeypatch):
+    # The App Store sends "text/html" with no charset; requests would fall back to ISO-8859-1.
+    body = "Developer’s Advertising – Straße".encode()
+
+    def get(url, **kw):
+        r = _response(body)
+        r.headers["Content-Type"] = "text/html"
+        r.encoding = "ISO-8859-1"
+        return r
+
+    monkeypatch.setattr(fetching._session, "get", get)
+    assert fetching._http_get("https://site.example/").text == "Developer’s Advertising – Straße"
+
+
+def test_a_declared_charset_and_non_utf8_bytes_are_left_alone(monkeypatch):
+    def serve(body, content_type, encoding):
+        def get(url, **kw):
+            r = _response(body)
+            r.headers["Content-Type"] = content_type
+            r.encoding = encoding
+            return r
+
+        monkeypatch.setattr(fetching._session, "get", get)
+        return fetching._http_get("https://site.example/").text
+
+    assert serve("Grüße".encode("cp1252"), "text/html; charset=windows-1252", "windows-1252") == "Grüße"
+    assert serve("Grüße".encode("latin-1"), "text/html", "ISO-8859-1") == "Grüße"

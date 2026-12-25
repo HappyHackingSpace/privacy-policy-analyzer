@@ -85,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Pages that send no charset (the App Store does) are read as UTF-8 when they are, instead of as
+  ISO-8859-1: App Store purposes read "Developer's Advertising or Marketing" again rather than mojibake.
 - The extension's excerpt-tag check no longer backtracks on a long run of spaces after a `<` (most of a
   second for 10,000 spaces), as the Python one was fixed to.
 - A page with a long run of spaces after a `<` no longer stalls building the prompt: the excerpt-tag check
