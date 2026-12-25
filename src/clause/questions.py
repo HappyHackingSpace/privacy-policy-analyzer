@@ -25,6 +25,7 @@ from clause.prompts import defang_excerpt
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "answer_from_text",
     "ask",
     "build_ask_prompt",
     "build_search_prompt",
@@ -307,18 +308,8 @@ def ask(
         source=source,
         emit=lambda event, payload: None,
     )
-    search = question
-    chunks = analysis.split_text_into_chunks(text, chunk_size=PASSAGE_SIZE, chunk_overlap=PASSAGE_OVERLAP)
-    # Passages are picked by the question's words, so a question in another language than the
-    # document matches nothing and would get the first passages. A short document goes whole.
-    if len(chunks) > passages and not reads_like(question, chunks):
-        # Both together, so a rewrite that drops a word of the question cannot lose its passage.
-        if rewritten := _search_question(question, text, model):
-            search = f"{question} {rewritten}"
-    excerpts = [chunks[i] for i in rank_passages(chunks, search, passages)]
-    prompt = build_ask_prompt(question, excerpts)
     try:
-        reply = analysis.complete_json(ASK_SYSTEM, prompt, model)
+        answer = answer_from_text(text, question, model, passages=passages)
     except analysis.ReplyTruncatedError:
         raise AnalysisError("reply_limit", url, resolved_url) from None
     return {
@@ -328,8 +319,27 @@ def ask(
         "url": url,
         "resolved_url": resolved_url,
         "model": model,
-        **check_answer(reply, text),
+        **answer,
     }
+
+
+def answer_from_text(text: str, question: str, model: str, *, passages: int = PASSAGES) -> dict[str, Any]:
+    """``ask`` on a document already in hand: ``{"found", "verdict", "answer", "quotes", "rejected_quotes"}``.
+
+    Raises:
+        ReplyTruncatedError: If the model's reply hit ``CLAUSE_MAX_REPLY_TOKENS``.
+    """
+    search = question
+    chunks = analysis.split_text_into_chunks(text, chunk_size=PASSAGE_SIZE, chunk_overlap=PASSAGE_OVERLAP)
+    # Passages are picked by the question's words, so a question in another language than the
+    # document matches nothing and would get the first passages. A short document goes whole.
+    if len(chunks) > passages and not reads_like(question, chunks):
+        # Both together, so a rewrite that drops a word of the question cannot lose its passage.
+        if rewritten := _search_question(question, text, model):
+            search = f"{question} {rewritten}"
+    excerpts = [chunks[i] for i in rank_passages(chunks, search, passages)]
+    reply = analysis.complete_json(ASK_SYSTEM, build_ask_prompt(question, excerpts), model)
+    return check_answer(reply, text)
 
 
 @click.command()

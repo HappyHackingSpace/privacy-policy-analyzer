@@ -569,6 +569,30 @@ the texts and labels in the cache directory, and not bundled. Its annotations ar
 scholarship only; publications that use it must cite Wilson et al., "The Creation and Analysis of a Website
 Privacy Policy Corpus", ACL 2016.
 
+### Questions on PrivacyQA
+
+`clause eval-ask` scores [`clause ask`](#asking-a-question) on the test split of
+[PrivacyQA](https://github.com/AbhilashaRavichander/PrivacyQA_EMNLP): 400 questions that users asked about 8
+mobile apps, each with the policy sentences two to six legal experts marked as relevant to the answer:
+
+```bash
+uv run clause eval-ask --limit 50 --model gpt-4o-mini
+uv run clause eval-ask --progress ask.jsonl --json      # all 400 questions
+```
+
+Each question goes through the same passage selection, prompt and quote check as `clause ask`. The verified
+quotes mark the policy sentences they come from, and `f1` is the sentence-level F1 against the annotator it
+matches best, averaged over questions, as in the PrivacyQA paper. A "not in the policy" answer scores 1 against
+an annotator who marked no sentence and 0 otherwise. The result also has `answered`, `unanswerable` (questions
+no annotator could answer), `answered_unanswerable` (of those, how many still got an answer),
+`rejected_quotes` and `failed_questions`. With `--progress`, every answered question is written to that JSON
+lines file and reused on the next run for the same model, so an interrupted run resumes without paying twice.
+
+The paper's models label every policy sentence, while `clause ask` quotes only the sentences its answer rests
+on, so a correct answer with one quote still loses recall against an annotator who marked five. The data is MIT
+licensed; it is downloaded on the first run, reduced to one copy of each policy in the cache directory, and not
+bundled.
+
 ## Watching for changes
 
 `clause watch` re-checks a list of sites (one per line, `#` comments) and reports the documents whose text

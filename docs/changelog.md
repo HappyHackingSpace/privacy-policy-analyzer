@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- `clause eval-ask` scores `clause ask` on the PrivacyQA test questions: sentence-level evidence F1 against the
+  expert annotators, and how often a question nobody could answer still got an answer.
 - `clause eval-flows` scores the data-practice extraction on OPP-115: kinds of data collected, kinds
   shared with third parties, and purposes, per policy against the annotators' majority.
 - The `clause app --check --html` page draws the policy's data practices as a flow diagram under the
