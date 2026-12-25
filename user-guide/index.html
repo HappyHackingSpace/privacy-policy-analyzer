@@ -1061,7 +1061,8 @@
 
 
 <h1 id="user-guide">User Guide<a class="headerlink" href="#user-guide" title="Permanent link">&para;</a></h1>
-<p>This guide explains how to install, run, and interpret results from <strong>Clause</strong>. The tool is currently <strong>CLI-first</strong> (no stable class-based API).</p>
+<p>This guide explains how to install, run, and interpret results from <strong>Clause</strong> on the command line. The Python
+library, HTTP API, MCP server and browser extension are covered in the <a href="../api/">API reference</a>.</p>
 <h2 id="table-of-contents">📋 Table of Contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="#installation">Installation</a></li>
@@ -1221,7 +1222,8 @@
 <ul>
 <li>
 <p><strong>URL analysis with auto-discovery</strong><br />
-  Provide a site homepage or any page; the tool attempts to find a likely policy path (e.g., <code>/privacy</code>, <code>/privacy-policy</code>, robots/sitemap hints, or in-page links).
+  Provide a site homepage or any page; the tool attempts to find a likely policy path (e.g., <code>/privacy</code>,
+  <code>/privacy-policy</code>, robots/sitemap hints, or in-page links).
   A page found only through the sitemap is used only when its text has policy wording or is too short to judge,
   so a listing whose address happens to contain "tos" or "privacy" is skipped.</p>
 </li>
@@ -1231,11 +1233,13 @@
 </li>
 <li>
 <p><strong>Extraction</strong><br />
-  Content is fetched via HTTP/BeautifulSoup by default, optionally through Trafilatura when available, and can fall back to Selenium for client-rendered pages.</p>
+  Content is fetched via HTTP/BeautifulSoup by default, optionally through Trafilatura when available, and can fall back
+  to Selenium for client-rendered pages.</p>
 </li>
 <li>
 <p><strong>Chunking &amp; scoring</strong><br />
-  Extracted text is split into overlapping chunks; each chunk is scored by the model with a fixed schema. Category scores (each <strong>0–10</strong>) are aggregated with weights into a <strong>0–100</strong> overall score.</p>
+  Extracted text is split into overlapping chunks; each chunk is scored by the model with a fixed schema. Category
+  scores (each <strong>0–10</strong>) are aggregated with weights into a <strong>0–100</strong> overall score.</p>
 </li>
 </ul>
 <h2 id="understanding-results">📊 Understanding Results<a class="headerlink" href="#understanding-results" title="Permanent link">&para;</a></h2>
@@ -1254,7 +1258,8 @@
 <li><code>reading</code>: the document's word count and reading time in minutes</li>
 <li><code>clauses</code>: named practices (such as "Forces arbitration" or "Limits its liability to you") with a
   <code>good</code>/<code>neutral</code>/<code>bad</code>/<code>blocker</code> polarity, each found with a verified quote</li>
-<li><code>disclosure_coverage</code>, <code>ccpa_disclosure_coverage</code>, <code>lgpd_disclosure_coverage</code>, <code>dpdp_disclosure_coverage</code> (privacy only): the share
+<li><code>disclosure_coverage</code>, <code>ccpa_disclosure_coverage</code>, <code>lgpd_disclosure_coverage</code>, <code>dpdp_disclosure_coverage</code> (privacy
+  only): the share
   of each chosen law's checklist the policy states; <code>--law</code> picks the laws</li>
 <li><code>third_parties_not_named</code> (privacy only): services the homepage loads that the policy does not name</li>
 <li><code>changes</code>: what changed since the last run of the same document</li>
@@ -1264,7 +1269,8 @@
 <li><code>category_scores</code>: per-category <code>{score (0–10), weight, rationale}</code></li>
 <li><code>red_flags</code> and <code>recommendations</code></li>
 <li><code>clauses</code> items gain the verified quote (<code>evidence</code>) and the provision they touch (<code>law</code>)</li>
-<li><code>disclosures</code>, <code>ccpa_disclosures</code>, <code>lgpd_disclosures</code>, <code>dpdp_disclosures</code> (privacy only): each checklist item with its quote</li>
+<li><code>disclosures</code>, <code>ccpa_disclosures</code>, <code>lgpd_disclosures</code>, <code>dpdp_disclosures</code> (privacy only): each checklist item with its
+  quote</li>
 <li><code>third_parties</code>, <code>gpc</code> (privacy only): the full third-party check, and whether the site declares Global
   Privacy Control support</li>
 <li>(<code>full</code> only) <code>chunks</code>: raw per-chunk outputs</li>
@@ -1272,16 +1278,22 @@
 <h3 id="dimensions-what-they-mean">Dimensions (what they mean)<a class="headerlink" href="#dimensions-what-they-mean" title="Permanent link">&para;</a></h3>
 <p>Each dimension is scored <strong>0–10</strong>; weights are applied to compute the overall score:</p>
 <ul>
-<li><strong>Lawful Basis &amp; Purpose</strong>: Whether the policy explains clear purposes for processing and, where relevant, the legal basis or justification.  </li>
-<li><strong>Collection &amp; Minimization</strong>: How clearly the policy describes the types of data collected and whether collection is limited to what is necessary.  </li>
+<li><strong>Lawful Basis &amp; Purpose</strong>: Whether the policy explains clear purposes for processing and, where relevant, the legal
+  basis or justification.</li>
+<li><strong>Collection &amp; Minimization</strong>: How clearly the policy describes the types of data collected and whether collection is
+  limited to what is necessary.</li>
 <li><strong>Secondary Use &amp; Limits</strong>: Whether the policy restricts or explains additional uses beyond the original purpose.  </li>
-<li><strong>Retention &amp; Deletion</strong>: Clarity on how long data is kept, deletion practices, or criteria for determining retention.  </li>
-<li><strong>Third Parties &amp; Processors</strong>: Disclosure of processors, vendors, or third parties with whom data is shared, and their roles.  </li>
+<li><strong>Retention &amp; Deletion</strong>: Clarity on how long data is kept, deletion practices, or criteria for determining retention.</li>
+<li><strong>Third Parties &amp; Processors</strong>: Disclosure of processors, vendors, or third parties with whom data is shared, and
+  their roles.</li>
 <li><strong>Cross-Border Transfers</strong>: Information on transfers outside the user’s country/region and safeguards in place.  </li>
-<li><strong>User Rights &amp; Redress</strong>: How users can exercise rights such as access, correction, deletion, or complaint, and available escalation channels.  </li>
+<li><strong>User Rights &amp; Redress</strong>: How users can exercise rights such as access, correction, deletion, or complaint, and
+  available escalation channels.</li>
 <li><strong>Security &amp; Breach</strong>: Security measures described and any statements about breach notification or handling.  </li>
-<li><strong>Transparency &amp; Notice</strong>: Overall clarity, structure, contact details, and how users are informed of updates or changes.  </li>
-<li><strong>Sensitive Data, Children, Ads &amp; Profiling</strong>: How sensitive categories are handled, rules for children’s data, use of data for advertising, and automated decision-making/profiling.</li>
+<li><strong>Transparency &amp; Notice</strong>: Overall clarity, structure, contact details, and how users are informed of updates or
+  changes.</li>
+<li><strong>Sensitive Data, Children, Ads &amp; Profiling</strong>: How sensitive categories are handled, rules for children’s data, use of
+  data for advertising, and automated decision-making/profiling.</li>
 </ul>
 <h2 id="advanced-features">🚀 Advanced Features<a class="headerlink" href="#advanced-features" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1289,18 +1301,24 @@
 <li><strong>Configurable chunking</strong> via <code>--chunk-size</code>, <code>--chunk-overlap</code>, <code>--max-chunks</code>  </li>
 <li><strong>Report levels</strong> with <code>--report summary|detailed|full</code>  </li>
 <li><strong>Model override</strong> with <code>--model</code> or <code>OPENAI_MODEL</code></li>
-<li><strong>Change tracking</strong>: rerun on the same site to see which sentences were added or removed since the last run, and which named clauses appeared or went away</li>
+<li><strong>Change tracking</strong>: rerun on the same site to see which sentences were added or removed since the last run, and which
+  named clauses appeared or went away</li>
 <li><strong>ToS;DR grade</strong> for comparison with <code>--tosdr</code></li>
 <li><strong>Data practices</strong> with <code>--flows</code>: what the privacy policy says it collects, why, and who gets it, each with its quote</li>
-<li><strong>Undisclosed third parties</strong>: privacy reports list trackers and other services on the homepage that the policy never names</li>
+<li><strong>Undisclosed third parties</strong>: privacy reports list trackers and other services on the homepage that the policy never
+  names</li>
 <li><strong>Questions</strong>: <code>clause ask &lt;site&gt; "&lt;question&gt;"</code> answers from the document, quoting the sentences behind it;
   the question can be in another language than the document, and the answer comes in the question's language</li>
-<li><strong>Comparison</strong>: <code>clause compare &lt;site&gt; &lt;site&gt; ...</code> lines up grades and named clauses, and with <code>--flows</code> who gets each kind of data</li>
-<li><strong>Watching</strong>: <code>clause watch sites.txt --feed changes.xml</code> reports changed documents, and changed store labels for app links; <code>--flows</code> adds kinds of data a policy newly shares or stops sharing</li>
+<li><strong>Comparison</strong>: <code>clause compare &lt;site&gt; &lt;site&gt; ...</code> lines up grades and named clauses, and with <code>--flows</code> who gets each
+  kind of data</li>
+<li><strong>Watching</strong>: <code>clause watch sites.txt --feed changes.xml</code> reports changed documents, and changed store labels for app
+  links; <code>--flows</code> adds kinds of data a policy newly shares or stops sharing</li>
 <li><strong>History</strong>: <code>clause history &lt;site&gt; --since 2023</code> shows how a document changed, from Wayback Machine captures</li>
-<li><strong>App store labels</strong>: <code>clause app &lt;store link&gt;</code> shows what an app declares on the App Store or Google Play, or lines up several apps;
+<li><strong>App store labels</strong>: <code>clause app &lt;store link&gt;</code> shows what an app declares on the App Store or Google Play, or lines
+  up several apps;
   <code>--check</code> flags what its policy says that the label leaves out</li>
-<li><strong>Accuracy</strong>: <code>clause bench</code> compares grades with ToS;DR, <code>clause eval</code> scores the named clauses on LexGLUE UNFAIR-ToS, <code>clause eval-flows</code> scores <code>--flows</code> on OPP-115, and <code>clause eval-ask</code> scores <code>clause ask</code> on PrivacyQA</li>
+<li><strong>Accuracy</strong>: <code>clause bench</code> compares grades with ToS;DR, <code>clause eval</code> scores the named clauses on LexGLUE
+  UNFAIR-ToS, <code>clause eval-flows</code> scores <code>--flows</code> on OPP-115, and <code>clause eval-ask</code> scores <code>clause ask</code> on PrivacyQA</li>
 <li><strong>HTTP API</strong> with <code>uv sync --extra server &amp;&amp; uv run clause serve</code>, and a browser extension in <code>extension/</code></li>
 <li><strong>MCP server</strong> for AI assistants with <code>uv sync --extra mcp &amp;&amp; uv run clause mcp</code></li>
 </ul>
@@ -1327,7 +1345,8 @@
 </li>
 <li>
 <p><strong>Empty or insufficient text</strong><br />
-  Allow auto-discovery (avoid <code>--no-discover</code>) or provide a better URL. Some pages may require Selenium (<code>--fetch selenium</code>) to render content.</p>
+  Allow auto-discovery (avoid <code>--no-discover</code>) or provide a better URL. Some pages may require Selenium (<code>--fetch
+  selenium</code>) to render content.</p>
 </li>
 <li>
 <p><strong><code>No document found on that site</code></strong><br />
@@ -1336,7 +1355,8 @@
 </li>
 <li>
 <p><strong>Very long policies</strong><br />
-  Increase <code>--max-chunks</code>, or adjust <code>--chunk-size</code>/<code>--chunk-overlap</code>. The tool merges tail chunks to stay within limits.</p>
+  Increase <code>--max-chunks</code>, or adjust <code>--chunk-size</code>/<code>--chunk-overlap</code>. The tool merges tail chunks to stay within
+  limits.</p>
 </li>
 <li>
 <p><strong>Very low or inconsistent scores</strong><br />
@@ -1396,7 +1416,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 16:16:48 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 16:21:34 UTC">December 25, 2026</span>
   </span>
 
     
