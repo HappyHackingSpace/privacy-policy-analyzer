@@ -30,7 +30,7 @@ from clause.models import AnalysisError, AnalysisResult, FetchError
 from clause.grading import classify
 from clause.reading import reading_time
 from clause.prompts import RED_FLAGS, SYSTEM_SCORER, build_user_prompt, echo_rubric, normalize_language
-from clause.flows import extract_flows
+from clause.flows import extract_flows, salvage_reply
 from clause.translation import translate_findings
 from clause.scoring import WEIGHTS_BY_DOC_TYPE, aggregate_chunk_results, is_score
 
@@ -43,7 +43,15 @@ _MAX_REPLY_TOKENS = 4096
 
 
 class ReplyTruncatedError(Exception):
-    """A model reply hit the output token limit, so its JSON is cut off. Retrying hits it again."""
+    """A model reply hit the output token limit, so its JSON is cut off. Retrying hits it again.
+
+    ``partial`` holds the cut-off text when the backend returned it, for callers that can use
+    the complete part (a list of items before the cut).
+    """
+
+    def __init__(self, model: str | None = None, partial: str | None = None) -> None:
+        super().__init__(*([model] if model is not None else []))
+        self.partial = partial
 
 
 # Gemini 2.5 models think by default, and thinking counts against the output limit.
@@ -133,7 +141,11 @@ def _complete_json_gemini(system: str, user: str, model: str) -> dict[str, Any] 
     if candidates and candidates[0].finish_reason == genai_types.FinishReason.MAX_TOKENS:
         limit = _max_reply_tokens(_GEMINI_MAX_REPLY_TOKENS)
         logger.warning("model %s hit the %d-token reply limit; chunk skipped", model, limit)
-        raise ReplyTruncatedError(model)
+        try:
+            partial = resp.text
+        except Exception:
+            partial = None
+        raise ReplyTruncatedError(model, partial)
     content = (resp.text or "").strip()
     try:
         return json.loads(content)  # type: ignore[no-any-return]
@@ -181,7 +193,7 @@ def _complete_json_openai(system: str, user: str, model: str) -> dict[str, Any] 
     if choice.finish_reason == "length":
         # Cut-off JSON cannot be parsed; say why the chunk is lost instead of dropping it silently.
         logger.warning("model %s hit the %d-token reply limit; chunk skipped", model, _max_reply_tokens())
-        raise ReplyTruncatedError(model)
+        raise ReplyTruncatedError(model, choice.message.content)
     content = (choice.message.content or "").strip()
     try:
         return json.loads(content)  # type: ignore[no-any-return]
@@ -530,6 +542,9 @@ def analyze(
             _emit("flows_start", {})
             try:
                 return complete_json(system, user, model)
+            except ReplyTruncatedError as exc:
+                # Small models can loop on one entry until the limit; the entries before it still count.
+                return salvage_reply(exc.partial)
             except Exception as exc:
                 # The extraction is an add-on: a failing backend must not take the finished
                 # scores down with it. It reports "failed" instead.

@@ -114,6 +114,7 @@ def test_one_call_for_a_normal_policy_and_cached_afterwards(tmp_path):
             "rejected": 0,
             "unclear": 0,
             "failed_parts": 0,
+            "cut_parts": 0,
             "truncated": False,
         }
     )
@@ -340,3 +341,54 @@ def test_a_failing_backend_keeps_the_scores(monkeypatch):
     result = analysis.analyze("https://shop.example", model="m", flows=True)
     assert result.overall_score is not None
     assert result.aggregate["data_flows"]["status"] == "failed"
+
+
+LOOPED = (
+    '{"practices": [\n  {"data": ["location"], "purposes": ["advertising"], "recipients": ["advertisers"], '
+    '"named": ["Acme Ads"], "quote": "We share your precise location with Acme Ads to show you relevant ads."},\n'
+    '  {"data": ["contact"], "purposes": ["service"], "recipients": [], "named": [], '
+    '"quote": "We use your email address to send you receipts. {braces} and \\"quotes\\" stay inside"},\n'
+    '  {"data": ["contact"], "purposes": ["service"], "recipients": [], "named": [], "quote": "We use your em'
+)
+
+
+def test_a_cut_off_reply_keeps_the_complete_practices():
+    salvaged = flows.salvage_reply(LOOPED)
+    assert salvaged["cut_off"] is True
+    assert [p["data"] for p in salvaged["practices"]] == [["location"], ["contact"]]
+    assert salvaged["practices"][1]["quote"].endswith('{braces} and "quotes" stay inside')
+
+
+@pytest.mark.parametrize("text", [None, "", "not json", '{"practices": [', '{"practices": [{"data": ', '{"other": [{}]}'])
+def test_nothing_complete_salvages_nothing(text):
+    assert flows.salvage_reply(text) is None
+
+
+def test_a_salvaged_part_counts_and_is_not_cached(tmp_path):
+    cache = AnalysisCache(tmp_path)
+    calls = []
+
+    def complete(*a):
+        calls.append(1)
+        return flows.salvage_reply(LOOPED)
+
+    first = extract_flows(POLICY, "m", complete, cache)
+    assert first["cut_parts"] == 1 and first["practices"][0]["data"] == ["location"]
+    extract_flows(POLICY, "m", complete, cache)
+    assert len(calls) == 2  # not served from the cache
+
+
+def test_analyze_recovers_practices_from_a_cut_off_reply(monkeypatch):
+    calls = []
+    _stub_site(monkeypatch, calls)
+    scoring = analysis.complete_json
+
+    def complete(system, user, model):
+        if system == SYSTEM_FLOWS:
+            raise analysis.ReplyTruncatedError(model, LOOPED)
+        return scoring(system, user, model)
+
+    monkeypatch.setattr(analysis, "complete_json", complete)
+    result = analysis.analyze("https://shop.example", model="m", flows=True)
+    assert result.aggregate["data_flows"]["cut_parts"] == 1
+    assert result.aggregate["data_flows"]["practices"][0]["named"] == ["Acme Ads"]

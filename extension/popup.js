@@ -102,6 +102,7 @@ function renderFlows(report) {
   const notes = [];
   if (flows.status === "failed") notes.push("The model gave no usable list of data practices.");
   else if (flows.failed_parts) notes.push(`${flows.failed_parts} part(s) got no usable reply, so this list may be incomplete.`);
+  if (flows.cut_parts) notes.push(`${flows.cut_parts} reply(ies) hit the model's output limit, so this list may be incomplete.`);
   if (flows.rejected) notes.push(`${flows.rejected} left out: their quotes were not found in the text.`);
   if (flows.unclear) notes.push(`${flows.unclear} left out: the model listed nearly every category.`);
   if (flows.truncated) notes.push("The policy is longer than the part read.");

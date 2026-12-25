@@ -157,6 +157,10 @@ def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
         notes.append("The model gave no usable list of data practices.")
     elif flows.get("failed_parts"):
         notes.append(f"{int(flows['failed_parts'])} part(s) of the policy got no usable reply, so this list may be incomplete.")
+    if flows.get("cut_parts"):
+        notes.append(
+            f"{int(flows['cut_parts'])} reply(ies) hit the model's output limit, so this list may be incomplete."
+        )
     if flows.get("rejected"):
         notes.append(f"{int(flows['rejected'])} practice(s) left out: their quotes were not found in the text.")
     if flows.get("unclear"):

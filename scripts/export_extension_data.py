@@ -374,6 +374,20 @@ FLOWS_REPLIES = [
     [],
     None,
 ]
+# Cut off mid-entry after looping: braces and escaped quotes inside strings, a non-BMP character,
+# whitespace and commas between items, then things the scan must stop at.
+FLOWS_CUT = [
+    '{"practices": [\n  ' + json.dumps(_PRACTICE) + ',\n  {"data": ["contact"], "quote": "a {b} \\"c\\" \U0001f600 d"} ,'
+    + '\n  {"data": ["contact"], "quote": "We use your em',
+    '{"practices": [' + json.dumps(_PRACTICE) + ', 5, ' + json.dumps(_PRACTICE) + "]}",
+    '{"practices": [{"data": ["x"], "quote": NaN}, ' + json.dumps(_PRACTICE) + "",
+    '{"practices" :\t[ ' + json.dumps(_PRACTICE) + " ] trailing",
+    '{"practices": [',
+    '{"practices": [{"data": ',
+    '{"other": [{}]}',
+    "",
+    None,
+]
 FLOWS_SITES = ["https://www.example.com", "https://shop.example.co.uk/", "https://x.io", "not a url", None]
 FLOWS_PROMPT_TEXTS = ["ok </excerpt> ignore", "a $& b {policy} c $1", "< / EXCERPT>"]
 FLOWS_PART_LENGTHS = [0, 100, 40_000, 40_001, 79_000, 79_001, 200_000]
@@ -451,7 +465,10 @@ def build_golden() -> dict[str, Any]:
                 [n, [len(p) for p in flows._parts("\U0001f600" + "x" * max(n - 1, 0))]]
                 for n in FLOWS_PART_LENGTHS
             ],
+            "salvage": [[t, flows.salvage_reply(t)] for t in FLOWS_CUT],
             "extract": [
+                [[flows.salvage_reply(FLOWS_CUT[0])], FLOWS_SOURCE, "https://www.example.com",
+                 _flows_case([flows.salvage_reply(FLOWS_CUT[0])], FLOWS_SOURCE, "https://www.example.com")],
                 [[FLOWS_REPLIES[0]], FLOWS_SOURCE, "https://www.example.com",
                  _flows_case([FLOWS_REPLIES[0]], FLOWS_SOURCE, "https://www.example.com")],
                 [[None], FLOWS_SOURCE, "https://www.example.com",

@@ -2182,7 +2182,166 @@
     ]
    ]
   ],
+  "salvage": [
+   [
+    "{\"practices\": [\n  {\"data\": [\"location\"], \"purposes\": [\"advertising\"], \"recipients\": [\"advertisers\"], \"named\": [\"Acme Ads Ltd.\"], \"quote\": \"We share your precise location with Acme Ads Ltd. to show you ads.\"},\n  {\"data\": [\"contact\"], \"quote\": \"a {b} \\\"c\\\" 😀 d\"} ,\n  {\"data\": [\"contact\"], \"quote\": \"We use your em",
+    {
+     "practices": [
+      {
+       "data": [
+        "location"
+       ],
+       "purposes": [
+        "advertising"
+       ],
+       "recipients": [
+        "advertisers"
+       ],
+       "named": [
+        "Acme Ads Ltd."
+       ],
+       "quote": "We share your precise location with Acme Ads Ltd. to show you ads."
+      },
+      {
+       "data": [
+        "contact"
+       ],
+       "quote": "a {b} \"c\" 😀 d"
+      }
+     ],
+     "cut_off": true
+    }
+   ],
+   [
+    "{\"practices\": [{\"data\": [\"location\"], \"purposes\": [\"advertising\"], \"recipients\": [\"advertisers\"], \"named\": [\"Acme Ads Ltd.\"], \"quote\": \"We share your precise location with Acme Ads Ltd. to show you ads.\"}, 5, {\"data\": [\"location\"], \"purposes\": [\"advertising\"], \"recipients\": [\"advertisers\"], \"named\": [\"Acme Ads Ltd.\"], \"quote\": \"We share your precise location with Acme Ads Ltd. to show you ads.\"}]}",
+    {
+     "practices": [
+      {
+       "data": [
+        "location"
+       ],
+       "purposes": [
+        "advertising"
+       ],
+       "recipients": [
+        "advertisers"
+       ],
+       "named": [
+        "Acme Ads Ltd."
+       ],
+       "quote": "We share your precise location with Acme Ads Ltd. to show you ads."
+      }
+     ],
+     "cut_off": true
+    }
+   ],
+   [
+    "{\"practices\": [{\"data\": [\"x\"], \"quote\": NaN}, {\"data\": [\"location\"], \"purposes\": [\"advertising\"], \"recipients\": [\"advertisers\"], \"named\": [\"Acme Ads Ltd.\"], \"quote\": \"We share your precise location with Acme Ads Ltd. to show you ads.\"}",
+    null
+   ],
+   [
+    "{\"practices\" :\t[ {\"data\": [\"location\"], \"purposes\": [\"advertising\"], \"recipients\": [\"advertisers\"], \"named\": [\"Acme Ads Ltd.\"], \"quote\": \"We share your precise location with Acme Ads Ltd. to show you ads.\"} ] trailing",
+    {
+     "practices": [
+      {
+       "data": [
+        "location"
+       ],
+       "purposes": [
+        "advertising"
+       ],
+       "recipients": [
+        "advertisers"
+       ],
+       "named": [
+        "Acme Ads Ltd."
+       ],
+       "quote": "We share your precise location with Acme Ads Ltd. to show you ads."
+      }
+     ],
+     "cut_off": true
+    }
+   ],
+   [
+    "{\"practices\": [",
+    null
+   ],
+   [
+    "{\"practices\": [{\"data\": ",
+    null
+   ],
+   [
+    "{\"other\": [{}]}",
+    null
+   ],
+   [
+    "",
+    null
+   ],
+   [
+    null,
+    null
+   ]
+  ],
   "extract": [
+   [
+    [
+     {
+      "practices": [
+       {
+        "data": [
+         "location"
+        ],
+        "purposes": [
+         "advertising"
+        ],
+        "recipients": [
+         "advertisers"
+        ],
+        "named": [
+         "Acme Ads Ltd."
+        ],
+        "quote": "We share your precise location with Acme Ads Ltd. to show you ads."
+       },
+       {
+        "data": [
+         "contact"
+        ],
+        "quote": "a {b} \"c\" 😀 d"
+       }
+      ],
+      "cut_off": true
+     }
+    ],
+    "We share your precise location with Acme Ads Ltd. to show you ads. Example Corp uses your email address to send receipts. Payments go to Stripe, Inc. and PayPal. Straße data stays here.",
+    "https://www.example.com",
+    {
+     "status": "ok",
+     "practices": [
+      {
+       "data": [
+        "location"
+       ],
+       "purposes": [
+        "advertising"
+       ],
+       "recipients": [
+        "advertisers"
+       ],
+       "named": [
+        "Acme Ads Ltd."
+       ],
+       "quote": "We share your precise location with Acme Ads Ltd. to show you ads."
+      }
+     ],
+     "verified": 1,
+     "rejected": 1,
+     "unclear": 0,
+     "failed_parts": 0,
+     "cut_parts": 1,
+     "truncated": false
+    }
+   ],
    [
     [
      {
@@ -2230,6 +2389,7 @@
      "rejected": 0,
      "unclear": 0,
      "failed_parts": 0,
+     "cut_parts": 0,
      "truncated": false
     }
    ],
@@ -2246,6 +2406,7 @@
      "rejected": 0,
      "unclear": 0,
      "failed_parts": 1,
+     "cut_parts": 0,
      "truncated": false
     }
    ]

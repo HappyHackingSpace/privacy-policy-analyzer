@@ -10,6 +10,7 @@ it names only when that name appears in the document too.
 from collections.abc import Callable
 import hashlib
 import json
+import re
 import threading
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -25,6 +26,7 @@ __all__ = [
     "extract_flows",
     "build_flows_prompt",
     "parse_flows",
+    "salvage_reply",
 ]
 
 Complete = Callable[[str, str, str], "dict[str, Any] | None"]
@@ -214,6 +216,62 @@ def parse_flows(
     return practices, rejected, unclear
 
 
+_PRACTICES_START = re.compile(r'"practices"\s*:\s*\[')
+
+
+def _object_end(text: str, start: int) -> int | None:
+    """Index just past the JSON object opening at ``start``, or None if it is cut off."""
+    depth = 0
+    in_string = escaped = False
+    for i in range(start, len(text)):
+        c = text[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif c == "\\":
+                escaped = True
+            elif c == '"':
+                in_string = False
+        elif c == '"':
+            in_string = True
+        elif c in "{[":
+            depth += 1
+        elif c in "}]":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return None
+
+
+def _not_json(name: str) -> Any:
+    # NaN and Infinity are not JSON; the extension's JSON.parse refuses them, so this does too.
+    raise ValueError(name)
+
+
+def salvage_reply(text: str | None) -> dict[str, Any] | None:
+    """The complete practices of a reply cut off at the token limit, marked ``cut_off``.
+
+    Reads the "practices" array item by item and stops at the first incomplete or invalid
+    one. None when nothing complete came before the cut. The browser extension scans the
+    same way, so both recover the same items.
+    """
+    if not isinstance(text, str) or not (match := _PRACTICES_START.search(text)):
+        return None
+    items: list[Any] = []
+    i = match.end()
+    while True:
+        while i < len(text) and text[i] in " \t\n\r,":
+            i += 1
+        if i >= len(text) or text[i] != "{" or (end := _object_end(text, i)) is None:
+            break
+        try:
+            items.append(json.loads(text[i:end], parse_constant=_not_json))
+        except ValueError:
+            break
+        i = end
+    return {"practices": items, "cut_off": True} if items else None
+
+
 def _parts(text: str) -> list[str]:
     if len(text) <= PART_SIZE:
         return [text]
@@ -273,7 +331,9 @@ def extract_flows(
     """Extract the policy's data practices; ``site_url`` tells the service's own name apart.
 
     Returns:
-        ``{"status", "practices", "verified", "rejected", "unclear", "failed_parts", "truncated"}``.
+        ``{"status", "practices", "verified", "rejected", "unclear", "failed_parts", "cut_parts",
+        "truncated"}``. ``cut_parts`` counts parts whose reply hit the token limit and gave only
+        the practices before the cut.
         ``unclear`` counts practices dropped because the reply listed nearly every key
         in the prompt's order, which reads as a copied list rather than the sentence.
         ``status`` is ``"failed"`` when no part got a usable reply; ``failed_parts`` counts
@@ -286,7 +346,7 @@ def extract_flows(
     """
     parts = _parts(text)
 
-    def one(part: str) -> tuple[list[dict[str, Any]], int, int] | None:
+    def one(part: str) -> tuple[tuple[list[dict[str, Any]], int, int], bool] | None:
         key = _cache_key(model, part)
         reply = cache.get_flows(key) if cache else None
         if reply is None:
@@ -295,9 +355,10 @@ def extract_flows(
                 reply.get("practices"), list
             ):
                 return None
-            if cache:
+            # A reply recovered from a cut-off one is not stored: a higher token limit may finish it.
+            if cache and not reply.get("cut_off"):
                 cache.set_flows(key, reply)
-        return parse_flows(reply, part, site_url)
+        return parse_flows(reply, part, site_url), bool(reply.get("cut_off"))
 
     outcomes = _run_daemon(one, parts, max_workers)
     practices: list[dict[str, Any]] = []
@@ -306,7 +367,7 @@ def extract_flows(
     for outcome in outcomes:
         if outcome is None:
             continue
-        found, dropped, copied = outcome
+        (found, dropped, copied), _ = outcome
         rejected += dropped
         unclear += copied
         for practice in found:
@@ -322,6 +383,7 @@ def extract_flows(
         "rejected": rejected,
         "unclear": unclear,
         "failed_parts": sum(o is None for o in outcomes),
+        "cut_parts": sum(o is not None and o[1] for o in outcomes),
         "truncated": len(text)
         > (len(parts) - 1) * (PART_SIZE - PART_OVERLAP) + PART_SIZE,
     }
