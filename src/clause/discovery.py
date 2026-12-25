@@ -88,6 +88,19 @@ _PRIVACY_KEYWORDS = [
     "privacy-policy",
     "privacy notice",
     "privacy statement",
+    # Full names in the languages discovery reads, so an exact label wins as in English. No
+    # abbreviations: a keyword inside a longer label also earns a bonus.
+    "gizlilik politikası",
+    "datenschutzerklärung",
+    "datenschutz",
+    "política de privacidad",
+    "política de privacidade",
+    "politique de confidentialité",
+    "informativa sulla privacy",
+    "polityka prywatności",
+    "privacyverklaring",
+    "ochrana osobních údajů",
+    "политика конфиденциальности",
 ]
 
 _COMMON_PATHS = [
@@ -163,6 +176,21 @@ _TERMS_KEYWORDS = [
     "terms and conditions",
     "terms & conditions",
     "user agreement",
+    # As for privacy: full names only (wp.pl labels its terms just "Regulamin").
+    "kullanım koşulları",
+    "allgemeine geschäftsbedingungen",
+    "nutzungsbedingungen",
+    "términos y condiciones",
+    "términos de uso",
+    "termos de uso",
+    "conditions générales d'utilisation",
+    "termini e condizioni",
+    "regulamin",
+    "algemene voorwaarden",
+    "gebruiksvoorwaarden",
+    "obchodní podmínky",
+    "smluvní podmínky",
+    "пользовательское соглашение",
 ]
 
 _TERMS_COMMON_PATHS = [
@@ -744,7 +772,9 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
         key=lambda pair: pair[0],
     )
     # Every target is checked, even a strong one: a dead link must not replace a live hub.
-    return _first_verified([u for s, u in better if s < score][:5]) or url
+    # A hub served in the visitor's language (spotify.com's, in Turkey) links that locale's copy.
+    target = _first_verified([u for s, u in better if s < score][:5])
+    return _default_locale(target) if target else url
 
 
 def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str, str | None]:

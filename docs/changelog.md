@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- An exact label in another language ("Regulamin", "Datenschutz", "Gizlilik Politikası") counts like "Privacy
+  Policy" does, in the CLI and the extension: wp.pl's terms resolve to `/zasady.html` instead of its rules for posting
+  reviews. A hub served in the visitor's language leads to the copy without the locale prefix when that exists.
 - A path segment that ends in "-archive" (avito.ru's `/legal/rules/terms-of-use-archive/v12032026/`) marks a past
   version, which ranks after the current document. The extension now reads this rule from `shared.json` instead of
   keeping its own copy.
