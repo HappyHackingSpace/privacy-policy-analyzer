@@ -1591,7 +1591,9 @@ prompt's order, which small models do instead of reading the sentence. <code>sta
 long policy without one; a failed extraction never fails the analysis. A reply cut off at the output token
 limit (small models sometimes repeat one entry until they hit it) still gives the practices completed before
 the cut; <code>cut_parts</code> counts such replies, which are not cached. <code>truncated</code> says the policy was longer
-than the parts read. Terms of service get no <code>data_flows</code>.</p>
+than the parts read. Terms of service get no <code>data_flows</code>. The HTML report (<code>--html</code>) draws the practices as
+a static SVG flow diagram (kinds of data, to purposes, to recipients, band width by number of practices, flows
+into advertising or to advertisers and data buyers in the alert color), followed by the table of quotes.</p>
 <p>Building blocks: <code>resolve_document_url(url, doc_type)</code>, <code>resolve_privacy_url(url)</code>,
 <code>fetch_policy_text(url, prefer="auto")</code>, <code>split_text_into_chunks(text)</code>,
 <code>analyze_chunk_json(chunk, model, doc_type)</code> (returns <code>None</code> for an unusable reply and raises
@@ -2515,7 +2517,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 09:32:52 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 09:53:03 UTC">December 25, 2026</span>
   </span>
 
     
