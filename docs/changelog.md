@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- The extension applies the CLI's rule that an abbreviation (AGB, ToS, EULA, CGU) names the terms only as a whole
+  path segment, so a listing such as ebay.de's "/b/AGB-Polyester-..." no longer counts as a terms page there either.
 - Among equally ranked homepage links, one whose address names only the other document comes last, in the CLI
   and the extension: stripe.com's terms resolve to its services agreement instead of `/privacy` labeled "Privacy
   and terms".

@@ -640,6 +640,12 @@
     "/en/privacy-policy",
     "/tr/gizlilik",
     "/tr/gizlilik-politikasi"
+   ],
+   "abbreviations": [
+    "tos",
+    "eula",
+    "agb",
+    "cgu"
    ]
   },
   "terms": {
@@ -700,6 +706,12 @@
     "/en/terms",
     "/tr/kullanim-kosullari",
     "/legal"
+   ],
+   "abbreviations": [
+    "tos",
+    "eula",
+    "agb",
+    "cgu"
    ]
   }
  }

@@ -390,16 +390,25 @@ export function isArticleSlug(url) {
 export function namesDocument(url, profile, docType) {
   if (isArticleSlug(url)) return false;
   const path = new URL(url).pathname;
-  if (urlPriority(path, profile) < urlPriority(docType, profile)) return true;
-  return path.split("/").some((raw) => {
+  const segments = path.split("/").map((raw) => {
     let seg = raw;
     try {
       seg = decodeURIComponent(raw);
     } catch {
       // A malformed escape: compare the segment as it is.
     }
-    return profile.cues.includes(seg.replace(SLUG_EXTENSION, "").toLowerCase());
+    return seg.replace(SLUG_EXTENSION, "").toLowerCase();
   });
+  const bare = urlPriority(docType, profile);
+  if (urlPriority(path, profile) < bare) {
+    // An abbreviation names the document only as a whole segment ("/agb", "/legal/tos.html"),
+    // not as a word of a title (ebay.de's "/b/AGB-Polyester-Clothing-for-Women").
+    const abbreviation = new RegExp(`\\b(?:${profile.abbreviations.join("|")})\\b`, "gi");
+    if (urlPriority(path.replace(abbreviation, ""), profile) < bare || segments.some((s) => profile.abbreviations.includes(s))) {
+      return true;
+    }
+  }
+  return segments.some((s) => profile.cues.includes(s));
 }
 
 // As discovery._ARCHIVE_SEGMENT: a past version, not the one in force.
