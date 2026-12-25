@@ -2212,10 +2212,10 @@ names are the same for every app).</p>
 <code>status</code> is <code>"unavailable"</code> and the command exits with status 1. Library:
 <code>clause.stores.store_label(url)</code>.</p>
 <p><code>--check</code> (with <code>--model</code>) also analyzes the linked policy as <code>clause &lt;url&gt; --no-discover</code> would, and adds
-<code>policy</code> (<code>url</code>, <code>status</code>, <code>grade</code>, <code>clauses</code>; or <code>status: "error"</code> and a <code>reason</code>, such as
-<code>no_policy_link</code>) and <code>mismatches</code>. A mismatch is a <a href="#named-clauses">named clause</a> the policy backs with a
-verified quote that the label does not declare, with <code>key</code>, <code>label</code>, <code>evidence</code> and <code>store_label</code> (what the
-label says instead):</p>
+<code>policy</code> (<code>url</code>, <code>status</code>, <code>grade</code>, <code>clauses</code>, <code>data_flows</code>; or <code>status: "error"</code> and a <code>reason</code>, such as
+<code>no_policy_link</code>) and <code>mismatches</code>. A mismatch is something the policy states with a verified quote that the
+label does not declare, with <code>key</code>, <code>label</code>, <code>evidence</code> and <code>store_label</code> (what the label says instead). It
+comes from a <a href="#named-clauses">named clause</a>:</p>
 <table>
 <thead>
 <tr>
@@ -2242,8 +2242,25 @@ label says instead):</p>
 </tr>
 </tbody>
 </table>
-<p>Other clauses have no label equivalent and are not compared, and a section the page did not show is not read
-as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
+<p>or from the policy's <a href="#library">data practices</a> (<code>--check</code> turns them on, one more model call), with keys such as
+<code>shared:contact</code> and <code>collected:health</code>:</p>
+<ul>
+<li><code>shared:&lt;data&gt;</code>: the policy says this kind of data goes to advertisers or buyers of the data, and the label
+  does not declare it as used to track you or for Third-Party Advertising (App Store) or as shared (Google
+  Play, whose "shared" leaves out service providers and legal requests, as this check does).</li>
+<li><code>collected:&lt;data&gt;</code>: the policy says it collects a sensitive kind (location, health, financial, biometric,
+  contacts, or content you create), and no matching label category declares it. Other kinds are not checked,
+  because app policies often cover a website too.</li>
+</ul>
+<p>Each kind of data maps to the label categories that declare it (<code>contact</code> to Contact Info or Personal info,
+<code>content</code> to User Content or Messages, Photos and videos, Audio, Files and docs, Calendar, ...); kinds with no
+label category (demographics, inferences) are not compared. On Google Play, content also counts when declared
+as the "Other user-generated content" data type under App activity. A quote a named-clause mismatch already
+shows gets no <code>shared:</code> entry, but its <code>collected:</code> check still runs. When the data practices could not be
+read in full (<code>data_flows</code> failed, or has <code>failed_parts</code>, <code>cut_parts</code> or <code>truncated</code>), the output says the
+comparison may be incomplete instead of only "No mismatch found"; <code>clause.stores.flows_note(policy)</code> gives
+that wording. Other clauses have no label equivalent and are not compared, and a section
+the page did not show is not read as "none". A policy often covers a website as well as the app, so a mismatch is a question to ask the
 developer, not proof that the label is false.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>uv<span class="w"> </span>run<span class="w"> </span>clause<span class="w"> </span>app<span class="w"> </span><span class="s2">"https://play.google.com/store/apps/details?id=com.example.app"</span><span class="w"> </span>--check<span class="w"> </span>--model<span class="w"> </span>gpt-4o-mini
 </code></pre></div>
@@ -2259,7 +2276,8 @@ are refused, because their categories differ. Library: <code>clause.stores.compa
 <p><code>--html PATH</code> also writes a self-contained page (no scripts, no external requests): the label, with the
 policy's grade and mismatches when <code>--check</code> ran, or the comparison table for several links. Library:
 <code>render_app_html(report)</code> and <code>render_app_compare_html(comparison)</code> in <code>clause.stores</code>.</p>
-<p>Library: <code>clause.stores.check_policy(label, model=...)</code> and <code>label_mismatches(label, clauses)</code>. Pass
+<p>Library: <code>clause.stores.check_policy(label, model=...)</code>, <code>label_mismatches(label, clauses)</code> and
+<code>flow_mismatches(label, data_flows)</code>. Pass
 <code>fetch_method="http"</code> to <code>check_policy</code> when the store link comes from someone you do not trust: the policy
 link is the developer's choice, and only plain requests go through the public-address guard.</p>
 <h2 id="comparing-sites">Comparing sites<a class="headerlink" href="#comparing-sites" title="Permanent link">&para;</a></h2>
@@ -2481,7 +2499,7 @@ Python's outputs. It never reads the page you are on and analyzes only on click.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 07:58:09 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 09:02:58 UTC">December 25, 2026</span>
   </span>
 
     
