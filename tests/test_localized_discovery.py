@@ -133,3 +133,21 @@ def test_patterns_do_not_match_inside_other_words(word):
     assert _get_url_priority(
         f"https://x.com/{word}", get_profile("terms")
     ) >= _get_url_priority("https://x.com/kullanim-kosullari", get_profile("terms"))
+
+
+@pytest.mark.parametrize(
+    ("base", "href", "expected"),
+    [
+        # n11.com redirects to its own address with ":443".
+        ("https://www.n11.com:443/", "/genel/gizlilik-politikasi", "https://www.n11.com/genel/gizlilik-politikasi"),
+        ("http://x.com:80/", "/privacy", "http://x.com/privacy"),
+        ("https://[::1]:443/", "/privacy", "https://[::1]/privacy"),
+        # Other ports are part of the address.
+        ("https://x.com:8443/", "/privacy", "https://x.com:8443/privacy"),
+        ("http://x.com:443/", "/privacy", "http://x.com:443/privacy"),
+    ],
+)
+def test_links_drop_the_default_port(base, href, expected):
+    page = f'<a href="{href}">Privacy Policy</a>'
+    links = discovery._collect_link_candidates(page, base, profile=get_profile("privacy"))
+    assert [url for url, _ in links] == [expected]

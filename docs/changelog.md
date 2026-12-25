@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Links found on a page drop an explicit default port, as browsers do, so n11.com's documents are reported
+  without ":443" and share cache entries with the same address written without it.
 - Among a homepage's equally ranked links, discovery tries a whole page before a section of one, then the
   shorter path, in the CLI and the extension: mailchimp.com's terms resolve to `/legal/terms/` instead of a free
   trial's promotional terms.

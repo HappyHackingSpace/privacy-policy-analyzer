@@ -7,7 +7,7 @@ import re
 import defusedxml.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from urllib.parse import unquote, urldefrag, urljoin, urlparse, urlsplit
+from urllib.parse import unquote, urldefrag, urljoin, urlparse, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
@@ -480,7 +480,7 @@ def _collect_link_candidates(
     for a in soup.find_all("a", href=True):
         href = a["href"]
         try:
-            full_url = urljoin(base_url, href)
+            full_url = _without_default_port(urljoin(base_url, href))
         except Exception as e:
             logger.debug("URL join error for %r: %s", href, e)
             continue
@@ -566,6 +566,20 @@ def _score_candidate(
         anchor_bonus = -1  # Lower is better, so -1 boosts the score
 
     return (off_site, priority, anchor_bonus)
+
+
+def _without_default_port(url: str) -> str:
+    """The URL without an explicit default port, as browsers write it.
+
+    n11.com redirects to "https://www.n11.com:443/", so every relative link on the page would
+    carry ":443" into the report, the cache key and comparisons with the same page without it.
+    """
+    parts = urlsplit(url)
+    default = {"http": 80, "https": 443}.get(parts.scheme)
+    if default is None or parts.port != default:
+        return url
+    host = parts.netloc.rsplit(":", 1)[0]
+    return urlunsplit(parts._replace(netloc=host))
 
 
 def _home_tiebreak(url: str) -> tuple[bool, int]:
