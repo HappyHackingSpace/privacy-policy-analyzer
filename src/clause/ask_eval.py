@@ -20,6 +20,7 @@ from typing import Any
 import click
 import requests
 
+from clause.analysis import ReplyTruncatedError
 from clause.cache import default_cache_dir
 from clause.questions import answer_from_text
 from clause.unfair_eval import label_sentences
@@ -29,6 +30,7 @@ __all__ = ["evaluate", "load_questions", "question_f1"]
 DATA_URL = "https://raw.githubusercontent.com/AbhilashaRavichander/PrivacyQA_EMNLP/master/data/policy_test_data.csv"
 ATTRIBUTION = "Data: PrivacyQA (Ravichander et al., EMNLP 2019), MIT license."
 _ANNOTATORS = tuple(f"Ann{i}" for i in range(1, 7))
+_CUT_OFF: dict[str, Any] = {}
 
 
 def load_questions(
@@ -118,6 +120,9 @@ def question_f1(predicted: set[int], gold: list[list[int]]) -> float:
 def _answer(text: str, question: str, model: str) -> dict[str, Any] | None:
     try:
         return answer_from_text(text, question, model)
+    except ReplyTruncatedError:
+        # The same prompt would hit the same reply limit again: fail without retrying.
+        return _CUT_OFF
     except Exception:  # noqa: BLE001 - provider errors vary; retried, then the question counts as failed
         return None
 
@@ -190,7 +195,7 @@ def _ask(
             break
         if attempt + 1 < retries:
             time.sleep(2**attempt)
-    if reply is None:
+    if reply is None or reply is _CUT_OFF:
         return {"failed": True, "rejected": 0, "sentences": []}
     quotes = reply["quotes"] if reply.get("found") else []
     marked = label_sentences(q["sentences"], {"answer": quotes}, {"answer": "evidence"})

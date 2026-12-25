@@ -148,3 +148,18 @@ def test_cli_prints_the_score(monkeypatch, tmp_path):
     assert (
         "2 questions: evidence F1 0.500 (m)" in out.output and "PrivacyQA" in out.output
     )
+
+
+def test_a_cut_off_reply_fails_at_once(tmp_path, monkeypatch):
+    questions = ask_eval.load_questions(
+        cache_dir=tmp_path, get=lambda url, timeout: _Response()
+    )
+    calls = []
+
+    def cut_off(*args):
+        calls.append(1)
+        raise ask_eval.ReplyTruncatedError("m")
+
+    monkeypatch.setattr(ask_eval, "answer_from_text", cut_off)
+    report = ask_eval.evaluate(questions[:1], "m")
+    assert report["failed_questions"] == 1 and len(calls) == 1
