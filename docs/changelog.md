@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A link labeled with both documents ("Terms & Privacy Policy") is no longer taken as the document on its label
+  alone, in the CLI and the extension: whatsapp.com's `/legal/` hub is followed to `/legal/privacy-policy`.
 - Among equally ranked homepage links, one whose address names the document comes first, in the CLI and the
   extension: coinbase.com resolves to `/legal/privacy` instead of the hub labeled "Legal & privacy", which the site
   often throttles when it is fetched.
