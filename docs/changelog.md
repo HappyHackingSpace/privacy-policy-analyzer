@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- `clause eval-flows` scores the data-practice extraction on OPP-115: kinds of data collected, kinds
+  shared with third parties, and purposes, per policy against the annotators' majority.
 - The `clause app --check --html` page draws the policy's data practices as a flow diagram under the
   mismatches, so the label and the policy's own account sit side by side.
 - Change tracking with `--flows` (in `clause`, `clause watch` and the library) reports kinds of data a

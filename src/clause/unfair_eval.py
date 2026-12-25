@@ -160,12 +160,15 @@ def _matches(fragments: list[str], text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def score(gold: Iterable[Iterable[str]], predicted: Iterable[Iterable[str]]) -> dict[str, Any]:
-    """Per-label precision, recall and F1, with micro and macro F1 over the eight labels."""
-    counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in LABELS}
+def score(
+    gold: Iterable[Iterable[str]], predicted: Iterable[Iterable[str]], labels: Iterable[str] = LABELS
+) -> dict[str, Any]:
+    """Per-label precision, recall and F1, with micro and macro F1 over ``labels`` (the eight CLAUDETTE ones)."""
+    labels = tuple(labels)
+    counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in labels}
     for g, p in zip(gold, predicted, strict=True):
         g, p = set(g), set(p)
-        for label in LABELS:
+        for label in labels:
             c = counts[label]
             c["tp"] += label in g and label in p
             c["fp"] += label not in g and label in p

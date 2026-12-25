@@ -81,7 +81,7 @@ clause github.com --doc-type both --html report.html   # one page to share
 | `clause history <site>` | How a document changed over the years, from the Wayback Machine |
 | `clause app <store link> ...` | An app's store privacy label, checked against its policy with `--check` |
 | `clause serve` / `clause mcp` | The HTTP API, or an MCP server for AI assistants |
-| `clause bench`, `clause eval`, `clause tosdr-audit` | Measure agreement with ToS;DR and LexGLUE, find stale ToS;DR points |
+| `clause bench`, `clause eval`, `clause eval-flows`, `clause tosdr-audit` | Measure agreement with ToS;DR, LexGLUE and OPP-115, find stale ToS;DR points |
 
 Every command takes `--help`, and the [API reference](docs/api.md) documents each option and output field.
 
