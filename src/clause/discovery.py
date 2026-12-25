@@ -585,11 +585,11 @@ _HUB_MAX_CHARS = 5000
 _POLICY_WORDS = re.compile(
     r"privacy|personal (?:data|information)|terms|agree|liabilit"
     r"|privacidad|privacidade|datos personales|dados pessoais|t[ée]rminos|termos|condiciones|condi[çc][õo]es"
-    r"|confidentialit|données personnelles|conditions|datenschutz|personenbezogen|bedingungen|haftung"
+    r"|confidentialit|données personnelles|conditions|datenschutz|privatsphäre|personenbezogen|bedingungen|haftung"
     r"|riservatezza|dati personali|termini|condizioni|persoonsgegevens|voorwaarden"
-    r"|prywatno|dane osobowe|regulamin|warunki|gizlilik|ki[şs]isel|ko[şs]ul|s[öo]zle[şs]me"
+    r"|prywatno|dane osobowe|regulamin|warunki|gizlilik|veri koruma|ki[şs]isel|ko[şs]ul|[şs]artlar|s[öo]zle[şs]me"
     r"|конфиденциальн|персональн|соглашени|услови|ответственност"
-    r"|الخصوصية|البيانات الشخصية|شروط|个人信息|隐私|條款|条款|個人情報|プライバシー|規約|개인정보|약관",
+    r"|الخصوصية|البيانات الشخصية|شروط|个人信息|隐私|隱私|個人資料|個人資訊|條款|条款|個人情報|プライバシー|規約|개인정보|약관",
     re.IGNORECASE,
 )
 # Text this long is enough to judge; shorter (or none, as on pages built by script) is not.

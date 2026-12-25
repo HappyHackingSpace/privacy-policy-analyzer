@@ -170,6 +170,18 @@ def test_a_sitemap_page_too_short_to_judge_is_kept(monkeypatch):
 
 
 def test_policy_words_in_other_languages_count():
-    for text in ("Bu sözleşme ve koşullar", "Условия использования", "利用規約", "Datenschutzerklärung"):
+    # Every language the link cues know: a policy in one of them must not read as off-topic.
+    for text in (
+        "Bu sözleşme ve koşullar",
+        "Hizmet şartları",
+        "Veri koruma",
+        "Условия использования",
+        "利用規約",
+        "Datenschutzerklärung",
+        "Schutz Ihrer Privatsphäre",
+        "隱私權政策：個人資料之蒐集、處理及利用。",
+        "服務條款",
+        "이용약관",
+    ):
         assert discovery._POLICY_WORDS.search(text), text
     assert not discovery._POLICY_WORDS.search("Flights to Tromso. Hotels near the airport.")
