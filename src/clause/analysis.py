@@ -661,6 +661,7 @@ def _track_changes(
         "overall_score": aggregate.get("overall_score"),
         "grade": aggregate.get("grade"),
         "clauses": [c["key"] for c in aggregate.get("clauses", [])],
+        "clause_evidence": {c["key"]: c["evidence"] for c in aggregate.get("clauses", [])},
         "clause_catalog": list(CLAUSES[doc_type]),
         "model": model,
     }
@@ -676,7 +677,7 @@ def _track_changes(
         "previous_overall_score": previous.get("overall_score"),
         "previous_grade": previous.get("grade"),
         **diff_texts(previous.get("text", ""), text),
-        **_clause_changes(previous, aggregate.get("clauses", []), doc_type, model),
+        **_clause_changes(previous, aggregate.get("clauses", []), doc_type, model, text),
         **_flow_changes(previous, routes, text, model),
     }
 
@@ -739,29 +740,34 @@ def _flow_changes(
 
 
 def _clause_changes(
-    previous: dict[str, Any], clauses: list[dict[str, Any]], doc_type: str, model: str
+    previous: dict[str, Any], clauses: list[dict[str, Any]], doc_type: str, model: str, text: str
 ) -> dict[str, Any]:
     """Named clauses found now but not in the previous version, and the reverse.
 
     Only clauses both runs could report are compared: a clause added to the catalog
-    since, or a different model, would otherwise read as a change in the document.
-    Snapshots from before clause tracking have no list and yield nothing.
+    since, or a different model, would otherwise read as a change in the document. Each
+    change must also show in the text: a clause whose quote the previous version already
+    had was missed last time, not added, and one whose old quote is still there was missed
+    this time, not removed. Snapshots from before clause tracking have no list and yield
+    nothing; those from before quotes were kept report removals by key alone.
     """
     if not isinstance(previous.get("clauses"), list) or previous.get("model") != model:
         return {}
     catalog = {k: v for k, v in CLAUSES[doc_type].items() if k in set(previous.get("clause_catalog") or ())}
     before = set(previous["clauses"])
+    old_text = previous.get("text", "")
+    old_quotes = previous.get("clause_evidence") or {}
     now = {c["key"] for c in clauses if c["key"] in catalog}
     return {
         "clauses_added": [
             {k: c[k] for k in ("key", "label", "polarity", "evidence")}
             for c in clauses
-            if c["key"] in now and c["key"] not in before
+            if c["key"] in now and c["key"] not in before and not is_verbatim(c["evidence"], old_text)
         ],
         "clauses_removed": [
             {"key": key, "label": catalog[key][1], "polarity": catalog[key][0]}
             for key in previous["clauses"]
-            if key not in now and key in catalog
+            if key not in now and key in catalog and not (key in old_quotes and is_verbatim(old_quotes[key], text))
         ],
     }
 

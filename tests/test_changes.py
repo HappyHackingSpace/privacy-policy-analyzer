@@ -9,6 +9,8 @@ from clause.clauses import CLAUSES
 
 V1 = "We collect your email address. We keep data for 30 days.\n\nYou can delete your account at any time."
 V2 = "We collect your email address.  We keep data for 2 years.\n\nYou can delete your account at any time. We may sell data to partners."
+# V2 without the deletion sentence: the deletion clause really goes away.
+V3 = "We collect your email address.  We keep data for 2 years.\n\nWe may sell data to partners."
 
 
 def test_split_sentences_normalizes_and_splits_list_items():
@@ -136,7 +138,7 @@ def test_changes_name_clauses_that_appeared_or_went_away(monkeypatch, tmp_path):
     with AnalysisCache(tmp_path) as cache:
         _stub_clauses(monkeypatch, V1, {"account_and_data_deletion": "You can delete your account at any time"})
         analysis.analyze("https://example.com", model="m", cache=cache)
-        _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+        _stub_clauses(monkeypatch, V3, {"sells_personal_data": "We may sell data to partners"})
         changed = analysis.analyze("https://example.com", model="m", cache=cache)
 
     c = changed.changes
@@ -183,7 +185,7 @@ def test_cli_names_clause_changes(monkeypatch, tmp_path):
     args = ["https://example.com", "--model", "m", "--cache-dir", str(tmp_path)]
     _stub_clauses(monkeypatch, V1, {"account_and_data_deletion": "You can delete your account at any time"})
     assert CliRunner().invoke(main, args).exit_code == 0
-    _stub_clauses(monkeypatch, V2, {"sells_personal_data": "We may sell data to partners"})
+    _stub_clauses(monkeypatch, V3, {"sells_personal_data": "We may sell data to partners"})
     changed = CliRunner().invoke(main, args)
     assert "Now: Sells your personal data" in changed.stderr
     assert "No longer found: Lets you delete your data" in changed.stderr
@@ -202,3 +204,37 @@ def test_typography_and_rewrapping_alone_do_not_alert_watchers(monkeypatch, tmp_
         result = analysis.analyze("https://example.com", model="m", cache=cache)
     assert result.changes["changed"] is True and result.changes["minor"] is True
     assert change_entry("example.com", result.to_dict(report="detailed")) is None
+
+
+def test_a_clause_missed_in_one_run_is_not_reported_as_a_change(monkeypatch, tmp_path):
+    deletion = {"account_and_data_deletion": "You can delete your account at any time"}
+    with AnalysisCache(tmp_path) as cache:
+        _stub_clauses(monkeypatch, V1, deletion)
+        analysis.analyze("https://example.com", model="m", cache=cache)
+        # V2 still says it, but this run misses the deletion clause and finds nothing else.
+        _stub_clauses(monkeypatch, V2, {})
+        missed = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert missed.changes["clauses_removed"] == []
+    with AnalysisCache(tmp_path / "b") as cache:
+        _stub_clauses(monkeypatch, V1, {})
+        analysis.analyze("https://example.com", model="m", cache=cache)
+        # The first run missed it; V2 states it in a sentence V1 already had.
+        _stub_clauses(monkeypatch, V2, deletion)
+        found = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert found.changes["clauses_added"] == []
+
+
+def test_snapshots_without_clause_quotes_still_report_removals(monkeypatch, tmp_path):
+    with AnalysisCache(tmp_path) as cache:
+        snapshot = {
+            "sha256": "old",
+            "text": V1,
+            "seen_at": "2026-01-01",
+            "clauses": ["account_and_data_deletion"],
+            "clause_catalog": list(CLAUSES["privacy"]),
+            "model": "m",
+        }
+        cache.set_snapshot("https://example.com/privacy", "privacy", snapshot)
+        _stub_clauses(monkeypatch, V2, {})
+        changed = analysis.analyze("https://example.com", model="m", cache=cache)
+    assert [c["key"] for c in changed.changes["clauses_removed"]] == ["account_and_data_deletion"]
