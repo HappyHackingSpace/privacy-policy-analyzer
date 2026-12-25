@@ -120,7 +120,7 @@ clause/
 │   └── models.py                  # Result and error types
 ├── extension/                     # Browser extension (Chrome and Firefox)
 ├── benchmarks/                    # Site lists for `clause bench`
-├── scripts/                       # Extension data and language table export, icon and banner drawing
+├── scripts/                       # Extension data and language table export, icon, banner and README example drawing
 ├── tests/                         # pytest suite (no network or LLM needed)
 ├── docs/                          # MkDocs site: user guide, API reference, changelog, assets
 ├── .github/workflows/             # CI, docs, release, Dependabot

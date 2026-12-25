@@ -61,6 +61,14 @@ clause github.com --doc-type both --html report.html   # one page to share
 | **Changes** | Each run is compared with the last one, down to "Now: Trains AI on your content". `clause watch` turns that into an Atom feed or webhook; `clause history` replays years of Wayback Machine captures. |
 | **Your language** | `clause ask` answers in the language you ask in, and `--lang` translates a report's findings. Quotes stay in the document's own language, so they are still checked. |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flows-dark.svg">
+  <img src="docs/assets/flows-light.svg" width="100%"
+    alt="Example of the --flows diagram for a fictional app: kinds of data on the left, what they are used for
+    in the middle, who receives them on the right. Location and browsing data flow into advertising and on to
+    advertisers and data buyers, drawn in red.">
+</picture>
+
 ## Commands
 
 | Command | What it does |

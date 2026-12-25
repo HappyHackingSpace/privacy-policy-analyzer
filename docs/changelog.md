@@ -31,7 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clause compare --flows` lines up the sites' data practices: for each kind of data, who gets it and
   why at each site, with a quote, and "not read" kept apart from "not mentioned".
 - The HTML report draws `--flows` data practices as a flow diagram, from kinds of data to purposes to
-  recipients, with advertising and data-sale flows in red. Static SVG, no script.
+  recipients, with advertising and data-sale flows in red. Static SVG, no script. The README shows it for a
+  fictional app (`scripts/draw_flows_example.py`).
 - `clause app --check` compares the label with the policy's data practices too: each kind of data the
   policy says goes to advertisers or data buyers, and each sensitive kind it collects, must appear on the
   label.
