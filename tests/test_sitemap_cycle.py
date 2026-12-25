@@ -194,5 +194,6 @@ def test_an_abbreviation_names_the_document_only_as_a_whole_segment():
     # ebay.com's sitemap: a clothing listing; yandex.ru's: a pharmacy product.
     for url in ("https://e.com/b/AGB-Polyester-Clothing-for-Women/15724/bn_3988555", "https://e.com/health/pills/product/x-stop-tos-30324"):
         assert not discovery._names_document(url, terms), url
-    # Full names inside a slug still count.
+    # Full names inside a slug still count, and so does a segment that is the word itself.
     assert discovery._names_document("https://e.com/legal/terms-of-service-europe", terms)
+    assert discovery._names_document("https://e.com/agb-shop/terms", terms)

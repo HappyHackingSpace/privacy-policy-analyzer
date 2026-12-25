@@ -408,9 +408,8 @@ def _names_document(url: str, profile: DocumentProfile) -> bool:
         # An abbreviation names the document only as a whole segment ("/agb", "/legal/tos.html");
         # inside a slug it is a word of a title (ebay.com's "/b/AGB-Polyester-Clothing-for-Women",
         # a yandex.ru product "inflyunet-ehjr-stop-tos-30324").
-        if _get_url_priority(_ABBREVIATION.sub("", path), profile) < bare:
+        if _get_url_priority(_ABBREVIATION.sub("", path), profile) < bare or any(seg in _ABBREVIATIONS for seg in segments):
             return True
-        return any(seg in _ABBREVIATIONS for seg in segments)
     return any(seg in profile.cues for seg in segments)
 
 
