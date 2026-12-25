@@ -182,3 +182,40 @@ def test_every_quote_in_a_row_shows_the_claims_it_backs():
 def test_a_cut_off_extraction_is_noted():
     cut = {"status": "ok", "practices": [], "verified": 0, "rejected": 0, "failed_parts": 0, "cut_parts": 1, "truncated": False}
     assert "output limit, so this list may be incomplete" in render_html("https://example.com", {"privacy": _report(data_flows=cut)})
+
+
+def _practice(data, purposes, recipients):
+    return {"data": data, "purposes": purposes, "recipients": recipients, "named": [], "quote": "q"}
+
+
+def test_the_flow_diagram_draws_data_to_purposes_to_recipients():
+    from clause.htmlreport import _flows_diagram
+
+    svg = _flows_diagram(
+        [
+            _practice(["location"], ["advertising"], ["advertisers"]),
+            _practice(["contact"], [], []),
+            _practice(["bogus"], ["bogus"], ["bogus"]),
+        ]
+    )
+    assert svg.startswith('<svg class="flow"') and 'role="img"' in svg
+    for label in ("Location", "Contact details", "Advertising", "Purpose not stated", "Advertisers and ad", "Kept by the service"):
+        assert label in svg
+    assert "bogus" not in svg
+    # data -> Advertising and Advertising -> advertisers are the alert bands; contact's two are not.
+    assert svg.count('class="band alert"') == 2 and svg.count('class="band"') == 2
+    assert "2 kind(s) of data flowing to 2 purpose(s) and 2 kind(s) of recipient" in svg
+
+
+def test_no_diagram_without_practices_and_long_labels_wrap():
+    from clause.htmlreport import _flows_diagram, _wrap
+
+    assert _flows_diagram([]) == "" and _flows_diagram([_practice(["bogus"], [], [])]) == ""
+    assert _wrap("Messages, files and other content you create") == ["Messages, files and other", "content you create"]
+    assert _wrap("a " * 40)[1].endswith("\u2026") and len(_wrap("a " * 40)) == 2
+
+
+def test_the_report_puts_the_diagram_above_the_table():
+    flows = {"status": "ok", "practices": [_practice(["location"], ["advertising"], ["advertisers"])], "verified": 1, "rejected": 0, "failed_parts": 0, "truncated": False}
+    page = render_html("https://example.com", {"privacy": _report(data_flows=flows)})
+    assert page.index('<svg class="flow"') < page.index("<th>Used for</th>")
