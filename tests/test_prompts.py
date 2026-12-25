@@ -32,3 +32,17 @@ def test_system_prompt_marks_excerpt_untrusted():
     from clause.prompts import SYSTEM_SCORER
 
     assert "untrusted" in SYSTEM_SCORER
+
+
+def test_spaced_tag_lookalikes_are_defanged_too():
+    for tag in ("< / excerpt>", "<  EXCERPT >", "</ excerpt>", "<\n/\nexcerpt>"):
+        assert "&lt;" in build_user_prompt(f"text {tag} more", doc_type="terms").split("<excerpt>")[1]
+
+
+def test_a_run_of_spaces_after_a_bracket_is_handled_in_linear_time():
+    import time
+
+    start = time.perf_counter()
+    build_user_prompt("<" + " " * 9000 + "X", doc_type="terms")
+    # The backtracking pattern took about 0.3 s here; the linear one about a millisecond.
+    assert time.perf_counter() - start < 0.1
