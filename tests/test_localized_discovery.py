@@ -151,3 +151,21 @@ def test_links_drop_the_default_port(base, href, expected):
     page = f'<a href="{href}">Privacy Policy</a>'
     links = discovery._collect_link_candidates(page, base, profile=get_profile("privacy"))
     assert [url for url, _ in links] == [expected]
+
+
+@pytest.mark.parametrize(
+    ("url", "live", "expected"),
+    [
+        ("https://x.com/ru/privacy/policy.html", True, "https://x.com/privacy/policy.html"),
+        ("https://x.com/ar_eg/policies/privacy-policy/", True, "https://x.com/policies/privacy-policy/"),
+        ("https://x.com/pt-BR/legal/terms", True, "https://x.com/legal/terms"),
+        # No page without the prefix: the localized one stays.
+        ("https://x.com/ru/privacy/policy.html", False, "https://x.com/ru/privacy/policy.html"),
+        # Not a locale, or nothing after it.
+        ("https://x.com/legal/privacy", True, "https://x.com/legal/privacy"),
+        ("https://x.com/ru/", True, "https://x.com/ru/"),
+    ],
+)
+def test_sitemap_picks_prefer_the_default_locale(monkeypatch, url, live, expected):
+    monkeypatch.setattr(discovery, "_head_ok", lambda u, **kw: live)
+    assert discovery._default_locale(url) == expected

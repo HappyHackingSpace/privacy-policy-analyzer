@@ -658,6 +658,23 @@ _MAX_OFF_TOPIC = 3
 
 # Sitemaps read at once. Each may be an index whose children are read at once too.
 _SITEMAP_BATCH = 3
+# A leading locale segment: "ru", "ar_eg", "de-de", "pt-BR".
+_LOCALE_SEGMENT = re.compile(r"[a-z]{2}(?:[-_][a-z]{2})?", re.IGNORECASE)
+
+
+def _default_locale(url: str) -> str:
+    """The same page without a leading locale segment, if it exists; otherwise the URL itself.
+
+    A sitemap sample can hold one locale only: adobe.com's first lists "/ru/privacy/policy.html",
+    canva.com's "/ar_eg/policies/privacy-policy/". Requests ask for English, and the page without
+    the prefix is the site's default.
+    """
+    parts = urlsplit(url)
+    first, _, rest = parts.path.lstrip("/").partition("/")
+    if not rest or not _LOCALE_SEGMENT.fullmatch(first):
+        return url
+    plain = urlunsplit(parts._replace(path="/" + rest))
+    return plain if _head_ok(plain) else url
 _ARTICLE_SECTION = re.compile(r"help|blog|news|support|faq|community|articles?|stories|press", re.IGNORECASE)
 
 
@@ -783,7 +800,7 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
                 break
             if not _off_topic(cand):
                 logger.debug("Found via sitemap: %s", cand)
-                return cand, input_url
+                return _default_locale(cand), input_url
             found = found[found.index(cand) + 1 :]
 
     # === PHASE 3: Common paths (last resort) ===
