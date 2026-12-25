@@ -168,6 +168,8 @@ CLI flags that control analysis:
 
 - **URL analysis with auto-discovery**  
   Provide a site homepage or any page; the tool attempts to find a likely policy path (e.g., `/privacy`, `/privacy-policy`, robots/sitemap hints, or in-page links).
+  A page found only through the sitemap is used only when its text has policy wording or is too short to judge,
+  so a listing whose address happens to contain "tos" or "privacy" is skipped.
 
 - **Direct policy URL**  
   If you already know the exact policy page, use `--no-discover` to skip discovery.

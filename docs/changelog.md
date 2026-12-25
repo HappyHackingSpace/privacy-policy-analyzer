@@ -106,6 +106,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Discovery no longer takes a sitemap page whose address only happens to contain the word, such as
+  booking.com's Tromso airport page (`/airport/no/tos.ar.html`) or a pharmacy product on yandex.ru: a page found
+  only through the sitemap needs policy wording in its text, unless the text is too short to judge.
 - A named clause the model missed in one run is no longer reported as "Now:" or "No longer found:" on
   the next change: an added clause needs a quote that is new text, and a removed one needs its old quote to
   be gone from the document.
