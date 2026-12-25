@@ -442,21 +442,23 @@ export function scoreCandidate(url, anchor, profile, isSameSite = () => true) {
 const PATH_WORD = /[\p{L}\p{N}]+/gu;
 const homeTiebreak = (url, profile, docType, others) => {
   let path = url;
+  let namesThis = false;
   let other = false;
   try {
     path = new URL(url).pathname;
-    other = others.some(([t, p]) => namesDocument(url, p, t)) && !namesDocument(url, profile, docType);
+    namesThis = namesDocument(url, profile, docType);
+    other = !namesThis && others.some(([t, p]) => namesDocument(url, p, t));
   } catch {
     // A link that does not parse keeps its whole text as the path.
   }
-  return [other ? 1 : 0, url.includes("#") ? 1 : 0, (path.match(PATH_WORD) || []).length];
+  return [other ? 1 : 0, namesThis ? 0 : 1, url.includes("#") ? 1 : 0, (path.match(PATH_WORD) || []).length];
 };
 
 /**
  * Relevant links of a page, best first. ``links`` are {url, text} with absolute http(s) URLs;
  * ``isSameSite(url)`` says whether a link stays on the page's site, whose own links rank first.
  * With homeTies ({docType, discovery}), ties go to links not named for the other document, then
- * whole pages, then shorter paths; a hub's links keep page order.
+ * links named for this one, then whole pages, then shorter paths; a hub's links keep page order.
  */
 export function rankCandidates(links, profile, isSameSite = () => true, { homeTies = null } = {}) {
   const others = homeTies ? Object.entries(homeTies.discovery).filter(([t]) => t !== homeTies.docType) : [];
@@ -476,10 +478,10 @@ export function rankCandidates(links, profile, isSameSite = () => true, { homeTi
     if (existing === undefined || (hasKw(anchor) && !hasKw(existing))) best.set(url, anchor);
   }
   return [...best.entries()]
-    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile, isSameSite), tie: homeTies ? homeTiebreak(url, profile, homeTies.docType, others) : [0, 0, 0] }))
+    .map(([url, text]) => ({ url, text, score: scoreCandidate(url, text, profile, isSameSite), tie: homeTies ? homeTiebreak(url, profile, homeTies.docType, others) : [0, 0, 0, 0] }))
     .sort(
       (a, b) =>
-        a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.score[2] - b.score[2] || a.tie[0] - b.tie[0] || a.tie[1] - b.tie[1] || a.tie[2] - b.tie[2],
+        a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.score[2] - b.score[2] || a.tie[0] - b.tie[0] || a.tie[1] - b.tie[1] || a.tie[2] - b.tie[2] || a.tie[3] - b.tie[3],
     )
     .map(({ url, text }) => ({ url, text }));
 }
