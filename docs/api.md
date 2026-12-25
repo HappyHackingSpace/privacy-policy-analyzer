@@ -549,8 +549,8 @@ uv run clause eval-flows --json > opp115.json             # all 115 policies
 ```
 
 Each policy goes through the same extraction, quote check and cut-off salvage as an analysis. Scores are per
-policy, in three tasks: `collected` (kinds of data the policy says it collects), `shared` (kinds it says it
-shares with any third party) and `purposes`, each with precision, recall, F1 and support per label,
+policy, in three tasks: `collected` (kinds of data the policy says it collects or shares, since data it shares
+it also holds), `shared` (kinds it says it shares with any third party) and `purposes`, each with precision, recall, F1 and support per label,
 `micro_f1` and `macro_f1` as in `clause eval`. A label is gold for a policy when at least two of the three
 annotators marked it, from the consolidated annotations at overlap 0.75; "Does Not" annotations count for
 nothing. Only labels with a counterpart are scored: OPP-115's contact, personal identifier, device (cookies,
@@ -558,7 +558,9 @@ IP addresses and device IDs, computer information), online activity, location, f
 demographic data, and its service, security, analytics, personalization, advertising, marketing and legal
 purposes (`DATA_TYPES` and `PURPOSES` in `flows_eval.py`). OPP-115 does not tell advertisers from other third
 parties, so recipients are scored only as shared or not. The result also has `verified_practices`,
-`rejected_practices` and `failed_policies` (no usable reply; scored as predicting nothing). Replies are cached
+`rejected_practices`, `failed_policies` (no usable reply; scored as predicting nothing) and
+`incomplete_policies` (read only in part: a failed or cut-off part, or longer than the parts read, so some
+misses may be gaps). Replies are cached
 per policy part like an analysis's, so an interrupted run resumes without paying twice.
 
 Published OPP-115 results label segments, not whole policies, so they are not directly comparable. The

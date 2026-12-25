@@ -81,7 +81,7 @@ def gold_labels(rows: Iterable[list[str]]) -> dict[str, set[str]]:
 
     ``rows`` are one policy's consolidated annotation rows (annotator id in column 2,
     category in 5, attribute JSON in 6). "Does Not" annotations deny a practice and count
-    for nothing.
+    for nothing. Shared kinds also count as collected.
     """
     votes: dict[tuple[str, str], set[str]] = {}
     for row in rows:
@@ -101,6 +101,8 @@ def gold_labels(rows: Iterable[list[str]]) -> dict[str, set[str]]:
     for (task, label), annotators in votes.items():
         if len(annotators) >= _AGREEMENT:
             gold[task].add(label)
+    # Data a service shares it also holds; predictions count every practice's data as collected.
+    gold["collected"] |= gold["shared"]
     return gold
 
 
@@ -111,7 +113,10 @@ def load_corpus(*, cache_dir: Path | None = None, get: Callable[..., Any] = requ
     """
     path = (cache_dir or default_cache_dir()) / "opp115.json"
     if path.exists():
-        return json.loads(path.read_text())
+        try:
+            return json.loads(path.read_text())
+        except ValueError:
+            pass  # A damaged cache is rebuilt from the archive.
     resp = get(CORPUS_URL, timeout=120)
     resp.raise_for_status()
     policies = []
@@ -132,7 +137,10 @@ def load_corpus(*, cache_dir: Path | None = None, get: Callable[..., Any] = requ
                 }
             )
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(policies))
+    # Written aside and moved into place, so an interrupted run never leaves a half file behind.
+    partial = path.with_suffix(".json.part")
+    partial.write_text(json.dumps(policies))
+    partial.replace(path)
     return policies
 
 
@@ -168,14 +176,18 @@ def evaluate(
 
     With ``cache``, replies are stored per policy part as in an analysis, so an interrupted
     run resumes without paying twice. A policy whose extraction failed counts as predicting
-    nothing, and is counted in ``failed_policies``.
+    nothing, and is counted in ``failed_policies``; one read only in part (a failed or cut-off
+    part, or too long) is counted in ``incomplete_policies``, since its misses may be the gaps.
     """
     complete = complete or _complete
     predicted: list[dict[str, set[str]]] = []
-    failed = verified = rejected = 0
+    failed = incomplete = verified = rejected = 0
     for index, policy in enumerate(policies):
         flows = extract_flows(policy["text"], model, complete, cache)
         failed += flows["status"] == "failed"
+        incomplete += flows["status"] != "failed" and bool(
+            flows.get("failed_parts") or flows.get("cut_parts") or flows.get("truncated")
+        )
         verified += flows["verified"]
         rejected += flows["rejected"]
         predicted.append(predicted_labels(flows))
@@ -190,6 +202,7 @@ def evaluate(
         "model": model,
         "policies": len(policies),
         "failed_policies": failed,
+        "incomplete_policies": incomplete,
         "verified_practices": verified,
         "rejected_practices": rejected,
         "attribution": ATTRIBUTION,
@@ -233,6 +246,7 @@ def main(limit: int | None, model: str | None, cache_dir: str | None, as_json: b
             click.echo(f"  {label:<16} P {m['precision']:.2f}  R {m['recall']:.2f}  F1 {m['f1']:.2f}  (n={m['support']})")
     click.echo(
         f"\n{report['policies']} policies ({report['model']}); practices verified {report['verified_practices']}, "
-        f"not found in the text {report['rejected_practices']}, failed policies {report['failed_policies']}"
+        f"not found in the text {report['rejected_practices']}, failed policies {report['failed_policies']}, "
+        f"read only in part {report['incomplete_policies']}"
     )
     click.echo(ATTRIBUTION)

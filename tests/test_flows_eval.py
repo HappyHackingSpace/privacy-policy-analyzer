@@ -32,8 +32,9 @@ def test_gold_needs_two_annotators_and_ignores_denials_and_unmapped_values():
         _row("a", "Data Retention", Personal_Information_Type="Contact"),
     ]
     assert flows_eval.gold_labels(rows) == {
-        # Location has one annotator; both device types count for "device", from two annotators.
-        "collected": {"contact"},
+        # Location has one annotator; both device types count for "device", from two annotators,
+        # and shared data counts as collected.
+        "collected": {"contact", "device"},
         "shared": {"device"},
         "purposes": {"advertising"},
     }
@@ -141,3 +142,19 @@ def test_cli_prints_the_three_tasks(monkeypatch, tmp_path):
     assert out.exit_code == 0, out.output
     for title in ("Kinds of data collected", "Kinds of data shared with third parties", "Purposes", "1 policies (m)", "OPP-115"):
         assert title in out.output
+
+
+def test_a_damaged_corpus_cache_is_rebuilt_and_partial_reads_are_counted(tmp_path):
+    (tmp_path / "opp115.json").write_text('[{"policy": "1_a.ex')
+    corpus = flows_eval.load_corpus(cache_dir=tmp_path, get=lambda url, timeout: _Response(_archive()))
+    assert [p["policy"] for p in corpus] == ["1_a.example"] and not (tmp_path / "opp115.json.part").exists()
+    long_policy = {**POLICIES[0], "text": "We collect your email address to send receipts. " * 2500}
+
+    def complete(system, user, model):
+        return {"practices": [{"data": ["contact"], "purposes": [], "recipients": [], "named": [], "quote": "We collect your email address to send receipts."}]}
+
+    report = flows_eval.evaluate([long_policy], "m", complete=complete)
+    assert report["incomplete_policies"] == 0  # every part read
+    # The policy splits into three 40,000-character parts and a short last one; only that one fails.
+    report = flows_eval.evaluate([long_policy], "m", complete=lambda *a: None if len(a[1]) < 20_000 else complete(*a))
+    assert report["incomplete_policies"] == 1 and report["failed_policies"] == 0
