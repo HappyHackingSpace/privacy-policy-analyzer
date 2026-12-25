@@ -144,9 +144,19 @@ def test_data_practices_are_one_row_per_kind_of_data():
     assert "Advertisers and ad networks" in row and "&lt;script&gt;" in row and "<script>" not in row
     contact_row = page[contact : page.index("</tr>", contact)]
     assert "kept by the service" in contact_row
-    assert "1 more practice(s) left out" in page
+    assert "1 practice(s) left out" in page
+    # Both practices behind the location row keep their quote.
+    assert "We share location." in row and "We use your email." in row
 
 
 def test_no_practices_means_no_table():
-    empty = {"status": "failed", "practices": [], "verified": 0, "rejected": 0, "truncated": False}
+    empty = {"status": "ok", "practices": [], "verified": 0, "rejected": 0, "truncated": False}
     assert "What it collects" not in render_html("https://example.com", {"privacy": _report(data_flows=empty)})
+
+
+def test_extraction_notices_show_without_a_table():
+    rejected = {"status": "ok", "practices": [], "verified": 0, "rejected": 2, "failed_parts": 0, "truncated": True}
+    page = render_html("https://example.com", {"privacy": _report(data_flows=rejected)})
+    assert "2 practice(s) left out" in page and "longer than the part read" in page and "<th>Used for" not in page
+    failed = {"status": "failed", "practices": [], "verified": 0, "rejected": 0, "failed_parts": 1, "truncated": False}
+    assert "no usable list" in render_html("https://example.com", {"privacy": _report(data_flows=failed)})

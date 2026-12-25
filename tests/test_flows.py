@@ -112,6 +112,7 @@ def test_one_call_for_a_normal_policy_and_cached_afterwards(tmp_path):
             "practices": [_practice()],
             "verified": 1,
             "rejected": 0,
+            "failed_parts": 0,
             "truncated": False,
         }
     )
@@ -238,29 +239,73 @@ def test_cli_flows_option(monkeypatch, tmp_path):
     assert seen == [True, True]
 
 
-def test_a_copied_key_list_is_not_a_practice():
-    everything = _practice(
-        data=list(flows.DATA),
-        purposes=list(flows.PURPOSES),
-        recipients=list(flows.RECIPIENTS),
-    )
+def test_a_copied_key_list_drops_the_practice():
+    everything = _practice(data=list(flows.DATA))
     assert parse_flows({"practices": [everything]}, POLICY) == ([], 0)
     most = _practice(data=list(flows.DATA)[1:])
     assert parse_flows({"practices": [most]}, POLICY) == ([], 0)
-    many = _practice(data=list(flows.DATA)[:8])  # a long but plausible list stays
+    # Emptying a copied recipient list would turn sharing into "kept by the service".
+    shared = _practice(recipients=list(flows.RECIPIENTS)[:6])
+    assert parse_flows({"practices": [shared]}, POLICY) == ([], 0)
+
+
+def test_long_lists_in_their_own_order_are_kept():
+    six = [
+        "acquirers",
+        "public",
+        "authorities",
+        "affiliates",
+        "advertisers",
+        "service_providers",
+    ]
+    practices, _ = parse_flows({"practices": [_practice(recipients=six)]}, POLICY)
+    assert practices[0]["recipients"] == six
+    many = _practice(data=list(flows.DATA)[:8])
     assert (
         parse_flows({"practices": [many]}, POLICY)[0][0]["data"] == list(flows.DATA)[:8]
     )
-    partial = _practice(
-        data=["location"],
-        purposes=list(flows.PURPOSES),
-        recipients=list(flows.RECIPIENTS),
+
+
+def test_malformed_names_are_skipped_not_fatal():
+    reply = {
+        "practices": [
+            _practice(named=[{"name": "Acme Ads"}, ["x"], None, " Acme Ads "])
+        ]
+    }
+    assert parse_flows(reply, POLICY)[0][0]["named"] == ["Acme Ads"]
+
+
+def test_a_part_without_a_reply_is_counted(monkeypatch):
+    monkeypatch.setattr(flows, "PART_SIZE", 200)
+    monkeypatch.setattr(flows, "PART_OVERLAP", 100)
+    text = (SHARE + " ") * 3
+    replies = iter([{"practices": [_practice()]}, None])
+    lock = threading.Lock()
+
+    def complete(*a):
+        with lock:
+            return next(replies)
+
+    out = extract_flows(text, "m", complete, max_workers=1)
+    assert (
+        out["status"] == "ok"
+        and out["failed_parts"] == 1
+        and out["practices"] == [_practice()]
     )
-    practices, _ = parse_flows({"practices": [partial]}, POLICY)
-    # The named company still makes it a third-party flow; the copied lists are dropped.
-    assert practices[0]["purposes"] == [] and practices[0]["recipients"] == [
-        "other_third_parties"
-    ]
+
+
+def test_a_refusal_from_a_part_reaches_the_caller(monkeypatch):
+    monkeypatch.setattr(flows, "PART_SIZE", 200)
+    monkeypatch.setattr(flows, "PART_OVERLAP", 100)
+
+    class Refused(Exception):
+        pass
+
+    def complete(*a):
+        raise Refused
+
+    with pytest.raises(Refused):
+        extract_flows((SHARE + " ") * 3, "m", complete)
 
 
 def test_the_service_itself_is_not_a_recipient():
@@ -278,3 +323,19 @@ def test_the_service_itself_is_not_a_recipient():
         "Mozilla Corporation",
         "Acme Ads",
     ]
+
+
+def test_a_failing_backend_keeps_the_scores(monkeypatch):
+    calls = []
+    _stub_site(monkeypatch, calls)
+    scoring = analysis.complete_json
+
+    def complete(system, user, model):
+        if system == SYSTEM_FLOWS:
+            raise RuntimeError("backend down")
+        return scoring(system, user, model)
+
+    monkeypatch.setattr(analysis, "complete_json", complete)
+    result = analysis.analyze("https://shop.example", model="m", flows=True)
+    assert result.overall_score is not None
+    assert result.aggregate["data_flows"]["status"] == "failed"

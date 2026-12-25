@@ -528,7 +528,13 @@ def analyze(
         def complete_flows(system: str, user: str, model: str) -> dict[str, Any] | None:
             # Called only on a cache miss: the HTTP API charges its budget here.
             _emit("flows_start", {})
-            return _complete_or_none(system, user, model)
+            try:
+                return complete_json(system, user, model)
+            except Exception as exc:
+                # The extraction is an add-on: a failing backend must not take the finished
+                # scores down with it. It reports "failed" instead.
+                logger.warning("data-practice extraction failed: %s", type(exc).__name__)
+                return None
 
         flows_job = _in_background(extract_flows, content, model, complete_flows, cache, max_workers, url)
 
@@ -547,13 +553,14 @@ def analyze(
         resolved_url=resolved_url,
     )
     agg, digest, analysis_time = scored.aggregate, scored.content_sha256, scored.seconds
-    total_time = time.time() - start_total
     if third_parties_job and gpc_job:
         if (third_parties := third_parties_job.result()) is not None:
             agg["third_parties"] = third_parties
         agg["gpc"] = gpc_job.result()
     if flows_job:
         agg["data_flows"] = flows_job.result()
+    # After the background jobs, which can outlast scoring.
+    total_time = time.time() - start_total
     if ota_doc:
         agg["source"] = ota_doc["source"]
     changes = None

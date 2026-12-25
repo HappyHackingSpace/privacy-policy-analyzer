@@ -110,35 +110,60 @@ def _quote(doc_url: str | None, text: str) -> str:
     return f"<blockquote>{body}</blockquote>"
 
 
+_QUOTES_PER_ROW = 3
+
+
 def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
-    """One row per kind of data: what it is used for, who receives it, and a quote."""
+    """One row per kind of data: what it is used for, who receives it, and the quotes behind it."""
     rows: dict[str, dict[str, Any]] = {}
     for practice in flows.get("practices") or []:
         for data in practice.get("data") or []:
-            row = rows.setdefault(data, {"purposes": {}, "recipients": {}, "quote": practice.get("quote")})
+            row = rows.setdefault(data, {"purposes": {}, "recipients": {}, "quotes": {}})
             row["purposes"].update(dict.fromkeys(practice.get("purposes") or []))
             row["recipients"].update(dict.fromkeys(practice.get("recipients") or []))
             row["recipients"].update(dict.fromkeys(practice.get("named") or []))
-    if not rows:
-        return ""
+            # Every practice in the row keeps its quote: each purpose and recipient needs its source.
+            if practice.get("quote"):
+                row["quotes"][practice["quote"]] = None
 
     def names(keys: dict[str, None], table: dict[str, str], empty: str) -> str:
         shown = [table.get(k, k) for k in keys]
         return escape(", ".join(shown)) if shown else f'<span class="muted">{empty}</span>'
 
+    def quotes(row: dict[str, Any]) -> str:
+        shown = list(row["quotes"])
+        more = len(shown) - _QUOTES_PER_ROW
+        extra = f'<div class="muted">and {more} more in the JSON report</div>' if more > 0 else ""
+        return "".join(_quote(url, q) for q in shown[:_QUOTES_PER_ROW]) + extra
+
+    order = list(DATA)
     body = "".join(
-        f"<tr><td><strong>{escape(DATA.get(data, data))}</strong>"
-        f'{_quote(url, row["quote"]) if row["quote"] else ""}</td>'
+        f"<tr><td><strong>{escape(DATA.get(data, data))}</strong>{quotes(row)}</td>"
         f'<td>{names(row["purposes"], PURPOSES, "not stated")}</td>'
         f'<td>{names(row["recipients"], RECIPIENTS, "kept by the service")}</td></tr>'
-        for data, row in sorted(rows.items(), key=lambda kv: list(DATA).index(kv[0]) if kv[0] in DATA else len(DATA))
+        for data, row in sorted(rows.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order))
     )
-    note = f'<p class="muted">{int(flows.get("rejected") or 0)} more practice(s) left out: their quotes were not found in the text.</p>' if flows.get("rejected") else ""
+    notes = []
+    if flows.get("status") == "failed":
+        notes.append("The model gave no usable list of data practices.")
+    elif flows.get("failed_parts"):
+        notes.append(f"{int(flows['failed_parts'])} part(s) of the policy got no usable reply, so this list may be incomplete.")
+    if flows.get("rejected"):
+        notes.append(f"{int(flows['rejected'])} practice(s) left out: their quotes were not found in the text.")
     if flows.get("truncated"):
-        note += '<p class="muted">The policy is longer than the part read for this table.</p>'
+        notes.append("The policy is longer than the part read for this list.")
+    if not rows and not notes:
+        return ""
+    table = (
+        "<table><thead><tr><th>Data</th><th>Used for</th><th>Shared with</th></tr></thead>"
+        f"<tbody>{body}</tbody></table>"
+        if rows
+        else ""
+    )
     return (
-        "<h3>What it collects, why, and who gets it</h3><table><thead><tr><th>Data</th><th>Used for</th>"
-        f"<th>Shared with</th></tr></thead><tbody>{body}</tbody></table>{note}"
+        "<h3>What it collects, why, and who gets it</h3>"
+        + table
+        + "".join(f'<p class="muted">{escape(n)}</p>' for n in notes)
     )
 
 

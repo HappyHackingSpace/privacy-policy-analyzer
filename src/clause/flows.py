@@ -8,9 +8,9 @@ it names only when that name appears in the document too.
 """
 
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import threading
 from typing import Any, Final
 from urllib.parse import urlsplit
 
@@ -132,10 +132,15 @@ def _keys_in(value: Any, table: dict[str, str]) -> list[str]:
     ]
 
 
-def _stated(keys: list[str], table: dict[str, str]) -> list[str]:
-    # Small models sometimes copy most of the prompt's key list (seen with an 11 of 12
-    # copy); no sentence states more than two thirds of it.
-    return [] if len(keys) * 3 > len(table) * 2 else keys
+def _copied(keys: list[str], table: dict[str, str]) -> bool:
+    """Whether ``keys`` looks like the prompt's key list copied rather than read.
+
+    Small models sometimes copy most of the list (an 11 of 12 copy was seen), in the
+    prompt's order. Emptying such a list would misstate the practice ("kept by the
+    service"), so the caller drops the practice instead.
+    """
+    in_order = [k for k in table if k in keys] == keys
+    return in_order and len(keys) * 3 > len(table) * 2
 
 
 def _service_name(site_url: str | None) -> str | None:
@@ -170,29 +175,35 @@ def parse_flows(
     for item in items[:MAX_PRACTICES]:
         if not isinstance(item, dict):
             continue
-        data = _stated(_keys_in(item.get("data"), DATA), DATA)
+        data = _keys_in(item.get("data"), DATA)
+        purposes = _keys_in(item.get("purposes"), PURPOSES)
+        recipients = _keys_in(item.get("recipients"), RECIPIENTS)
         quote = item.get("quote")
         if not data or not isinstance(quote, str):
+            continue
+        if (
+            _copied(data, DATA)
+            or _copied(purposes, PURPOSES)
+            or _copied(recipients, RECIPIENTS)
+        ):
             continue
         if not is_verbatim(quote, source):
             rejected += 1
             continue
         names = item.get("named") if isinstance(item.get("named"), list) else []
         named = [
-            n.strip()
-            for n in dict.fromkeys(names)
-            if isinstance(n, str)
-            and 1 < len(n.strip()) <= MAX_NAME
+            n
+            for n in dict.fromkeys(n.strip() for n in names if isinstance(n, str))
+            if 1 < len(n) <= MAX_NAME
             and normalize(n) in folded
             and not (own and normalize(n).split(" ")[0] == own)
         ]
-        recipients = _stated(_keys_in(item.get("recipients"), RECIPIENTS), RECIPIENTS)
         if named and not recipients:
             recipients = ["other_third_parties"]
         practices.append(
             {
                 "data": data,
-                "purposes": _stated(_keys_in(item.get("purposes"), PURPOSES), PURPOSES),
+                "purposes": purposes,
                 "recipients": recipients,
                 "named": named,
                 "quote": quote.strip(),
@@ -208,6 +219,40 @@ def _parts(text: str) -> list[str]:
     # Stop at the part that reaches the end; a tail inside its overlap would be a wasted call.
     starts = range(0, max(len(text) - PART_OVERLAP, 1), step)
     return [text[i : i + PART_SIZE] for i in starts][:MAX_PARTS]
+
+
+def _run_daemon(
+    fn: Callable[[str], Any], items: list[str], max_workers: int
+) -> list[Any]:
+    """``[fn(item) for item in items]`` on daemon threads, ``max_workers`` at a time.
+
+    Not an executor: its workers are joined at interpreter exit, so an analysis whose
+    scoring failed would keep the process waiting for an extraction nobody reads.
+    """
+    if len(items) == 1:
+        return [fn(items[0])]
+    results: list[Any] = [None] * len(items)
+    errors: list[BaseException] = []
+
+    def run(i: int) -> None:
+        try:
+            results[i] = fn(items[i])
+        except BaseException as exc:
+            errors.append(exc)
+
+    step = max(1, max_workers)
+    for start in range(0, len(items), step):
+        threads = [
+            threading.Thread(target=run, args=(i,), daemon=True)
+            for i in range(start, min(start + step, len(items)))
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        if errors:
+            raise errors[0]
+    return results
 
 
 def _cache_key(model: str, part: str) -> str:
@@ -226,9 +271,14 @@ def extract_flows(
     """Extract the policy's data practices; ``site_url`` tells the service's own name apart.
 
     Returns:
-        ``{"status", "practices", "verified", "rejected", "truncated"}``. ``status`` is
-        ``"failed"`` when no part got a usable reply; ``truncated`` is True when the
-        policy was longer than the parts read.
+        ``{"status", "practices", "verified", "rejected", "failed_parts", "truncated"}``.
+        ``status`` is ``"failed"`` when no part got a usable reply; ``failed_parts`` counts
+        the parts without one, so a partial result is visible; ``truncated`` is True when
+        the policy was longer than the parts read.
+
+    Raises:
+        Whatever ``complete`` raises: the analysis passes only refusals through (such as
+        the HTTP API's budget check) and turns model errors into ``None``.
     """
     parts = _parts(text)
 
@@ -245,8 +295,7 @@ def extract_flows(
                 cache.set_flows(key, reply)
         return parse_flows(reply, part, site_url)
 
-    with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(parts)))) as pool:
-        outcomes = list(pool.map(one, parts))
+    outcomes = _run_daemon(one, parts, max_workers)
     practices: list[dict[str, Any]] = []
     seen: set[str] = set()
     rejected = 0
@@ -266,6 +315,7 @@ def extract_flows(
         "practices": practices,
         "verified": len(practices),
         "rejected": rejected,
+        "failed_parts": sum(o is None for o in outcomes),
         "truncated": len(text)
         > (len(parts) - 1) * (PART_SIZE - PART_OVERLAP) + PART_SIZE,
     }
