@@ -14,6 +14,7 @@ import {
   flowsParts,
   parseFlows,
   readingTime,
+  salvageReply,
   isDocumentLike,
   namesDocument,
   rankCandidates,
@@ -171,7 +172,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const TRUNCATED = Symbol("truncated");
 
 /** One chat completion as a JSON object, TRUNCATED, or null for an unusable reply. Throws on configuration errors. */
-export async function callModel(settings, system, user, shared, fetchImpl = fetch, wait = sleep) {
+/** A reply cut off at the token limit, with its text, for callers that ask for it (partial: true). */
+export class CutOff {
+  constructor(text) {
+    this.text = text;
+  }
+}
+
+export async function callModel(settings, system, user, shared, fetchImpl = fetch, wait = sleep, { partial = false } = {}) {
   for (let attempt = 0; ; attempt++) {
     const resp = await fetchImpl(`${settings.llmBase}/chat/completions`, {
       method: "POST",
@@ -195,7 +203,7 @@ export async function callModel(settings, system, user, shared, fetchImpl = fetc
     const choice = (await resp.json())?.choices?.[0];
     if (!choice) return null;
     // A reply cut off at the token limit is not valid JSON.
-    if (choice.finish_reason === "length") return TRUNCATED;
+    if (choice.finish_reason === "length") return partial ? new CutOff(choice.message?.content ?? "") : TRUNCATED;
     try {
       const parsed = JSON.parse(choice.message?.content ?? "");
       return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
@@ -244,8 +252,10 @@ async function extractFlowsDirect(text, site, settings, deps, storedReplies) {
       parts.map(async (part) => {
         try {
           const prompt = buildFlowsPrompt(part, shared);
-          const reply = await callModel(settings, shared.flows.system, prompt, shared, deps.fetch, deps.sleep);
-          return reply && reply !== TRUNCATED && Array.isArray(reply.practices) ? reply : null;
+          const reply = await callModel(settings, shared.flows.system, prompt, shared, deps.fetch, deps.sleep, { partial: true });
+          // Small models can loop on one entry until the limit; the entries before it still count.
+          const usable = reply instanceof CutOff ? salvageReply(reply.text) : reply;
+          return usable && Array.isArray(usable.practices) ? usable : null;
         } catch {
           return null;
         }
@@ -253,8 +263,10 @@ async function extractFlowsDirect(text, site, settings, deps, storedReplies) {
     );
   }
   const own = serviceName(site, shared);
-  const outcomes = replies.map((reply, i) => (reply ? parseFlows(reply, parts[i], own, shared) : null));
-  return { flows: summarizeFlows(outcomes, text, shared), replies: replies.every(Boolean) ? replies : null };
+  const outcomes = replies.map((reply, i) => (reply ? [parseFlows(reply, parts[i], own, shared), Boolean(reply.cut_off)] : null));
+  // A reply recovered from a cut-off one is not stored: a higher token limit may finish it.
+  const storable = replies.every((r) => r && !r.cut_off);
+  return { flows: summarizeFlows(outcomes, text, shared), replies: storable ? replies : null };
 }
 
 export async function analyzeDirect(site, docType, settings, deps) {

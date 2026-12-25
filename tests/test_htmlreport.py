@@ -177,3 +177,8 @@ def test_every_quote_in_a_row_shows_the_claims_it_backs():
     assert "<details>" in row and row.index("<details>") < row.index("Four.")
     assert "Legal obligations, Law enforcement and authorities" in row[row.index("Four.") :]
     assert "1 practice(s) left out: the model listed nearly every category" in page
+
+
+def test_a_cut_off_extraction_is_noted():
+    cut = {"status": "ok", "practices": [], "verified": 0, "rejected": 0, "failed_parts": 0, "cut_parts": 1, "truncated": False}
+    assert "output limit, so this list may be incomplete" in render_html("https://example.com", {"privacy": _report(data_flows=cut)})

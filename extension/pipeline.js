@@ -632,7 +632,52 @@ export function parseFlows(reply, source, ownName, shared) {
   return [practices, rejected, unclear];
 }
 
-/** The data_flows report from each part's parseFlows outcome (null for a part without a reply). */
+const PRACTICES_START = /"practices"\s*:\s*\[/;
+
+function objectEnd(text, start) {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === "{" || c === "[") depth += 1;
+    else if (c === "}" || c === "]") {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return null;
+}
+
+/** The complete practices of a reply cut off at the token limit (clause.flows.salvage_reply). */
+export function salvageReply(text) {
+  const match = typeof text === "string" ? PRACTICES_START.exec(text) : null;
+  if (!match) return null;
+  const items = [];
+  let i = match.index + match[0].length;
+  for (;;) {
+    while (i < text.length && " \t\n\r,".includes(text[i])) i += 1;
+    const end = i < text.length && text[i] === "{" ? objectEnd(text, i) : null;
+    if (end === null) break;
+    try {
+      items.push(JSON.parse(text.slice(i, end)));
+    } catch {
+      break;
+    }
+    i = end;
+  }
+  return items.length ? { practices: items, cut_off: true } : null;
+}
+
+/**
+ * The data_flows report from each part's outcome: [parseFlows result, cut off] or null for a part
+ * without a reply.
+ */
 export function summarizeFlows(outcomes, text, shared) {
   const { part_size: size, part_overlap: overlap } = shared.flows;
   const practices = [];
@@ -641,7 +686,7 @@ export function summarizeFlows(outcomes, text, shared) {
   let unclear = 0;
   for (const outcome of outcomes) {
     if (!outcome) continue;
-    const [found, dropped, copiedCount] = outcome;
+    const [[found, dropped, copiedCount]] = outcome;
     rejected += dropped;
     unclear += copiedCount;
     for (const practice of found) {
@@ -660,6 +705,7 @@ export function summarizeFlows(outcomes, text, shared) {
     rejected,
     unclear,
     failed_parts: outcomes.filter((o) => !o).length,
+    cut_parts: outcomes.filter((o) => o && o[1]).length,
     truncated: codePoints(String(text ?? "")) > (outcomes.length - 1) * (size - overlap) + size,
   };
 }

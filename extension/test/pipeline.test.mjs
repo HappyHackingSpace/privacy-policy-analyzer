@@ -14,6 +14,7 @@ import {
   checkAnswer,
   checkReply,
   flowsParts,
+  salvageReply,
   isDocumentLike,
   isVerbatim,
   letterGrade,
@@ -256,9 +257,12 @@ test("data practices match the Python extraction", () => {
     const text = "\u{1F600}" + "x".repeat(Math.max(n - 1, 0));
     assert.deepEqual(flowsParts(text, shared).map((p) => [...p].length), lengths, String(n));
   }
+  for (const [text, expected] of flows.salvage) assert.deepEqual(salvageReply(text), expected, String(text));
   for (const [replies, text, site, expected] of flows.extract) {
     const parts = flowsParts(text, shared);
-    const outcomes = parts.map((part, i) => (replies[i] ? parseFlows(replies[i], part, serviceName(site, shared), shared) : null));
+    const outcomes = parts.map((part, i) =>
+      replies[i] ? [parseFlows(replies[i], part, serviceName(site, shared), shared), Boolean(replies[i].cut_off)] : null,
+    );
     assert.deepEqual(summarizeFlows(outcomes, text, shared), expected);
   }
 });

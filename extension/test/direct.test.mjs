@@ -424,3 +424,16 @@ test("stored replies cover the extraction too, and turning it on later adds only
   assert.deepEqual(third.calls, []);
   assert.deepEqual(again.report.data_flows.practices, [practice]);
 });
+
+test("a cut-off extraction keeps the complete practices and is not stored", async () => {
+  const looped = `{"practices": [${JSON.stringify(practice)}, ${JSON.stringify(practice).slice(0, 40)}`;
+  const cache = memoryStore();
+  const first = modelByPrompt({ flows: { finish_reason: "length", message: { content: looped } } });
+  const { report } = await analyzeDirect("https://www.example.com", "privacy", { ...settings, flows: true }, { shared, loadPage, fetch: first.fetchImpl, cache });
+  assert.deepEqual(report.data_flows.practices, [practice]);
+  assert.equal(report.data_flows.cut_parts, 1);
+  const stored = [...cache.map.values()][0];
+  assert.equal(stored.flows, undefined);
+  // Scoring itself still treats a cut-off reply as unusable.
+  assert.equal(await callModel(settings, "s", "u", shared, modelReplying(reply({ a: 1 }, "length")).fetchImpl), TRUNCATED);
+});
