@@ -21,6 +21,8 @@ class _Resp(SimpleNamespace):
         (403, 200, True, True),  # help.netflix.com refuses HEAD but serves GET
         (405, 200, True, True),
         (403, 403, False, True),
+        (520, 200, True, True),  # n11.com: its CDN fails HEAD on policy pages, GET works
+        (503, 503, False, True),
     ],
 )
 def test_head_ok_falls_back_to_get_when_head_is_refused(monkeypatch, head_status, get_status, expected, get_called):

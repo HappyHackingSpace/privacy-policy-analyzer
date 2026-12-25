@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- The existence check also confirms with GET when a server fails HEAD with a 5xx error, so n11.com's privacy
+  policy and terms (HEAD answers 520) are found.
 - Discovery reads a site's sitemaps three at a time and ranks their matches together, with help, blog and news
   pages after the rest, so canva.com resolves to its policies instead of a help article about policy updates.
 - Among equally good sitemap matches the shorter path wins, so adobe.com resolves to its privacy policy rather

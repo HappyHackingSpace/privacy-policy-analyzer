@@ -165,10 +165,10 @@ def _head_ok(url: str, timeout: int = 3) -> bool:
             headers=_DEFAULT_HEADERS,
         )
         ok = _exists(r.status_code) and not _redirected_to_error(r)
-        # Some servers and CDNs refuse HEAD but serve GET (help.netflix.com: 403), or redirect
-        # HEAD alone to an error page (airbnb.com's /terms, served to GET as a help article).
-        # A page missing outright (a 404 with no redirect) costs no second request.
-        if r.status_code in _HEAD_REFUSED or (getattr(r, "history", None) and not ok):
+        # Some servers and CDNs refuse HEAD but serve GET (help.netflix.com: 403), fail on it
+        # (n11.com: 520), or redirect HEAD alone to an error page (airbnb.com's /terms, served to
+        # GET as a help article). A page missing outright (a 404 with no redirect) costs no second request.
+        if r.status_code in _HEAD_REFUSED or r.status_code >= 500 or (getattr(r, "history", None) and not ok):
             # Stream so only the headers are read.
             with _session.get(
                 url, timeout=timeout, allow_redirects=True, headers=_DEFAULT_HEADERS, stream=True
