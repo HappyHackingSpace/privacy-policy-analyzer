@@ -32,8 +32,8 @@ computer except the requests for the site's public pages.
 - Direct-mode settings, including the API key, in the browser's local extension storage only. They are
   not synced to other devices.
 
-- In direct mode, the model's replies for each analyzed document (scores, short rationales, and the
-  quotes behind them) in local extension storage, under a hash of the document text, so a document
+- In direct mode, the model's replies for each analyzed document (scores, short rationales, the
+  quotes behind them, and, when turned on, the listed data practices) in local extension storage, under a hash of the document text, so a document
   that has not changed is not sent to the model again. No site address, document address, or full
   policy text is stored, though the quotes can show which policy they came from. Only the 50 most
   recently stored are kept, and **Forget stored results** in the options deletes them.
