@@ -8,6 +8,11 @@ scrolled to that passage and highlighted (a URL text fragment). You can also ask
 "Do they sell my data?": the answer comes with the sentences behind it, checked against the document, or
 says the document does not answer it.
 
+With **List what data the privacy policy collects** turned on in the options, the privacy card also lists
+each kind of data the policy names, what it is used for, and who receives it (companies by name when the
+policy names them), each with its verified sentence, like `clause --flows`. It costs one more model call per
+privacy policy, run while the policy is scored.
+
 It works in one of two modes, chosen in the options:
 
 - **Server**: the popup sends the current site to a running `clause serve`, which does the work.
@@ -55,8 +60,8 @@ site's domain (and its subdomains, where policies often live).
 ## Develop
 
 - `pipeline.js`: the analysis rules in JavaScript (quote verification, rubric-echo filtering,
-  scoring, grade, prompts, chunking, link ranking).
-- `shared.json`: prompts, weights, red flags, named clauses, GDPR items, and discovery cues, generated from the
+  scoring, grade, prompts, chunking, link ranking, data practices).
+- `shared.json`: prompts, weights, red flags, named clauses, GDPR items, data-practice keys, and discovery cues, generated from the
   Python package. Regenerate after changing them: `uv run python scripts/export_extension_data.py`.
   `tests/test_extension_data.py` fails while it is stale.
 - `test/golden.json`: Python's outputs for fixed inputs (same script); `test/pipeline.test.mjs`

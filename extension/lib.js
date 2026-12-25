@@ -26,12 +26,14 @@ export function normalizeApiBase(value) {
   return parsed.origin;
 }
 
-export function analyzeUrl(apiBase, site, docType, { tosdr = false } = {}) {
+export function analyzeUrl(apiBase, site, docType, { tosdr = false, flows = false } = {}) {
   const url = new URL("/v1/analyze", apiBase);
   url.searchParams.set("url", site);
   url.searchParams.set("doc_type", docType);
   url.searchParams.set("report", "detailed");
   if (tosdr) url.searchParams.set("tosdr", "true");
+  // The API lists data practices for privacy policies only.
+  if (flows && docType === "privacy") url.searchParams.set("flows", "true");
   return url.toString();
 }
 
@@ -187,4 +189,39 @@ export function resultStore(area, limit = 50, now = Date.now) {
       await area.remove(Object.keys(await area.get(null)).filter(isResult));
     },
   };
+}
+
+/**
+ * Rows for a data_flows report, one per kind of data in the catalog's order: its label, the
+ * purposes and recipients (named companies included), and each quote with the claims it backs.
+ * ``tables`` is shared.flows (key -> label for data, purposes and recipients).
+ */
+export function flowRows(dataFlows, tables) {
+  const rows = new Map();
+  const label = (table, key) => table[key] ?? key;
+  for (const practice of dataFlows?.practices || []) {
+    const purposes = (practice.purposes || []).map((k) => label(tables.purposes, k));
+    const recipients = [...(practice.recipients || []).map((k) => label(tables.recipients, k)), ...(practice.named || [])];
+    for (const data of practice.data || []) {
+      if (!rows.has(data)) rows.set(data, { purposes: new Set(), recipients: new Set(), quotes: new Map() });
+      const row = rows.get(data);
+      for (const p of purposes) row.purposes.add(p);
+      for (const r of recipients) row.recipients.add(r);
+      if (practice.quote) {
+        const claims = row.quotes.get(practice.quote) || new Set();
+        for (const c of [...purposes, ...recipients]) claims.add(c);
+        row.quotes.set(practice.quote, claims);
+      }
+    }
+  }
+  const order = Object.keys(tables.data);
+  const rank = (key) => (order.includes(key) ? order.indexOf(key) : order.length);
+  return [...rows.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([key, row]) => ({
+      label: label(tables.data, key),
+      purposes: [...row.purposes],
+      recipients: [...row.recipients],
+      quotes: [...row.quotes.entries()].map(([quote, claims]) => ({ quote, claims: [...claims] })),
+    }));
 }

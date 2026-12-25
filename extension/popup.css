@@ -37,3 +37,9 @@ footer { display: flex; justify-content: space-between; align-items: center; mar
 footer a { color: var(--sub); }
 .label-section { margin: 6px 0 0; }
 .label-section p { margin: 2px 0 0; }
+.flows { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.flows h3 { font-size: 12px; font-weight: 500; color: var(--quiet); margin: 0 0 4px; }
+.flow { margin: 4px 0 0; }
+.flow summary { cursor: pointer; }
+.flow strong { font-weight: 500; }
+.flow .claims { font-size: 11px; margin: 2px 0 4px; }

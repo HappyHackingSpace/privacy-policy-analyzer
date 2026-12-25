@@ -17,7 +17,9 @@ const WS_RUN = new RegExp(`${PY_WS}+`, "g");
 const TRIM = new RegExp(`^${PY_WS}+|${PY_WS}+$`, "g");
 const BULLET = new RegExp(`(?:^|(?<=${PY_WS}))[-*\\u2022\\u00b7](?=${PY_WS})`, "g");
 const ELLIPSIS = new RegExp(`${PY_WS}*(?:\\.\\.\\.|\\u2026|\\[\\.\\.\\.\\]|\\[\\u2026\\])${PY_WS}*`);
-const EXCERPT_TAG = /<\s*\/?\s*excerpt\b/gi;
+// The whitespace after the slash is tried only when there is a slash: two adjacent \s* runs
+// around an optional "/" backtrack quadratically on "<" followed by many spaces.
+const EXCERPT_TAG = /<\s*(?:\/\s*)?excerpt\b/gi;
 // A page could contain "</excerpt>" to end the data block early and smuggle instructions after it.
 // Every match starts with its one "<", which is escaped.
 const defang = (text) => text.replace(EXCERPT_TAG, (m) => `&lt;${m.slice(1)}`);
@@ -552,4 +554,112 @@ export function readingTime(text, shared) {
   const { words_per_minute: wpm, space } = shared.reading;
   const words = String(text ?? "").split(new RegExp(space, "u")).filter(Boolean).length;
   return { words, minutes: words ? Math.max(1, Math.floor(words / wpm + 0.5)) : 0 };
+}
+
+// --- Data practices (clause.flows): what a privacy policy collects, why, and who receives it ---
+
+const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** The extraction prompt for one part of a policy. */
+export function buildFlowsPrompt(text, shared) {
+  // split/join, not replace: a policy containing "$&" must not expand into the template.
+  return shared.flows.prompt.split("{policy}").join(defang(String(text ?? "")));
+}
+
+/** The parts a policy is read in, sliced by code point as Python slices. */
+export function flowsParts(text, shared) {
+  const { part_size: size, part_overlap: overlap, max_parts: maxParts } = shared.flows;
+  const chars = [...String(text ?? "")];
+  if (chars.length <= size) return [chars.join("")];
+  const parts = [];
+  // Stop at the part that reaches the end; a tail inside its overlap would be a wasted call.
+  for (let i = 0; i < Math.max(chars.length - overlap, 1) && parts.length < maxParts; i += size - overlap) {
+    parts.push(chars.slice(i, i + size).join(""));
+  }
+  return parts;
+}
+
+function keysIn(value, table) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((v) => typeof v === "string"))].filter((k) => Object.hasOwn(table, k));
+}
+
+// Small models copy most of the prompt's key list, in its order; no sentence states that much.
+function copied(keys, table) {
+  const order = Object.keys(table);
+  const inOrder = order.filter((k) => keys.includes(k)).every((k, i) => k === keys[i]);
+  return inOrder && keys.length * 3 > order.length * 2;
+}
+
+/**
+ * Valid practices from one reply, the count dropped for an unverified quote, and the count
+ * dropped as a copied key list. ``ownName`` is the site's own name (serviceName in direct.js).
+ */
+export function parseFlows(reply, source, ownName, shared) {
+  const items = isPlainObject(reply) ? reply.practices : null;
+  if (!Array.isArray(items)) return [[], 0, 0];
+  const { data: DATA, purposes: PURPOSES, recipients: RECIPIENTS } = shared.flows;
+  const folded = normalize(source);
+  const practices = [];
+  let rejected = 0;
+  let unclear = 0;
+  for (const item of items.slice(0, shared.flows.max_practices)) {
+    if (!isPlainObject(item)) continue;
+    const data = keysIn(item.data, DATA);
+    const purposes = keysIn(item.purposes, PURPOSES);
+    let recipients = keysIn(item.recipients, RECIPIENTS);
+    const quote = item.quote;
+    if (!data.length || typeof quote !== "string") continue;
+    if (copied(data, DATA) || copied(purposes, PURPOSES) || copied(recipients, RECIPIENTS)) {
+      unclear += 1;
+      continue;
+    }
+    if (!isVerbatim(quote, source, shared.min_quote_chars)) {
+      rejected += 1;
+      continue;
+    }
+    const names = Array.isArray(item.named) ? item.named : [];
+    const named = [...new Set(names.filter((n) => typeof n === "string").map((n) => n.replace(TRIM, "")))].filter(
+      (n) =>
+        codePoints(n) > 1 &&
+        codePoints(n) <= shared.flows.max_name &&
+        folded.includes(normalize(n)) &&
+        !(ownName && normalize(n).split(" ")[0] === ownName),
+    );
+    if (named.length && !recipients.length) recipients = ["other_third_parties"];
+    practices.push({ data, purposes, recipients, named, quote: quote.replace(TRIM, "") });
+  }
+  return [practices, rejected, unclear];
+}
+
+/** The data_flows report from each part's parseFlows outcome (null for a part without a reply). */
+export function summarizeFlows(outcomes, text, shared) {
+  const { part_size: size, part_overlap: overlap } = shared.flows;
+  const practices = [];
+  const seen = new Set();
+  let rejected = 0;
+  let unclear = 0;
+  for (const outcome of outcomes) {
+    if (!outcome) continue;
+    const [found, dropped, copiedCount] = outcome;
+    rejected += dropped;
+    unclear += copiedCount;
+    for (const practice of found) {
+      // The overlap between parts can yield the same statement twice.
+      const mark = normalize(practice.quote);
+      if (!seen.has(mark)) {
+        seen.add(mark);
+        practices.push(practice);
+      }
+    }
+  }
+  return {
+    status: outcomes.some(Boolean) ? "ok" : "failed",
+    practices,
+    verified: practices.length,
+    rejected,
+    unclear,
+    failed_parts: outcomes.filter((o) => !o).length,
+    truncated: codePoints(String(text ?? "")) > (outcomes.length - 1) * (size - overlap) + size,
+  };
 }

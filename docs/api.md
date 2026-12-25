@@ -835,7 +835,8 @@ extension origins only. Selenium is not used by the server.
 [`extension/`](https://github.com/HappyHackingSpace/clause/tree/main/extension) is a
 Manifest V3 extension for Chrome, Edge, Brave, and Firefox. Its popup shows both grades for the site in
 the current tab, the weakest categories with their verified quotes (each links to its passage), and
-GDPR disclosure coverage, and it answers one question at a time like `clause ask`. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
+GDPR disclosure coverage, and it answers one question at a time like `clause ask`. An option adds the privacy
+policy's data practices, like `--flows`. In server mode it asks the HTTP API, which adds change tracking and the ToS;DR
 grade; in direct mode it runs the analysis itself against your OpenAI-compatible endpoint, using
 prompts and rules exported from this package (`scripts/export_extension_data.py`) and tested against
 Python's outputs. It never reads the page you are on and analyzes only on click. See its README.

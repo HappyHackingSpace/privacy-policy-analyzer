@@ -20,6 +20,7 @@ async function load() {
   $("llm-base").value = settings.llmBase;
   $("model").value = settings.model;
   $("api-key").value = settings.apiKey;
+  $("flows").checked = Boolean(settings.flows);
   document.querySelector(`input[name=mode][value=${settings.mode}]`).checked = true;
   showFields();
 }
@@ -34,7 +35,13 @@ function save() {
     status.textContent = err.message;
     return;
   }
-  const settings = { mode: mode(), llmBase, model: $("model").value.trim() || DEFAULT_DIRECT.model, apiKey: $("api-key").value.trim() };
+  const settings = {
+    mode: mode(),
+    llmBase,
+    model: $("model").value.trim() || DEFAULT_DIRECT.model,
+    apiKey: $("api-key").value.trim(),
+    flows: $("flows").checked,
+  };
   const origin = settings.mode === "direct" ? new URL(llmBase).origin : base;
   // Called straight from the click: browsers only show permission prompts for user gestures.
   ext.permissions.request({ origins: [`${origin}/*`] }).then(async (granted) => {

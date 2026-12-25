@@ -349,3 +349,78 @@ test("a page that redirects to an error page is not the document, as in fetching
   }));
   assert.equal(terms.url, "https://e.com/terms-of-use");
 });
+
+// Answers by which prompt it gets, since scoring and the extraction run at the same time.
+function modelByPrompt({ flows = reply({ practices: [] }), scores = reply({ scores: { retention_and_deletion: 7 } }) } = {}) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const system = JSON.parse(init.body).messages[0].content;
+    const isFlows = system === shared.flows.system;
+    calls.push(isFlows ? "flows" : "score");
+    const body = isFlows ? flows : scores;
+    if (typeof body === "number") return new Response("{}", { status: body });
+    return new Response(JSON.stringify({ choices: [body] }), { status: 200 });
+  };
+  return { calls, fetchImpl };
+}
+
+function memoryStore() {
+  const map = new Map();
+  return { map, get: async (k) => map.get(k), set: async (k, v) => map.set(k, v) };
+}
+
+const EMAIL = "We collect your email address and name when you sign up.";
+const practice = { data: ["contact", "identifiers"], purposes: ["service"], recipients: [], named: [], quote: EMAIL };
+
+test("analyzeDirect lists data practices only when asked, and only for privacy policies", async () => {
+  const withFlows = { ...settings, flows: true };
+  const model = modelByPrompt({ flows: reply({ practices: [practice, { ...practice, quote: "We sell everything." }] }) });
+  const { report } = await analyzeDirect("https://www.example.com", "privacy", withFlows, { shared, loadPage, fetch: model.fetchImpl });
+  assert.deepEqual(report.data_flows.practices, [practice]);
+  assert.equal(report.data_flows.rejected, 1);
+  assert.equal(report.grade !== undefined, true);
+  const sent = model.calls.filter((c) => c === "flows").length;
+  assert.equal(sent, 1);
+
+  const off = modelByPrompt();
+  const plain = await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: off.fetchImpl });
+  assert.equal(plain.report.data_flows, undefined);
+  assert.ok(!off.calls.includes("flows"));
+
+  const termsPages = { ...pages, "https://www.example.com/terms": { url: "https://www.example.com/terms", text: POLICY, links: [] } };
+  const terms = modelByPrompt();
+  const t = await analyzeDirect("https://www.example.com", "terms", withFlows, { shared, loadPage: async (u) => termsPages[u] ?? null, fetch: terms.fetchImpl });
+  assert.equal(t.report.data_flows, undefined);
+  assert.ok(!terms.calls.includes("flows"));
+});
+
+test("a failing extraction keeps the scores and says so", async () => {
+  const model = modelByPrompt({ flows: 500 });
+  const { report, error } = await analyzeDirect("https://www.example.com", "privacy", { ...settings, flows: true }, {
+    shared,
+    loadPage,
+    fetch: model.fetchImpl,
+    sleep: async () => {},
+  });
+  assert.equal(error, undefined);
+  assert.equal(report.data_flows.status, "failed");
+  assert.equal(report.data_flows.failed_parts, 1);
+  assert.ok(report.category_scores.retention_and_deletion);
+});
+
+test("stored replies cover the extraction too, and turning it on later adds only its call", async () => {
+  const cache = memoryStore();
+  const first = modelByPrompt();
+  await analyzeDirect("https://www.example.com", "privacy", settings, { shared, loadPage, fetch: first.fetchImpl, cache });
+  assert.deepEqual(first.calls, ["score"]);
+
+  const second = modelByPrompt({ flows: reply({ practices: [practice] }) });
+  const on = await analyzeDirect("https://www.example.com", "privacy", { ...settings, flows: true }, { shared, loadPage, fetch: second.fetchImpl, cache });
+  assert.deepEqual(second.calls, ["flows"]);
+  assert.deepEqual(on.report.data_flows.practices, [practice]);
+
+  const third = modelByPrompt();
+  const again = await analyzeDirect("https://www.example.com", "privacy", { ...settings, flows: true }, { shared, loadPage, fetch: third.fetchImpl, cache });
+  assert.deepEqual(third.calls, []);
+  assert.deepEqual(again.report.data_flows.practices, [practice]);
+});

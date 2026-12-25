@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- The browser extension can list a privacy policy's data practices too (an option, in both modes), as
+  `--flows` does.
 - `--flows` (and `flows` in the library, HTTP API and MCP tool) lists a privacy policy's data practices:
   what it collects, what for, and who receives it, each with a verified quote, as JSON and as a table in
   the HTML report.
@@ -83,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- The extension's excerpt-tag check no longer backtracks on a long run of spaces after a `<` (most of a
+  second for 10,000 spaces), as the Python one was fixed to.
 - A page with a long run of spaces after a `<` no longer stalls building the prompt: the excerpt-tag check
   backtracked quadratically (13 seconds for 40,000 spaces).
 - The HTML report marks translated rationales and red flags with their language (`lang`), so screen

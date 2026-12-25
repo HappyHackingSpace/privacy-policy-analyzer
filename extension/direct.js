@@ -5,11 +5,14 @@
 
 import {
   buildAskPrompt,
+  buildFlowsPrompt,
   buildReport,
   buildSearchPrompt,
   buildUserPrompt,
   capChunks,
   checkAnswer,
+  flowsParts,
+  parseFlows,
   readingTime,
   isDocumentLike,
   namesDocument,
@@ -19,10 +22,11 @@ import {
   readsLike,
   searchQuestion,
   splitIntoChunks,
+  summarizeFlows,
   urlPriority,
 } from "./pipeline.js";
 
-export const DEFAULT_DIRECT = { mode: "server", llmBase: "https://api.openai.com/v1", model: "gpt-4o-mini", apiKey: "" };
+export const DEFAULT_DIRECT = { mode: "server", llmBase: "https://api.openai.com/v1", model: "gpt-4o-mini", apiKey: "", flows: false };
 // How many candidate pages to try before giving up, and parallel model calls.
 const MAX_PAGES = 8;
 const CONCURRENCY = 3;
@@ -44,6 +48,18 @@ export function registrableDomain(host, shared) {
     return labels.slice(-3).join(".");
   }
   return labels.slice(-2).join(".");
+}
+
+/** The site's own name as policies spell it in companies' names (clause.flows._service_name). */
+export function serviceName(site, shared) {
+  let host;
+  try {
+    host = new URL(site).hostname;
+  } catch {
+    return null;
+  }
+  const label = host ? registrableDomain(host, shared).split(".")[0] : "";
+  return [...label].length >= 3 ? label : null;
 }
 
 /** Host permissions direct mode needs: the site's domain and subdomains, plus the model endpoint. */
@@ -214,6 +230,33 @@ async function mapLimited(items, limit, fn) {
  * shape, or {error} with a message for the user.
  * deps: {shared, loadPage(url) -> {url, text, links} | null, fetch, onProgress(text)}.
  */
+/**
+ * The policy's data practices (clause.flows.extract_flows): one model call per part, with
+ * stored replies reused. Never throws: a failing call makes its part count as failed, and the
+ * replies come back for storing only when every part got one.
+ */
+async function extractFlowsDirect(text, site, settings, deps, storedReplies) {
+  const { shared } = deps;
+  const parts = flowsParts(text, shared);
+  let replies = Array.isArray(storedReplies) && storedReplies.length === parts.length ? storedReplies : null;
+  if (!replies) {
+    replies = await Promise.all(
+      parts.map(async (part) => {
+        try {
+          const prompt = buildFlowsPrompt(part, shared);
+          const reply = await callModel(settings, shared.flows.system, prompt, shared, deps.fetch, deps.sleep);
+          return reply && reply !== TRUNCATED && Array.isArray(reply.practices) ? reply : null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+  }
+  const own = serviceName(site, shared);
+  const outcomes = replies.map((reply, i) => (reply ? parseFlows(reply, parts[i], own, shared) : null));
+  return { flows: summarizeFlows(outcomes, text, shared), replies: replies.every(Boolean) ? replies : null };
+}
+
 export async function analyzeDirect(site, docType, settings, deps) {
   const { shared, loadPage, onProgress = () => {} } = deps;
   const profile = shared.discovery[docType];
@@ -224,6 +267,9 @@ export async function analyzeDirect(site, docType, settings, deps) {
   // Like the Python cache, only the model's replies are stored: the report is rebuilt
   // from them, so it carries this site's document URL and today's checks.
   const stored = key && (await deps.cache.get(key));
+  // Runs while the chunks are scored, as in Python; it never rejects.
+  const flowsJob =
+    docType === "privacy" && settings.flows ? extractFlowsDirect(doc.text, site, settings, deps, stored?.flows) : null;
   const { chunk_size, chunk_overlap, max_chunks } = shared.analysis;
   const chunks = capChunks(splitIntoChunks(doc.text, chunk_size, chunk_overlap), max_chunks);
   let done = 0;
@@ -260,8 +306,14 @@ export async function analyzeDirect(site, docType, settings, deps) {
     reading: readingTime(doc.text, shared),
     cached: Boolean(stored),
   };
+  const extracted = flowsJob && (await flowsJob);
+  if (extracted) report.data_flows = extracted.flows;
   // Only complete runs are stored: a partial one would pin a degraded score.
-  if (key && !stored && valid.length === chunks.length) await deps.cache.set(key, { replies: valid });
+  const complete = valid.length === chunks.length;
+  const newFlows = extracted?.replies && extracted.replies !== stored?.flows ? extracted.replies : null;
+  if (key && complete && (!stored || newFlows)) {
+    await deps.cache.set(key, { replies: valid, ...((newFlows ?? stored?.flows) ? { flows: newFlows ?? stored.flows } : {}) });
+  }
   return { report };
 }
 
