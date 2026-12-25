@@ -41,6 +41,7 @@ h2 { font-size:18px; font-weight:500; letter-spacing:-.02em; margin:0; display:f
 h3 { font-size:13px; font-weight:500; color:var(--quiet); margin:24px 0 8px; }
 a { color:inherit; text-underline-offset:2px; }
 .muted { color:var(--quiet); font-size:13px; }
+.claims { margin:2px 0 6px calc(1.2em + 11px); } details summary { cursor:pointer; margin-top:4px; }
 section.doc { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:20px; }
 /* Grades read as state (A-B ok, C wait, D-E alert); the letter is always shown, and dark ink passes AA on each. */
 .grade { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:100px;
@@ -122,19 +123,27 @@ def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
             row["purposes"].update(dict.fromkeys(practice.get("purposes") or []))
             row["recipients"].update(dict.fromkeys(practice.get("recipients") or []))
             row["recipients"].update(dict.fromkeys(practice.get("named") or []))
-            # Every practice in the row keeps its quote: each purpose and recipient needs its source.
+            # Each quote keeps the claims it backs, so every purpose and recipient shows its source.
             if practice.get("quote"):
-                row["quotes"][practice["quote"]] = None
+                claims = row["quotes"].setdefault(practice["quote"], {})
+                claims.update(dict.fromkeys(PURPOSES.get(k, k) for k in practice.get("purposes") or []))
+                claims.update(dict.fromkeys(RECIPIENTS.get(k, k) for k in practice.get("recipients") or []))
+                claims.update(dict.fromkeys(practice.get("named") or []))
 
     def names(keys: dict[str, None], table: dict[str, str], empty: str) -> str:
         shown = [table.get(k, k) for k in keys]
         return escape(", ".join(shown)) if shown else f'<span class="muted">{empty}</span>'
 
     def quotes(row: dict[str, Any]) -> str:
-        shown = list(row["quotes"])
-        more = len(shown) - _QUOTES_PER_ROW
-        extra = f'<div class="muted">and {more} more in the JSON report</div>' if more > 0 else ""
-        return "".join(_quote(url, q) for q in shown[:_QUOTES_PER_ROW]) + extra
+        items = [
+            _quote(url, q) + (f'<div class="muted claims">{escape(", ".join(claims))}</div>' if claims else "")
+            for q, claims in row["quotes"].items()
+        ]
+        shown, rest = items[:_QUOTES_PER_ROW], items[_QUOTES_PER_ROW:]
+        if rest:
+            # <details> needs no script, which the report must stay without.
+            shown.append(f"<details><summary class=\"muted\">{len(rest)} more</summary>{''.join(rest)}</details>")
+        return "".join(shown)
 
     order = list(DATA)
     body = "".join(
@@ -150,6 +159,11 @@ def _flows_section(url: str | None, flows: dict[str, Any]) -> str:
         notes.append(f"{int(flows['failed_parts'])} part(s) of the policy got no usable reply, so this list may be incomplete.")
     if flows.get("rejected"):
         notes.append(f"{int(flows['rejected'])} practice(s) left out: their quotes were not found in the text.")
+    if flows.get("unclear"):
+        notes.append(
+            f"{int(flows['unclear'])} practice(s) left out: the model listed nearly every category, "
+            "so its reading of the sentence is unclear."
+        )
     if flows.get("truncated"):
         notes.append("The policy is longer than the part read for this list.")
     if not rows and not notes:

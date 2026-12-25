@@ -64,7 +64,7 @@ flags and recommendations with one more model call after scoring, and adds
 per 40,000 characters (at most four), and adds `data_flows` to the detailed report:
 
 ```json
-{"status": "ok", "verified": 1, "rejected": 0, "failed_parts": 0, "truncated": false,
+{"status": "ok", "verified": 1, "rejected": 0, "unclear": 0, "failed_parts": 0, "truncated": false,
  "practices": [{"data": ["location"], "purposes": ["advertising"], "recipients": ["advertisers"],
                 "named": ["Acme Ads"], "quote": "We share your precise location with Acme Ads ..."}]}
 ```
@@ -72,7 +72,8 @@ per 40,000 characters (at most four), and adds `data_flows` to the detailed repo
 The keys come from fixed lists adapted from OPP-115, `clause.flows.DATA`, `PURPOSES` and `RECIPIENTS`, which
 map each key to a label. Empty `recipients` means the data stays with the service. A practice is kept only when
 its quote is found in the policy (`rejected` counts the others), and a company in `named` only when its name
-appears in the policy. `status` is `failed` when no reply was usable, and `failed_parts` counts the parts of a
+appears in the policy. `unclear` counts practices left out because the model listed nearly every key in the
+prompt's order, which small models do instead of reading the sentence. `status` is `failed` when no reply was usable, and `failed_parts` counts the parts of a
 long policy without one; a failed extraction never fails the analysis. `truncated` says the policy was longer
 than the parts read. Terms of service get no `data_flows`.
 

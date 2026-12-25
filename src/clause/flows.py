@@ -157,8 +157,9 @@ def _service_name(site_url: str | None) -> str | None:
 
 def parse_flows(
     reply: Any, source: str, site_url: str | None = None
-) -> tuple[list[dict[str, Any]], int]:
-    """Valid practices from one reply, and how many were dropped for an unverified quote.
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Valid practices from one reply, the count dropped for an unverified quote, and the
+    count dropped as a copied key list.
 
     Unknown category keys are dropped; a practice left with no data category is
     malformed rather than unverified, so it is not counted as rejected. A name whose
@@ -168,10 +169,11 @@ def parse_flows(
     own = _service_name(site_url)
     items = reply.get("practices") if isinstance(reply, dict) else None
     if not isinstance(items, list):
-        return [], 0
+        return [], 0, 0
     folded = normalize(source)
     practices: list[dict[str, Any]] = []
     rejected = 0
+    unclear = 0
     for item in items[:MAX_PRACTICES]:
         if not isinstance(item, dict):
             continue
@@ -186,6 +188,7 @@ def parse_flows(
             or _copied(purposes, PURPOSES)
             or _copied(recipients, RECIPIENTS)
         ):
+            unclear += 1
             continue
         if not is_verbatim(quote, source):
             rejected += 1
@@ -209,7 +212,7 @@ def parse_flows(
                 "quote": quote.strip(),
             }
         )
-    return practices, rejected
+    return practices, rejected, unclear
 
 
 def _parts(text: str) -> list[str]:
@@ -271,7 +274,9 @@ def extract_flows(
     """Extract the policy's data practices; ``site_url`` tells the service's own name apart.
 
     Returns:
-        ``{"status", "practices", "verified", "rejected", "failed_parts", "truncated"}``.
+        ``{"status", "practices", "verified", "rejected", "unclear", "failed_parts", "truncated"}``.
+        ``unclear`` counts practices dropped because the reply listed nearly every key
+        in the prompt's order, which reads as a copied list rather than the sentence.
         ``status`` is ``"failed"`` when no part got a usable reply; ``failed_parts`` counts
         the parts without one, so a partial result is visible; ``truncated`` is True when
         the policy was longer than the parts read.
@@ -282,7 +287,7 @@ def extract_flows(
     """
     parts = _parts(text)
 
-    def one(part: str) -> tuple[list[dict[str, Any]], int] | None:
+    def one(part: str) -> tuple[list[dict[str, Any]], int, int] | None:
         key = _cache_key(model, part)
         reply = cache.get_flows(key) if cache else None
         if reply is None:
@@ -298,12 +303,13 @@ def extract_flows(
     outcomes = _run_daemon(one, parts, max_workers)
     practices: list[dict[str, Any]] = []
     seen: set[str] = set()
-    rejected = 0
+    rejected = unclear = 0
     for outcome in outcomes:
         if outcome is None:
             continue
-        found, dropped = outcome
+        found, dropped, copied = outcome
         rejected += dropped
+        unclear += copied
         for practice in found:
             # The overlap between parts can yield the same statement twice.
             mark = normalize(practice["quote"])
@@ -315,6 +321,7 @@ def extract_flows(
         "practices": practices,
         "verified": len(practices),
         "rejected": rejected,
+        "unclear": unclear,
         "failed_parts": sum(o is None for o in outcomes),
         "truncated": len(text)
         > (len(parts) - 1) * (PART_SIZE - PART_OVERLAP) + PART_SIZE,

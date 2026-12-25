@@ -160,3 +160,20 @@ def test_extraction_notices_show_without_a_table():
     assert "2 practice(s) left out" in page and "longer than the part read" in page and "<th>Used for" not in page
     failed = {"status": "failed", "practices": [], "verified": 0, "rejected": 0, "failed_parts": 1, "truncated": False}
     assert "no usable list" in render_html("https://example.com", {"privacy": _report(data_flows=failed)})
+
+
+def test_every_quote_in_a_row_shows_the_claims_it_backs():
+    practices = [
+        {"data": ["contact"], "purposes": ["service"], "recipients": [], "named": [], "quote": "One."},
+        {"data": ["contact"], "purposes": ["marketing"], "recipients": [], "named": [], "quote": "Two."},
+        {"data": ["contact"], "purposes": [], "recipients": ["advertisers"], "named": ["Acme Ads"], "quote": "Three."},
+        {"data": ["contact"], "purposes": ["legal"], "recipients": ["authorities"], "named": [], "quote": "Four."},
+    ]
+    flows = {"status": "ok", "practices": practices, "verified": 4, "rejected": 0, "unclear": 1, "failed_parts": 0, "truncated": False}
+    page = render_html("https://example.com", {"privacy": _report(data_flows=flows)})
+    row = page[page.index("<strong>Contact details") : page.index("</tr>", page.index("<strong>Contact details"))]
+    assert "Advertisers and ad networks, Acme Ads" in row
+    # The fourth quote is still in the row, with the claims it backs, behind a details toggle.
+    assert "<details>" in row and row.index("<details>") < row.index("Four.")
+    assert "Legal obligations, Law enforcement and authorities" in row[row.index("Four.") :]
+    assert "1 practice(s) left out: the model listed nearly every category" in page

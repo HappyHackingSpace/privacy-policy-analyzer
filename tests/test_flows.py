@@ -30,7 +30,7 @@ def test_verified_practices_are_kept_and_invented_ones_counted():
     reply = {
         "practices": [_practice(), _practice(quote="We sell your location to brokers.")]
     }
-    practices, rejected = parse_flows(reply, POLICY)
+    practices, rejected, _ = parse_flows(reply, POLICY)
     assert practices == [
         {
             "data": ["location"],
@@ -55,7 +55,7 @@ def test_unknown_keys_and_unnamed_companies_are_dropped():
             "not a practice",
         ]
     }
-    practices, rejected = parse_flows(reply, POLICY)
+    practices, rejected, _ = parse_flows(reply, POLICY)
     assert [p["data"] for p in practices] == [["location"]]
     assert practices[0]["purposes"] == ["advertising"]
     # Globex is not in the policy, so the model made it up.
@@ -64,7 +64,7 @@ def test_unknown_keys_and_unnamed_companies_are_dropped():
 
 
 def test_a_named_recipient_without_a_category_counts_as_a_third_party():
-    practices, _ = parse_flows({"practices": [_practice(recipients=[])]}, POLICY)
+    practices, _, _ = parse_flows({"practices": [_practice(recipients=[])]}, POLICY)
     assert practices[0]["recipients"] == ["other_third_parties"]
 
 
@@ -80,13 +80,13 @@ def test_data_kept_by_the_service_has_no_recipients():
             )
         ]
     }
-    practices, _ = parse_flows(reply, POLICY)
+    practices, _, _ = parse_flows(reply, POLICY)
     assert practices[0]["recipients"] == []
 
 
 @pytest.mark.parametrize("reply", [None, [], {"practices": "x"}, {"other": []}])
 def test_a_malformed_reply_yields_nothing(reply):
-    assert parse_flows(reply, POLICY) == ([], 0)
+    assert parse_flows(reply, POLICY) == ([], 0, 0)
 
 
 def test_the_policy_cannot_close_the_excerpt_early():
@@ -112,6 +112,7 @@ def test_one_call_for_a_normal_policy_and_cached_afterwards(tmp_path):
             "practices": [_practice()],
             "verified": 1,
             "rejected": 0,
+            "unclear": 0,
             "failed_parts": 0,
             "truncated": False,
         }
@@ -241,12 +242,12 @@ def test_cli_flows_option(monkeypatch, tmp_path):
 
 def test_a_copied_key_list_drops_the_practice():
     everything = _practice(data=list(flows.DATA))
-    assert parse_flows({"practices": [everything]}, POLICY) == ([], 0)
+    assert parse_flows({"practices": [everything]}, POLICY) == ([], 0, 1)
     most = _practice(data=list(flows.DATA)[1:])
-    assert parse_flows({"practices": [most]}, POLICY) == ([], 0)
+    assert parse_flows({"practices": [most]}, POLICY) == ([], 0, 1)
     # Emptying a copied recipient list would turn sharing into "kept by the service".
     shared = _practice(recipients=list(flows.RECIPIENTS)[:6])
-    assert parse_flows({"practices": [shared]}, POLICY) == ([], 0)
+    assert parse_flows({"practices": [shared]}, POLICY) == ([], 0, 1)
 
 
 def test_long_lists_in_their_own_order_are_kept():
@@ -258,7 +259,7 @@ def test_long_lists_in_their_own_order_are_kept():
         "advertisers",
         "service_providers",
     ]
-    practices, _ = parse_flows({"practices": [_practice(recipients=six)]}, POLICY)
+    practices, _, _ = parse_flows({"practices": [_practice(recipients=six)]}, POLICY)
     assert practices[0]["recipients"] == six
     many = _practice(data=list(flows.DATA)[:8])
     assert (
@@ -317,7 +318,7 @@ def test_the_service_itself_is_not_a_recipient():
             _practice(named=["Mozilla Corporation", "Acme Ads"], quote=policy)
         ]
     }
-    practices, _ = parse_flows(reply, policy, "https://www.mozilla.org/en-US/")
+    practices, _, _ = parse_flows(reply, policy, "https://www.mozilla.org/en-US/")
     assert practices[0]["named"] == ["Acme Ads"]
     assert parse_flows(reply, policy)[0][0]["named"] == [
         "Mozilla Corporation",

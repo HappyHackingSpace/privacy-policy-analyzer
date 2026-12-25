@@ -559,8 +559,6 @@ def analyze(
         agg["gpc"] = gpc_job.result()
     if flows_job:
         agg["data_flows"] = flows_job.result()
-    # After the background jobs, which can outlast scoring.
-    total_time = time.time() - start_total
     if ota_doc:
         agg["source"] = ota_doc["source"]
     changes = None
@@ -590,6 +588,8 @@ def analyze(
 
         # After change tracking, so stored snapshots and badges stay in English.
         translate_findings(agg, language, model, complete_translation, cache)
+    # Measured last: the background jobs can outlast scoring, and translation runs after both.
+    total_time = time.time() - start_total
     return AnalysisResult(
         url=url,
         resolved_url=resolved_url,
