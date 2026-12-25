@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   releases no longer support it.
 
 ### Added
+- `clause compare --flows` lines up the sites' data practices: for each kind of data, who gets it and
+  why at each site, with a quote, and "not read" kept apart from "not mentioned".
 - `clause app --check` compares the label with the policy's data practices too: each kind of data the
   policy says goes to advertisers or data buyers, and each sensitive kind it collects, must appear on the
   label.

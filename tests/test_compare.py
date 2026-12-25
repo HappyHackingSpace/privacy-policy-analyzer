@@ -110,7 +110,7 @@ def test_page_without_any_clause_says_so():
 def test_cli_compares_sites_and_writes_html(monkeypatch, tmp_path):
     calls = []
 
-    def fake_analyze(site, doc_type, model, cache):
+    def fake_analyze(site, doc_type, model, cache, flows=False):
         calls.append(site)
         if site == "down.example":
             raise FetchError("fetch_failed", site)
@@ -180,3 +180,74 @@ def test_cli_fails_when_no_site_could_be_analyzed(monkeypatch, tmp_path):
         compare.main, ["a.example", "b.example", "--cache-dir", str(tmp_path)]
     )
     assert out.exit_code == 1
+
+
+def _flows(*practices, **extra):
+    return {"status": "ok", "practices": list(practices), "failed_parts": 0, "truncated": False, **extra}
+
+
+def _practice(data, purposes, recipients, named, quote):
+    return {"data": data, "purposes": purposes, "recipients": recipients, "named": named, "quote": quote}
+
+
+FLOW_REPORTS = {
+    "a.example": {
+        **_report("B", []),
+        "data_flows": _flows(
+            _practice(["location"], ["advertising"], ["advertisers"], ["Acme Ads"], "We share location with Acme Ads."),
+            _practice(["location", "contact"], ["service"], ["service_providers"], [], "Hosts store your email and location."),
+            _practice(["mystery"], [], [], [], "Unknown kind."),
+        ),
+    },
+    "b.example": {**_report("C", [], "https://b.example/p"), "data_flows": _flows(cut_parts=1)},
+    "c.example": {**_report("D", []), "data_flows": {"status": "failed", "practices": [], "failed_parts": 1}},
+    "d.example": {"status": "error", "reason": "fetch_failed", "url": "d.example"},
+}
+
+
+def test_data_rows_line_up_who_gets_each_kind_of_data():
+    out = compare_reports("privacy", FLOW_REPORTS)
+    assert [s.get("flows") for s in out["sites"]] == ["ok", "incomplete", "failed", None]
+    assert [row["key"] for row in out["data"]] == ["contact", "location"]
+    location = out["data"][1]
+    assert location["label"] == "Location"
+    assert location["found"] == {
+        "a.example": {
+            "purposes": ["advertising", "service"],
+            "recipients": ["advertisers", "service_providers"],
+            "named": ["Acme Ads"],
+            "quote": "We share location with Acme Ads.",
+        },
+        "b.example": None,
+        "c.example": None,
+    }
+
+
+def test_without_flows_there_are_no_data_rows():
+    assert "data" not in compare_reports("privacy", REPORTS)
+
+
+def test_page_shows_data_rows_and_tells_not_read_from_not_mentioned():
+    page = render_compare_html(compare_reports("privacy", FLOW_REPORTS))
+    assert "Who gets your data" in page
+    assert "Advertisers and ad networks, Service providers, Acme Ads" in page
+    assert page.count("not read") == 2  # c.example's two cells
+    assert "not mentioned" in page
+    assert "b.example: part of its data practices could not be read." in page
+    assert "c.example: its data practices could not be read." in page
+
+
+def test_cli_flows_asks_for_the_extraction_and_refuses_terms(monkeypatch, tmp_path):
+    seen = []
+
+    def fake_analyze(site, doc_type, model, cache, flows=False):
+        seen.append(flows)
+        agg = {"overall_score": 80.0, "confidence": 1.0, "top_strengths": [], "top_risks": [], "red_flags": [], "clauses": [], "data_flows": _flows()}
+        return AnalysisResult(site, f"https://{site}/privacy", "m", 1, 1, agg)
+
+    monkeypatch.setattr(compare, "analyze", fake_analyze)
+    out = CliRunner().invoke(compare.main, ["a.example", "b.example", "--flows", "--cache-dir", str(tmp_path)])
+    assert out.exit_code == 0, out.output
+    assert seen == [True, True] and json.loads(out.stdout)["data"] == []
+    refused = CliRunner().invoke(compare.main, ["a.example", "b.example", "--flows", "--doc-type", "terms"])
+    assert refused.exit_code == 2 and "--flows reads privacy policies" in refused.output

@@ -683,6 +683,7 @@ link is the developer's choice, and only plain requests go through the public-ad
 ```bash
 uv run clause compare signal.org whatsapp.com telegram.org                  # privacy policies, JSON
 uv run clause compare github.com gitlab.com --doc-type terms --html compare.html
+uv run clause compare signal.org whatsapp.com --flows --html compare.html  # plus who gets each kind of data
 ```
 
 The output is `{"doc_type", "sites", "clauses"}`. Each `sites` entry has `site`, `status`, `grade`,
@@ -693,6 +694,14 @@ analyzed has no entry in `found`, and the HTML page lists it under the table ins
 "not seen" would be a false claim there. Results are cached like `clause`'s, so comparing again is free when
 the documents have not changed. Sites are analyzed `--jobs` (default 4) at a time, and the output keeps the
 order they were given in. The command exits with status 1 only when no site could be analyzed.
+
+With `--flows` (privacy policies only), each site's [data practices](#library) are extracted too, one more
+model call per site, and lined up per kind of data. Each analyzed site gets `flows`: `ok`, `incomplete` (part
+of the extraction failed or was cut off) or `failed`. The output gets `data`: one entry per kind of data any
+site mentions, in taxonomy order, with `key`, `label` and `found`: site to `{"purposes", "recipients",
+"named", "quote"}` (all its practices for that kind of data merged, with the first quote), or `null`. A `null`
+means "not mentioned" for a site whose extraction ran, and "not read" for one whose `flows` is `failed`; the
+HTML page shows which, under a "Who gets your data" table.
 
 ## Finding a site's documents
 
