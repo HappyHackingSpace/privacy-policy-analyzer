@@ -92,6 +92,15 @@ def _verify_everything(monkeypatch):
             [("https://x.ru/help", "помощь"), ("https://x.ru/legal/rules", "пользовательское соглашение")],
             "https://x.ru/legal/rules",
         ),
+        # cnn.com: a podcast episode named like the document loses to the exact label.
+        (
+            "terms",
+            [
+                ("https://x.com/audio/podcasts/terms-of-service-with-clare-duffy", "Terms of Service with Clare Duffy"),
+                ("https://x.com/terms", "Terms of Use"),
+            ],
+            "https://x.com/terms",
+        ),
         # A real English policy link still wins over a localized one.
         (
             "privacy",
