@@ -1,6 +1,9 @@
 """Named clauses (LLM stubbed)."""
 
+import pytest
+
 import clause
+from clause import clauses
 from clause import analysis
 from clause.clauses import CLAUSES, POLARITIES, aggregate_clauses, clause_prompt_lines
 from clause.prompts import build_user_prompt
@@ -110,3 +113,66 @@ def test_id_checks_and_ad_blocker_bans_are_named():
     assert CLAUSES["terms"]["bans_ad_blockers"][0] == "bad"
     assert "requires_id_or_face_scan" in clause_prompt_lines("privacy")
     assert "bans_ad_blockers" in clause_prompt_lines("terms")
+
+
+@pytest.mark.parametrize(
+    "key, quote",
+    [
+        ("sells_personal_data", "We do not sell your personal information."),
+        ("sells_personal_data", "We have not sold personal information in the preceding 12 months."),
+        ("sells_personal_data", "We don't and will never sell or rent your data."),
+        ("sells_personal_data", "We don\u2019t sell your data."),
+        ("shares_for_targeted_ads", "We never share your data with advertisers."),
+        ("trains_ai_on_user_content", "We do not use your content to train our models."),
+        ("collects_precise_location", "We no longer collect precise location."),
+    ],
+)
+def test_a_denial_is_not_evidence_for_the_clause_it_denies(key, quote):
+    assert clauses.denies(key, quote)
+    assert clauses.drop_denials({key: [quote]}) == {}
+
+
+@pytest.mark.parametrize(
+    "key, quote",
+    [
+        ("sells_personal_data", "We sell your personal information to data brokers."),
+        ("collects_precise_location", "We do not knowingly collect data from children, but we collect your precise location."),
+        ("shares_for_targeted_ads", "We share your data with advertisers who do not identify you."),
+        ("no_refunds", "Fees are not refundable."),
+        ("bans_ad_blockers", "You may not use ad blockers."),
+        ("binding_arbitration", "You cannot take disputes to court; they go to binding arbitration."),
+    ],
+)
+def test_a_statement_or_a_clause_worded_as_a_negation_stays(key, quote):
+    assert not clauses.denies(key, quote)
+    assert clauses.drop_denials({key: [quote]}) == {key: [quote]}
+
+
+def test_only_the_denials_are_dropped_from_a_clause():
+    quotes = ["We do not sell your data.", "We sell your data to partners."]
+    assert clauses.drop_denials({"sells_personal_data": quotes}) == {"sells_personal_data": quotes[1:]}
+
+
+def test_mixed_sentences_deny_only_what_they_negate():
+    quote = "We share your data with advertisers, but we do not sell it."
+    assert clauses.denies("sells_personal_data", quote)
+    assert not clauses.denies("shares_for_targeted_ads", quote)
+    assert not clauses.denies("shares_for_targeted_ads", "We do not sell your data; we share it with advertisers.")
+
+
+def test_analyze_drops_a_denial_offered_as_clause_evidence(monkeypatch):
+    policy = ("We do not sell your personal information. We collect your precise location. ") * 5
+    reply = {
+        "scores": {k: 5 for k in clause.SCORING_WEIGHTS},
+        "rationales": {},
+        "clauses": {
+            "sells_personal_data": "We do not sell your personal information.",
+            "does_not_sell_data": "We do not sell your personal information.",
+            "collects_precise_location": "We collect your precise location.",
+        },
+    }
+    monkeypatch.setattr(analysis, "resolve_document_url", lambda url, doc_type: (url, url))
+    monkeypatch.setattr(analysis, "fetch_policy_text", lambda url, prefer="auto": policy)
+    monkeypatch.setattr(analysis, "analyze_chunk_json", lambda chunk, model, doc_type, laws=None: dict(reply))
+    result = analysis.analyze("https://example.com", model="m")
+    assert [c["key"] for c in result.aggregate["clauses"]] == ["collects_precise_location", "does_not_sell_data"]

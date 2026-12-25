@@ -88,6 +88,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A quote that denies a practice is no longer evidence for it: "We do not sell your personal information"
+  made small models report "Sells your personal data", and `clause app --check` then flagged it against the
+  label. Applies to the CLI, the extension and `clause eval`.
 - Pages that send no charset (the App Store does) are read as UTF-8 when they are, instead of as
   ISO-8859-1: App Store purposes read "Developer's Advertising or Marketing" again rather than mojibake.
 - A data-practice reply cut off at the token limit keeps the practices completed before the cut instead

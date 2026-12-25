@@ -20,6 +20,7 @@ import requests
 
 from clause.analysis import analyze_chunk_json
 from clause.cache import default_cache_dir
+from clause.clauses import drop_denials
 from clause.evidence import _ELLIPSIS, normalize, verify_evidence
 
 __all__ = ["LABELS", "CLAUSE_LABEL", "detokenize", "evaluate", "label_sentences", "load_split", "score"]
@@ -258,11 +259,13 @@ def _run_group(sentences: list[str], model: str, retries: int, analyze_fn) -> di
     if not isinstance(reply, dict):
         return {"failed": True, "verified": 0, "rejected": 0, "predicted": [[] for _ in sentences]}
     checked = verify_evidence(reply, document, "clauses")
+    # Scored as the analysis reports clauses: a denial is not evidence.
+    verified = drop_denials(checked["verified"])
     return {
         "failed": False,
-        "verified": sum(map(len, checked["verified"].values())),
+        "verified": sum(map(len, verified.values())),
         "rejected": sum(map(len, checked["rejected"].values())),
-        "predicted": label_sentences(sentences, checked["verified"]),
+        "predicted": label_sentences(sentences, verified),
     }
 
 
