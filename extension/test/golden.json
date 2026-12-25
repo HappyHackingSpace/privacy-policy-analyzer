@@ -2909,6 +2909,17 @@
     "https://www.example.org/legal",
     "https://www.example.org/about"
    ],
+   "home_ranked": [
+    "https://www.example.org/wiki/Policy:Privacy_policy",
+    "https://www.example.org/wiki/Policy:Donor_privacy_policy",
+    "https://www.example.org/datenschutz",
+    "https://www.example.org/ochrana-udaju/",
+    "https://www.example.org/pl/polityka",
+    "https://www.example.org/ru/legal",
+    "https://www.example.org/privacy",
+    "https://www.example.org/legal",
+    "https://www.example.org/about"
+   ],
    "document_like": [
     true,
     true,
@@ -2929,7 +2940,20 @@
     "https://www.example.org/smluvni-podminky",
     "https://www.example.org/regulamin",
     "https://www.example.org/ru/rules",
-    "https://www.example.org/terms"
+    "https://www.example.org/terms",
+    "https://www.example.org/legal/offer-terms/#Free_Trial",
+    "https://www.example.org/legal/terms/"
+   ],
+   "home_ranked": [
+    "https://www.example.org/legal/terms-of-use",
+    "https://www.example.org/legal",
+    "https://www.example.org/eula",
+    "https://www.example.org/regulamin",
+    "https://www.example.org/smluvni-podminky",
+    "https://www.example.org/ru/rules",
+    "https://www.example.org/terms",
+    "https://www.example.org/legal/terms/",
+    "https://www.example.org/legal/offer-terms/#Free_Trial"
    ],
    "document_like": [
     true,
@@ -2938,7 +2962,9 @@
     false,
     true,
     true,
-    false
+    false,
+    true,
+    true
    ]
   }
  },
@@ -3009,6 +3035,14 @@
    [
     "https://www.example.org/ru/rules",
     "пользовательское соглашение"
+   ],
+   [
+    "https://www.example.org/legal/offer-terms/#Free_Trial",
+    "free trial terms"
+   ],
+   [
+    "https://www.example.org/legal/terms/",
+    "terms"
    ]
   ]
  }

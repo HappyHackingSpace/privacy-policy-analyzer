@@ -88,7 +88,7 @@ async function candidateLinks(site, profile, loadPage, shared) {
   if (isDocumentLike(new URL(site).pathname, profile)) return [{ url: site, text: "", given: true }];
   const origin = new URL(site).origin;
   const home = await loadPage(origin);
-  const ranked = home ? rankCandidates(home.links, profile, sameSiteAs(site, shared)) : [];
+  const ranked = home ? rankCandidates(home.links, profile, sameSiteAs(site, shared), { homeTies: true }) : [];
   const seen = new Set();
   return [...ranked, ...profile.common_paths.map((p) => ({ url: origin + p, text: "" }))].filter(
     ({ url }) => !seen.has(url) && seen.add(url),

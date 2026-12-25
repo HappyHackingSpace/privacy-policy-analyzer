@@ -265,6 +265,9 @@ CANDIDATES = {
         ("https://www.example.org/smluvni-podminky", "smluvní podmínky"),
         ("https://www.example.org/regulamin", "regulamin"),
         ("https://www.example.org/ru/rules", "пользовательское соглашение"),
+        # mailchimp.com: a section of an offer page, listed before the terms and the hub.
+        ("https://www.example.org/legal/offer-terms/#Free_Trial", "free trial terms"),
+        ("https://www.example.org/legal/terms/", "terms"),
     ],
 }
 
@@ -573,6 +576,17 @@ def build_golden() -> dict[str, Any]:
                         cands,
                         key=lambda c: discovery._score_candidate(
                             c[0], c[1], discovery.PROFILES[dt]
+                        ),
+                    )
+                ],
+                # As the homepage pick: ties go to whole pages, then shorter paths.
+                "home_ranked": [
+                    url
+                    for url, text in sorted(
+                        cands,
+                        key=lambda c: (
+                            discovery._score_candidate(c[0], c[1], discovery.PROFILES[dt]),
+                            *discovery._home_tiebreak(c[0]),
                         ),
                     )
                 ],

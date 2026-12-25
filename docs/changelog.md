@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Among a homepage's equally ranked links, discovery tries a whole page before a section of one, then the
+  shorter path, in the CLI and the extension: mailchimp.com's terms resolve to `/legal/terms/` instead of a free
+  trial's promotional terms.
 - A link labeled exactly "Privacy Policy", "Terms of Use" or "Terms and Conditions" ranks as high as a URL with
   that name, so cnn.com resolves to `/terms` instead of a podcast episode called "Terms of Service with Clare Duffy".
 - The existence check also confirms with GET when a server fails HEAD with a 5xx error, so n11.com's privacy
