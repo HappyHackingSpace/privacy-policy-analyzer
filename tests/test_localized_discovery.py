@@ -101,6 +101,15 @@ def _verify_everything(monkeypatch):
             ],
             "https://x.com/terms",
         ),
+        # mailchimp.com: equally weak footer links; the whole page before a section of an offer page.
+        (
+            "terms",
+            [
+                ("https://x.com/legal/promotional-offer-terms/#Free_Trial", "free trial terms"),
+                ("https://x.com/legal/terms/", "terms"),
+            ],
+            "https://x.com/legal/terms/",
+        ),
         # A real English policy link still wins over a localized one.
         (
             "privacy",

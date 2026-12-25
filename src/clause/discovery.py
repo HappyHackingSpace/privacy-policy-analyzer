@@ -568,6 +568,15 @@ def _score_candidate(
     return (off_site, priority, anchor_bonus)
 
 
+def _home_tiebreak(url: str) -> tuple[bool, int]:
+    """Among a homepage's equally scored links: a whole page before a section of one, then the shorter path.
+
+    mailchimp.com's footer lists "/legal/promotional-offer-terms/#Promotional_14-Day..." before
+    "/legal/terms/" and "/legal/". A hub's links keep page order instead (see _past_hub).
+    """
+    return "#" in url, len(_SLUG_WORD.findall(urlsplit(url).path))
+
+
 def _pick_best_verified_candidate(
     candidates: list[tuple[str, str]],
     max_verify: int = 5,
@@ -588,9 +597,10 @@ def _pick_best_verified_candidate(
     if not candidates:
         return None
 
-    # Score all candidates
-    scored = [(url, text, _score_candidate(url, text, profile, site)) for url, text in candidates]
-    scored.sort(key=lambda x: x[2])
+    scored = sorted(
+        ((url, text, _score_candidate(url, text, profile, site)) for url, text in candidates),
+        key=lambda x: (x[2], *_home_tiebreak(x[0])),
+    )
 
     # Verify the top candidates in rank order; one that already scores very well is
     # taken without a check (sorting puts it first, so nothing is verified then).
