@@ -173,6 +173,9 @@ CLI flags that control analysis:
   A page found only through the sitemap is used only when its text has policy wording or is too short to judge,
   so a listing whose address happens to contain "tos" or "privacy" is skipped.
   A sitemap page under a locale prefix such as `/ru/` is swapped for the same page without it when that exists.
+  Only the first 15 sitemaps a robots.txt lists are read, and a page found only in a section's own sitemap (such as
+  `/wirecutter/sitemapindex.xml`) is tried after the common paths.
+  Requests identify themselves as `clause (+https://github.com/HappyHackingSpace/clause)`.
   When the site's legal page only links its parent company's policy (Mailchimp's links Intuit's), that policy is
   used if it names the site. The browser extension stays on the site's own domain and does not do this.
 
