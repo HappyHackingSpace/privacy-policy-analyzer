@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Requests name the project: the User-Agent is `clause (+https://github.com/HappyHackingSpace/clause)` instead of the
+  old name with a placeholder link, so site operators can find out what is fetching their pages.
 - Discovery reads at most the first 15 sitemaps a robots.txt lists: booking.com lists 445, and one lookup took over
   ten minutes of CPU. It now takes about 20 seconds.
 - An abbreviation ("tos", "agb", "eula", "cgu") names a document only at the root or in a legal folder (`/agb`,

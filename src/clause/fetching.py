@@ -25,7 +25,8 @@ _MIN_TEXT_LENGTH_POLICY = 400  # extracted policy text must exceed this to be ke
 _TIME_TAG = re.compile(rb"</?time\b[^>]*>", re.IGNORECASE)
 
 _DEFAULT_HEADERS = {
-    "User-Agent": "PrivacyPolicyAnalyzer/0.2 (+https://example.org)",
+    # Site operators look this up when they see the requests in their logs.
+    "User-Agent": "clause (+https://github.com/HappyHackingSpace/clause)",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
 }
