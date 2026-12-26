@@ -186,6 +186,23 @@ def test_links_drop_the_default_port(base, href, expected):
 
 
 @pytest.mark.parametrize(
+    ("href", "expected"),
+    [
+        # linkedin.com and microsoft.com tag their footer links.
+        ("/legal/privacy-policy?trk=footer", "https://x.com/legal/privacy-policy"),
+        ("/privacy?icid=DSM_Footer_Company_Privacy", "https://x.com/privacy"),
+        ("/privacy?utm_source=a&lang=en&fbclid=b#top", "https://x.com/privacy?lang=en#top"),
+        # Parameters that pick the page stay, spelled as they were.
+        ("/p?id=12%20b&utm=x", "https://x.com/p?id=12%20b&utm=x"),
+    ],
+)
+def test_links_drop_tracking_parameters(href, expected):
+    page = f'<a href="{href}">Privacy Policy</a>'
+    links = discovery._collect_link_candidates(page, "https://x.com/", profile=get_profile("privacy"))
+    assert [url for url, _ in links] == [expected]
+
+
+@pytest.mark.parametrize(
     ("url", "live", "expected"),
     [
         ("https://x.com/ru/privacy/policy.html", True, "https://x.com/privacy/policy.html"),

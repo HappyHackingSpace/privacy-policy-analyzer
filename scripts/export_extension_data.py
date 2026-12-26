@@ -281,6 +281,16 @@ CANDIDATES = {
 
 
 # Abbreviations name the document only as a whole segment (ebay.de's "AGB-Polyester" listing).
+# Tracking tags go; parameters that pick the page stay as spelled (linkedin.com's "?trk=").
+TRACKED_URLS = [
+    "https://x.com/legal/privacy-policy?trk=footer",
+    "https://x.com/privacy?icid=DSM_Footer_Company_Privacy",
+    "https://x.com/privacy?utm_source=a&lang=en&fbclid=b#top",
+    "https://x.com/p?id=12%20b&utm=x",
+    "https://x.com/p?UTM_Medium=a",
+    "https://x.com/terms",
+]
+
 NAMED_URLS = [
     "https://x.de/b/AGB-Polyester-Clothing-for-Women/123",
     "https://x.com/shop/inflyunet-stop-tos-30324",
@@ -624,6 +634,7 @@ def build_golden() -> dict[str, Any]:
         "candidates": {
             dt: [list(c) for c in cands] for dt, cands in CANDIDATES.items()
         },
+        "untracked": [[u, discovery._without_tracking(u)] for u in TRACKED_URLS],
         "names_document": {
             dt: [[u, discovery._names_document(u, profile)] for u in NAMED_URLS]
             for dt, profile in discovery.PROFILES.items()

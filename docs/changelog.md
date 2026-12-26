@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Discovered links drop campaign and click tags (`utm_*`, `trk`, `icid`, `gclid`, `fbclid` and a few more), in the CLI
+  and the extension: linkedin.com's privacy policy no longer carries `?trk=...` into the report, the cache key and
+  change tracking.
 - A legal hub that links its parent company's policy leads to it when that policy names the site: mailchimp.com's
   privacy resolves to Intuit's statement instead of the `/legal/` hub. CLI and library only; the extension has
   permission for the site's own domain alone.
