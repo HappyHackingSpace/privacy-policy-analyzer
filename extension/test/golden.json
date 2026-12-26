@@ -3111,6 +3111,18 @@
    [
     "https://x.com/blog/privacy-tips",
     false
+   ],
+   [
+    "https://x.it/salute/nutrizione/22-04-13/tos/",
+    false
+   ],
+   [
+    "https://x.com/2022/04/13/tos/",
+    false
+   ],
+   [
+    "https://x.com/policy-archives/terms-of-service/2015-05-25",
+    false
    ]
   ],
   "terms": [
@@ -3149,6 +3161,18 @@
    [
     "https://x.com/blog/privacy-tips",
     false
+   ],
+   [
+    "https://x.it/salute/nutrizione/22-04-13/tos/",
+    false
+   ],
+   [
+    "https://x.com/2022/04/13/tos/",
+    false
+   ],
+   [
+    "https://x.com/policy-archives/terms-of-service/2015-05-25",
+    true
    ]
   ]
  }

@@ -421,11 +421,20 @@ _SLUG_WORD = re.compile(r"[^\W_]+")
 _SLUG_EXTENSION = re.compile(r"(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|aspx?|jsp)$", re.IGNORECASE)
 
 
+# A news date in the path marks an article: corriere.it's sitemap has a medical Q&A at
+# ".../22-04-13/tos/", where "tos" is "terapia ormonale sostitutiva". A full "2015-05-25" is
+# left to the archive rule: slack.com dates its past policy versions that way.
+_DATED_PATH = re.compile(r"/(?:\d{2}[-_]\d{2}[-_]\d{2}|(?:19|20)\d{2}/\d{2}/\d{2})(?=/|$)")
+
+
 def _is_article_slug(url: str) -> bool:
     # Any segment, not only the last: ebay.com's sitemap has
     # "/b/Targus-Computer-Screen-Privacy-Filters-for-Universal/170597/bn_9026033".
     # Decoded first: "fran%C3%A7ais" is one word, not three.
-    segments = unquote(urlsplit(url).path).split("/")
+    path = unquote(urlsplit(url).path)
+    if _DATED_PATH.search(path):
+        return True
+    segments = path.split("/")
     return any(len(_SLUG_WORD.findall(_SLUG_EXTENSION.sub("", seg))) > _MAX_SLUG_WORDS for seg in segments)
 
 
