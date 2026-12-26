@@ -240,3 +240,26 @@ def test_a_hub_in_the_visitors_language_leads_to_the_default_copy(monkeypatch):
     monkeypatch.setattr(discovery, "_response_text", lambda resp: "Gizlilik")
     monkeypatch.setattr(discovery, "_head_ok", lambda url, **kw: True)
     assert discovery._past_hub("https://x.com/privacy", "", get_profile("privacy"), "https://x.com/") == "https://x.com/legal/privacy-policy/"
+
+
+@pytest.mark.parametrize(
+    ("policy_text", "expected"),
+    [
+        # mailchimp.com's /legal/ hub links "Privacy" to Intuit's statement, which names Mailchimp.
+        ("Intuit Global Privacy Statement. This applies to Mailchimp and our other offerings.", "https://www.parent.com/privacy/statement"),
+        # A reCAPTCHA notice's "Privacy Policy" leads to a policy that never names the site.
+        ("Google Privacy Policy. When you use our services you trust us with your information.", "https://shop.com/legal/"),
+    ],
+)
+def test_a_hub_leads_to_the_parent_company_policy_that_names_the_site(monkeypatch, policy_text, expected):
+    hub = '<a href="/legal/terms/">Terms</a><a href="https://www.parent.com/privacy/statement">Privacy</a>'
+    pages = {"https://shop.com/legal/": hub, "https://www.parent.com/privacy/statement": "policy"}
+    monkeypatch.setattr(
+        discovery,
+        "_http_get",
+        lambda url, **kw: SimpleNamespace(text=pages[url], url=url, content=b"") if url in pages else None,
+    )
+    texts = {"policy": policy_text.replace("Mailchimp", "Shop")}
+    monkeypatch.setattr(discovery, "_response_text", lambda resp: texts.get(resp.text, "Legal"))
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, **kw: True)
+    assert discovery._past_hub("https://shop.com/legal/", "legal", get_profile("privacy"), "https://shop.com/") == expected
