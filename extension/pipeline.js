@@ -364,6 +364,26 @@ export function urlPriority(url, profile) {
   return idx < 0 ? NO_MATCH : idx;
 }
 
+// As discovery._TRACKING_PARAM: campaign and click tags, not part of the page (linkedin.com's "?trk=").
+const TRACKING_PARAM = /^(?:utm_\w+|icid|trk|gclid|fbclid|msclkid|mc_[ce]id|_hs(?:enc|mi))$/i;
+
+/** As discovery._without_tracking: the URL without tracking parameters, the others spelled as they were. */
+export function withoutTracking(href) {
+  const url = new URL(href);
+  const pairs = url.search ? url.search.slice(1).split("&") : [];
+  const kept = pairs.filter((p) => {
+    const key = p.split("=", 1)[0];
+    try {
+      return !TRACKING_PARAM.test(decodeURIComponent(key));
+    } catch {
+      return true; // A malformed escape is no tag we know.
+    }
+  });
+  if (kept.length === pairs.length) return href;
+  url.search = kept.join("&");
+  return url.href;
+}
+
 /** Path and query of a URL, as discovery._path_part: a hostname like "data-protection.example" says nothing. */
 export function pathPart(url) {
   const u = new URL(url);

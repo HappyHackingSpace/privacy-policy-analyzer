@@ -1,6 +1,8 @@
 // DOM side of direct mode: load a page and turn it into text and links. Kept apart
 // from direct.js because it needs DOMParser, which only exists in the browser.
 
+import { withoutTracking } from "./pipeline.js";
+
 // Bigger pages are not policies; reading stops at the cap, so a hostile page cannot exhaust memory.
 const MAX_PAGE_BYTES = 5_000_000;
 const DROP = "script, style, noscript, template, svg, canvas, iframe, nav, header, footer, aside, form, button, [hidden], [aria-hidden='true']";
@@ -42,7 +44,7 @@ export function linksFrom(doc, baseUrl) {
     } catch {
       continue;
     }
-    if (url.protocol === "http:" || url.protocol === "https:") links.push({ url: url.href, text: (a.textContent || "").trim() });
+    if (url.protocol === "http:" || url.protocol === "https:") links.push({ url: withoutTracking(url.href), text: (a.textContent || "").trim() });
   }
   return links;
 }

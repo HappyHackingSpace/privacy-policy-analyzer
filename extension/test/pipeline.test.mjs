@@ -32,6 +32,7 @@ import {
   splitIntoChunks,
   summarizeFlows,
   readingTime,
+  withoutTracking,
 } from "../pipeline.js";
 import { registrableDomain, serviceName } from "../direct.js";
 
@@ -87,6 +88,10 @@ test("prompt is built and defanged like Python", () => {
 test("buildUserPrompt keeps the whole chunk when there is no cap", () => {
   const chunk = "A".repeat(9999) + "END";
   assert.ok(buildUserPrompt(chunk, "terms", { ...shared, prompt_max_len: null }).includes(chunk));
+});
+
+test("tracking parameters are dropped as in discovery.py", () => {
+  for (const [url, expected] of golden.untracked) assert.equal(withoutTracking(url), expected, url);
 });
 
 test("whether a URL names the document matches discovery.py", () => {

@@ -520,7 +520,7 @@ def _collect_link_candidates(
     for a in soup.find_all("a", href=True):
         href = a["href"]
         try:
-            full_url = _without_default_port(urljoin(base_url, href))
+            full_url = _without_tracking(_without_default_port(urljoin(base_url, href)))
         except Exception as e:
             logger.debug("URL join error for %r: %s", href, e)
             continue
@@ -620,6 +620,20 @@ def _without_default_port(url: str) -> str:
         return url
     host = parts.netloc.rsplit(":", 1)[0]
     return urlunsplit(parts._replace(netloc=host))
+
+
+# Campaign and click tags, not part of the page: linkedin.com's footer links
+# "/legal/privacy-policy?trk=...", microsoft.com's "/privacy?icid=DSM_Footer_Company_Privacy".
+# Left on, one page counts as several in the cache and in change tracking. Mirrored in the extension.
+_TRACKING_PARAM = re.compile(r"utm_\w+|icid|trk|gclid|fbclid|msclkid|mc_[ce]id|_hs(?:enc|mi)", re.IGNORECASE)
+
+
+def _without_tracking(url: str) -> str:
+    """The URL without tracking parameters; the others are kept as they were spelled."""
+    parts = urlsplit(url)
+    pairs = parts.query.split("&") if parts.query else []
+    kept = [p for p in pairs if not _TRACKING_PARAM.fullmatch(unquote(p.split("=", 1)[0]))]
+    return url if len(kept) == len(pairs) else urlunsplit(parts._replace(query="&".join(kept)))
 
 
 def _home_tiebreak(url: str, profile: DocumentProfile) -> tuple[bool, bool, bool, int]:
