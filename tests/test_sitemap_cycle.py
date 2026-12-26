@@ -232,3 +232,25 @@ def test_dated_news_paths_are_articles():
     # A dated past version is an archive, still a document (slack.com's policy archives).
     assert not discovery._is_article_slug("https://e.com/policy-archives/terms-of-service/2015-05-25")
     assert not discovery._is_article_slug("https://e.com/legal/v2/terms")
+
+
+def _section_site(monkeypatch, live):
+    # nytimes.com: only Wirecutter's own sitemap lists a privacy page, and it covers Wirecutter alone.
+    maps = {
+        "https://e.com/sitemaps/news.xml": f"<urlset {_NS}><url><loc>https://e.com/2024/01/02/world/a.html</loc></url></urlset>",
+        "https://e.com/wirecutter/sitemapindex.xml": f"<urlset {_NS}><url><loc>https://e.com/wirecutter/privacy/</loc></url></urlset>",
+    }
+    monkeypatch.setattr(discovery, "_http_get", lambda url, timeout=5: _Resp(maps[url].encode()) if url in maps else None)
+    robots = "Sitemap: https://e.com/sitemaps/news.xml\nSitemap: https://e.com/wirecutter/sitemapindex.xml\n"
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: robots if url.endswith("robots.txt") else None)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url in live)
+
+
+def test_a_section_sitemap_document_comes_after_the_common_paths(monkeypatch):
+    _section_site(monkeypatch, {"https://e.com/wirecutter/privacy/", "https://e.com/privacy"})
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/privacy"
+
+
+def test_a_section_sitemap_document_is_used_when_nothing_else_is_found(monkeypatch):
+    _section_site(monkeypatch, {"https://e.com/wirecutter/privacy/"})
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/wirecutter/privacy/"

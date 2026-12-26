@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A document found only in a section's own sitemap (nytimes.com's `/wirecutter/sitemapindex.xml`) is tried after the
+  common paths, since it covers that section alone: nytimes.com's privacy policy is `/privacy/privacy-policy`, not
+  Wirecutter's.
 - Discovered links drop campaign and click tags (`utm_*`, `trk`, `icid`, `gclid`, `fbclid` and a few more), in the CLI
   and the extension: linkedin.com's privacy policy no longer carries `?trk=...` into the report, the cache key and
   change tracking.

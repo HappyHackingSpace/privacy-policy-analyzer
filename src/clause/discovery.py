@@ -881,37 +881,57 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
 
     # === PHASE 2: Sitemap-based discovery ===
     sitemaps = _get_sitemaps_from_robots(base)
+    sectional: list[str] = []
     # A few sitemaps at once, ranked together: canva.com's first holds only help articles
     # ("/help/updates-to-privacy-policy/"), its second the policies.
     for start in range(0, len(sitemaps), _SITEMAP_BATCH):
         batch = sitemaps[start : start + _SITEMAP_BATCH]
         with ThreadPoolExecutor(max_workers=len(batch)) as pool:
             lists = list(pool.map(lambda sm: _fetch_sitemap_urls(sm, max_urls=50, profile=profile), batch))
-        # Sitemap order says nothing: a "/blog/privacy-tips" post can come before "/privacy-policy".
-        # Among equals a page outside a help or news section wins, then the shorter path: adobe.com
-        # lists "/privacy/policy-youngerusers.html" before "/privacy/policy.html".
-        found = sorted(
-            dict.fromkeys(u for urls in lists for u in urls),
-            key=lambda u: (
-                _score_candidate(u, "", profile, base),
-                _in_article_section(u),
-                len(_SLUG_WORD.findall(urlsplit(u).path)),
-            ),
-        )
-        for _ in range(_MAX_OFF_TOPIC):
-            if not (cand := _first_verified(found)):
-                break
-            if not _off_topic(cand):
-                logger.debug("Found via sitemap: %s", cand)
-                return _default_locale(cand), input_url
-            found = found[found.index(cand) + 1 :]
+        # A section's own sitemap (nytimes.com's /wirecutter/sitemapindex.xml) lists the documents
+        # of that section alone: they wait until the site's common paths are tried.
+        own = {u for sm, urls in zip(batch, lists) for u in urls if not _in_sitemap_folder(u, sm)}
+        sectional += [u for urls in lists for u in urls if u not in own]
+        if cand := _sitemap_pick([u for urls in lists for u in urls if u in own], profile, base):
+            return cand, input_url
 
     # === PHASE 3: Common paths (last resort) ===
     if candidate_url := _first_verified([base + path for path in profile.common_paths]):
         logger.debug("Found via common path: %s", candidate_url)
         return _past_hub(candidate_url, "", profile, base), input_url
 
+    if cand := _sitemap_pick(sectional, profile, base):
+        return cand, input_url
     return input_url, None
+
+
+def _in_sitemap_folder(url: str, sitemap: str) -> bool:
+    """Whether ``url`` lies under the folder of a sitemap filed below the root ("/wirecutter/")."""
+    folder = urlsplit(sitemap).path.rsplit("/", 1)[0]
+    return bool(folder) and urlsplit(url).path.startswith(folder + "/")
+
+
+def _sitemap_pick(urls: list[str], profile: DocumentProfile, base: str) -> str | None:
+    """The best live, on-topic document among sitemap URLs, as its default-locale copy."""
+    # Sitemap order says nothing: a "/blog/privacy-tips" post can come before "/privacy-policy".
+    # Among equals a page outside a help or news section wins, then the shorter path: adobe.com
+    # lists "/privacy/policy-youngerusers.html" before "/privacy/policy.html".
+    found = sorted(
+        dict.fromkeys(urls),
+        key=lambda u: (
+            _score_candidate(u, "", profile, base),
+            _in_article_section(u),
+            len(_SLUG_WORD.findall(urlsplit(u).path)),
+        ),
+    )
+    for _ in range(_MAX_OFF_TOPIC):
+        if not (cand := _first_verified(found)):
+            break
+        if not _off_topic(cand):
+            logger.debug("Found via sitemap: %s", cand)
+            return _default_locale(cand)
+        found = found[found.index(cand) + 1 :]
+    return None
 
 
 def resolve_privacy_url(input_url: str) -> tuple[str, str | None]:
