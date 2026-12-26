@@ -100,6 +100,8 @@ def build_shared() -> dict[str, Any]:
                 "keywords": list(profile.keywords),
                 "common_paths": list(profile.common_paths),
                 "abbreviations": list(discovery._ABBREVIATIONS),
+                "legal_folders": list(discovery._LEGAL_FOLDERS),
+                "locale_segment": discovery._LOCALE_SEGMENT.pattern,
                 "archive_segment": discovery._ARCHIVE_SEGMENT.pattern,
             }
             for dt, profile in discovery.PROFILES.items()
@@ -302,6 +304,9 @@ NAMED_URLS = [
     "https://x.com/legal/datenschutz.html",
     "https://x.com/blog/privacy-tips",
     "https://x.it/salute/nutrizione/22-04-13/tos/",
+    "https://x.com/airport/no/tos.ar.html",
+    "https://x.com/en-us/legal/tos",
+    "https://x.com/shop/eula",
     "https://x.com/2022/04/13/tos/",
     "https://x.com/policy-archives/terms-of-service/2015-05-25",
 ]

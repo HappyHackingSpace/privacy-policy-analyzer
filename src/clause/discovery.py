@@ -453,6 +453,20 @@ def _is_archived(url: str) -> bool:
 
 _ABBREVIATIONS = ("tos", "eula", "agb", "cgu")
 _ABBREVIATION = re.compile(r"\b(?:" + "|".join(_ABBREVIATIONS) + r")\b", re.IGNORECASE)
+# An abbreviation is also a code: booking.com's "/airport/no/tos.ar.html" is Tromsø's airport,
+# "/airport/de/agb.ar.html" Augsburg's. It names the document only at the root ("/agb") or in
+# one of these folders ("/legal/tos/"), locale segments aside. Shared with the extension.
+_LEGAL_FOLDERS = ("legal", "policies", "policy", "privacy", "terms")
+
+
+def _abbreviation_in_place(segments: list[str]) -> bool:
+    """Whether a path's segments hold an abbreviation where a site files its documents."""
+    for i, seg in enumerate(segments):
+        if seg in _ABBREVIATIONS:
+            parents = [s for s in segments[:i] if s and not _LOCALE_SEGMENT.fullmatch(s)]
+            if not parents or parents[-1] in _LEGAL_FOLDERS:
+                return True
+    return False
 
 
 def _names_document(url: str, profile: DocumentProfile) -> bool:
@@ -472,7 +486,7 @@ def _names_document(url: str, profile: DocumentProfile) -> bool:
         # An abbreviation names the document only as a whole segment ("/agb", "/legal/tos.html");
         # inside a slug it is a word of a title (ebay.com's "/b/AGB-Polyester-Clothing-for-Women",
         # a yandex.ru product "inflyunet-ehjr-stop-tos-30324").
-        if _get_url_priority(_ABBREVIATION.sub("", path), profile) < bare or any(seg in _ABBREVIATIONS for seg in segments):
+        if _get_url_priority(_ABBREVIATION.sub("", path), profile) < bare or _abbreviation_in_place(segments):
             return True
     return any(seg in profile.cues for seg in segments)
 

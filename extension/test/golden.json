@@ -3143,6 +3143,18 @@
     false
    ],
    [
+    "https://x.com/airport/no/tos.ar.html",
+    false
+   ],
+   [
+    "https://x.com/en-us/legal/tos",
+    false
+   ],
+   [
+    "https://x.com/shop/eula",
+    false
+   ],
+   [
     "https://x.com/2022/04/13/tos/",
     false
    ],
@@ -3190,6 +3202,18 @@
    ],
    [
     "https://x.it/salute/nutrizione/22-04-13/tos/",
+    false
+   ],
+   [
+    "https://x.com/airport/no/tos.ar.html",
+    false
+   ],
+   [
+    "https://x.com/en-us/legal/tos",
+    true
+   ],
+   [
+    "https://x.com/shop/eula",
     false
    ],
    [

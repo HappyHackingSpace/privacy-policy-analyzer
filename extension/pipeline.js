@@ -427,11 +427,21 @@ export function namesDocument(url, profile, docType) {
     // An abbreviation names the document only as a whole segment ("/agb", "/legal/tos.html"),
     // not as a word of a title (ebay.de's "/b/AGB-Polyester-Clothing-for-Women").
     const abbreviation = new RegExp(`\\b(?:${profile.abbreviations.join("|")})\\b`, "gi");
-    if (urlPriority(path.replace(abbreviation, ""), profile) < bare || segments.some((s) => profile.abbreviations.includes(s))) {
+    if (urlPriority(path.replace(abbreviation, ""), profile) < bare || abbreviationInPlace(segments, profile)) {
       return true;
     }
   }
   return segments.some((s) => profile.cues.includes(s));
+}
+
+/** As discovery._abbreviation_in_place: at the root or in a legal folder, not an airport code in a listing. */
+function abbreviationInPlace(segments, profile) {
+  const locale = new RegExp(`^(?:${profile.locale_segment})$`, "i");
+  return segments.some((seg, i) => {
+    if (!profile.abbreviations.includes(seg)) return false;
+    const parents = segments.slice(0, i).filter((s) => s && !locale.test(s));
+    return parents.length === 0 || profile.legal_folders.includes(parents.at(-1));
+  });
 }
 
 // discovery._ARCHIVE_SEGMENT, from shared.json: a past version, not the one in force.

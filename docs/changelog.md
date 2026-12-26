@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- An abbreviation ("tos", "agb", "eula", "cgu") names a document only at the root or in a legal folder (`/agb`,
+  `/en-us/legal/tos`), in the CLI and the extension: booking.com's airport pages for Tromsø (`/airport/no/tos.ar.html`)
+  and Augsburg are no longer taken for its terms.
 - A document found only in a section's own sitemap (nytimes.com's `/wirecutter/sitemapindex.xml`) is tried after the
   common paths, since it covers that section alone: nytimes.com's privacy policy is `/privacy/privacy-policy`, not
   Wirecutter's.
