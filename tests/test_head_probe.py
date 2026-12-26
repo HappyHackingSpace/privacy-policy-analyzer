@@ -71,3 +71,11 @@ def test_head_redirected_to_an_error_is_checked_with_get(monkeypatch):
 
     monkeypatch.setattr(fetching._session, "get", fake_get)
     assert fetching._head_ok("https://e.com/terms") is True and calls == ["https://e.com/terms"]
+
+
+def test_requests_say_what_is_crawling(monkeypatch):
+    # A site operator who finds these requests in their logs can look the tool up.
+    sent = {}
+    monkeypatch.setattr(fetching._session, "head", lambda url, headers, **kw: sent.update(headers) or _Resp(status_code=200, url=url))
+    fetching._head_ok("https://e.com/privacy")
+    assert sent["User-Agent"] == "clause (+https://github.com/HappyHackingSpace/clause)"
