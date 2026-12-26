@@ -320,8 +320,13 @@ def _first_verified(urls: list[str]) -> str | None:
     return url
 
 
+# booking.com lists 445 sitemaps, each with children of about 25,000 URLs: reading them all
+# took over ten minutes of CPU. Sites list their main sitemaps first.
+_MAX_SITEMAPS = 15
+
+
 def _get_sitemaps_from_robots(base_url: str) -> list[str]:
-    """Extract sitemap URLs from robots.txt; also try the default /sitemap.xml."""
+    """Extract the first sitemap URLs from robots.txt; also try the default /sitemap.xml."""
     parsed = urlparse(base_url)
     robots = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
     out: list[str] = []
@@ -331,8 +336,10 @@ def _get_sitemaps_from_robots(base_url: str) -> list[str]:
             line = line.strip()
             if line.lower().startswith("sitemap:"):
                 sm = line.split(":", 1)[1].strip()
-                if sm:
+                if sm and sm not in out:
                     out.append(sm)
+                    if len(out) == _MAX_SITEMAPS:
+                        break
     default_sm = f"{parsed.scheme}://{parsed.netloc}/sitemap.xml"
     if default_sm not in out:
         out.append(default_sm)
