@@ -228,3 +228,14 @@ def test_past_versions_rank_after_the_current_document(url, archived):
     score = discovery._score_candidate(url, "Terms of Service", discovery.PROFILES["terms"], "https://e.com/")
     assert discovery._is_archived(url) is archived
     assert (score > current) is archived
+
+
+def test_only_the_first_sitemaps_in_robots_are_read(monkeypatch):
+    # booking.com lists 445; each costs a fetch and a parse of thousands of URLs.
+    robots = "".join(f"Sitemap: https://e.com/s{i}.xml\n" for i in range(445))
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: robots)
+    sitemaps = discovery._get_sitemaps_from_robots("https://e.com/")
+    assert sitemaps[:2] == ["https://e.com/s0.xml", "https://e.com/s1.xml"]
+    assert len(sitemaps) == discovery._MAX_SITEMAPS + 1
+    assert sitemaps[-1] == "https://e.com/sitemap.xml"
+
