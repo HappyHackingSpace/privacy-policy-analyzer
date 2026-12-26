@@ -223,3 +223,12 @@ def test_sitemaps_are_ranked_together_and_help_articles_rank_after_policies(monk
     monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: "/policies/" in url or "/help/" in url)
     # The same page without the locale exists, and requests ask for English.
     assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/policies/privacy-policy/"
+
+
+def test_dated_news_paths_are_articles():
+    # corriere.it's sitemap: a medical Q&A whose slug "tos" is "terapia ormonale sostitutiva".
+    assert discovery._is_article_slug("https://e.it/salute/il-medico-risponde/nutrizione/22-04-13/tos/")
+    assert discovery._is_article_slug("https://e.com/2022/04/13/tos/")
+    # A dated past version is an archive, still a document (slack.com's policy archives).
+    assert not discovery._is_article_slug("https://e.com/policy-archives/terms-of-service/2015-05-25")
+    assert not discovery._is_article_slug("https://e.com/legal/v2/terms")

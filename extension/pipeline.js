@@ -372,10 +372,13 @@ export function pathPart(url) {
 
 const MAX_SLUG_WORDS = 6;
 const SLUG_EXTENSION = /(?:\.[a-z]{2}(?:-[a-z]{2,4})?)?\.(?:html?|php|aspx?|jsp)$/i;
+const DATED_PATH = /\/(?:\d{2}[-_]\d{2}[-_]\d{2}|(?:19|20)\d{2}\/\d{2}\/\d{2})(?=\/|$)/;
 
 /** As discovery._is_article_slug: a long path segment is an article title, not a policy. */
 export function isArticleSlug(url) {
-  return new URL(url).pathname.split("/").some((raw) => {
+  const { pathname } = new URL(url);
+  if (DATED_PATH.test(pathname)) return true;
+  return pathname.split("/").some((raw) => {
     let seg = raw;
     try {
       seg = decodeURIComponent(raw);

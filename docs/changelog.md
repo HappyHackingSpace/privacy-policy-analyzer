@@ -108,6 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A path with a news date (`/22-04-13/`, `/2022/04/13/`) is an article, not a legal document, in the CLI and the
+  extension: corriere.it's terms no longer resolve to a medical Q&A whose slug is "tos".
 - An exact label in another language ("Regulamin", "Datenschutz", "Gizlilik Politikası") counts like "Privacy
   Policy" does, in the CLI and the extension: wp.pl's terms resolve to `/zasady.html` instead of its rules for posting
   reviews. A hub served in the visitor's language leads to the copy without the locale prefix when that exists.
