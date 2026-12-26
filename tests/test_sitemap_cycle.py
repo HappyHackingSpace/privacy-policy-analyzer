@@ -254,3 +254,21 @@ def test_a_section_sitemap_document_comes_after_the_common_paths(monkeypatch):
 def test_a_section_sitemap_document_is_used_when_nothing_else_is_found(monkeypatch):
     _section_site(monkeypatch, {"https://e.com/wirecutter/privacy/"})
     assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/wirecutter/privacy/"
+
+
+def test_a_locale_sitemap_is_the_whole_site_not_a_section():
+    assert not discovery._in_sitemap_folder("https://e.com/en/privacy-policy", "https://e.com/en/sitemap.xml")
+    assert not discovery._in_sitemap_folder("https://e.com/en-us/privacy", "https://e.com/en-us/sitemap.xml")
+    assert discovery._in_sitemap_folder("https://e.com/wirecutter/privacy/", "https://e.com/wirecutter/sitemapindex.xml")
+    assert not discovery._in_sitemap_folder("https://e.com/privacy", "https://e.com/sitemaps/new/sitemap.xml.gz")
+
+
+def test_each_batch_of_section_sitemaps_keeps_its_own_off_topic_allowance(monkeypatch):
+    # Four sections in two batches; the first three pages are off topic, the fourth is the policy.
+    sms = [f"https://e.com/{c}/sitemap.xml" for c in "abcd"]
+    maps = {sm: f"<urlset {_NS}><url><loc>{sm.rsplit('/', 1)[0]}/privacy-policy</loc></url></urlset>" for sm in sms}
+    monkeypatch.setattr(discovery, "_http_get", lambda url, timeout=5: _Resp(maps.get(url, url).encode()) if url in maps or "privacy-policy" in url else None)
+    monkeypatch.setattr(discovery, "_fetch_text", lambda url, **kw: "".join(f"Sitemap: {sm}\n" for sm in sms) if url.endswith("robots.txt") else None)
+    monkeypatch.setattr(discovery, "_head_ok", lambda url, timeout=3: url.endswith(("/a/privacy-policy", "/b/privacy-policy", "/c/privacy-policy", "/d/privacy-policy")))
+    monkeypatch.setattr(discovery, "_off_topic", lambda url: "/d/" not in url)
+    assert discovery.resolve_document_url("https://e.com/")[0] == "https://e.com/d/privacy-policy"

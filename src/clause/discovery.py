@@ -881,7 +881,7 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
 
     # === PHASE 2: Sitemap-based discovery ===
     sitemaps = _get_sitemaps_from_robots(base)
-    sectional: list[str] = []
+    sectional: list[list[str]] = []
     # A few sitemaps at once, ranked together: canva.com's first holds only help articles
     # ("/help/updates-to-privacy-policy/"), its second the policies.
     for start in range(0, len(sitemaps), _SITEMAP_BATCH):
@@ -891,7 +891,7 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
         # A section's own sitemap (nytimes.com's /wirecutter/sitemapindex.xml) lists the documents
         # of that section alone: they wait until the site's common paths are tried.
         own = {u for sm, urls in zip(batch, lists) for u in urls if not _in_sitemap_folder(u, sm)}
-        sectional += [u for urls in lists for u in urls if u not in own]
+        sectional.append([u for urls in lists for u in urls if u not in own])
         if cand := _sitemap_pick([u for urls in lists for u in urls if u in own], profile, base):
             return cand, input_url
 
@@ -900,15 +900,20 @@ def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str
         logger.debug("Found via common path: %s", candidate_url)
         return _past_hub(candidate_url, "", profile, base), input_url
 
-    if cand := _sitemap_pick(sectional, profile, base):
-        return cand, input_url
+    # Batch by batch, as above: each gets its own allowance of off-topic pages.
+    for urls in sectional:
+        if cand := _sitemap_pick(urls, profile, base):
+            return cand, input_url
     return input_url, None
 
 
 def _in_sitemap_folder(url: str, sitemap: str) -> bool:
     """Whether ``url`` lies under the folder of a sitemap filed below the root ("/wirecutter/")."""
     folder = urlsplit(sitemap).path.rsplit("/", 1)[0]
-    return bool(folder) and urlsplit(url).path.startswith(folder + "/")
+    # A locale folder ("/en/sitemap.xml") is the whole site in one language, not a section.
+    if not folder or _LOCALE_SEGMENT.fullmatch(folder.strip("/")):
+        return False
+    return urlsplit(url).path.startswith(folder + "/")
 
 
 def _sitemap_pick(urls: list[str], profile: DocumentProfile, base: str) -> str | None:
