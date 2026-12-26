@@ -658,6 +658,14 @@
     "agb",
     "cgu"
    ],
+   "legal_folders": [
+    "legal",
+    "policies",
+    "policy",
+    "privacy",
+    "terms"
+   ],
+   "locale_segment": "[a-z]{2}(?:[-_][a-z]{2})?",
    "archive_segment": "(?:[a-z0-9_-]*[-_])?(?:archives?|archived)|(?:past|previous|prior|old)-versions?|\\d{4}-\\d{2}-\\d{2}|(?:19|20)\\d{6}"
   },
   "terms": {
@@ -739,6 +747,14 @@
     "agb",
     "cgu"
    ],
+   "legal_folders": [
+    "legal",
+    "policies",
+    "policy",
+    "privacy",
+    "terms"
+   ],
+   "locale_segment": "[a-z]{2}(?:[-_][a-z]{2})?",
    "archive_segment": "(?:[a-z0-9_-]*[-_])?(?:archives?|archived)|(?:past|previous|prior|old)-versions?|\\d{4}-\\d{2}-\\d{2}|(?:19|20)\\d{6}"
   }
  }

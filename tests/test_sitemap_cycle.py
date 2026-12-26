@@ -138,8 +138,8 @@ def test_a_sitemap_index_fetches_its_children_at_once_and_keeps_their_order(monk
 
 
 def _sitemap_site(monkeypatch, page_text):
-    """A site whose homepage links nothing and whose sitemap lists only an airport page."""
-    airport = "https://e.com/airport/no/tos.ar.html"
+    """A site whose homepage links nothing and whose sitemap lists one page that names the terms."""
+    airport = "https://e.com/legal/tos.ar.html"
     sitemap = f"<urlset {_NS}><url><loc>{airport}</loc></url></urlset>".encode()
 
     def get(url, timeout=5):
@@ -158,7 +158,7 @@ def _sitemap_site(monkeypatch, page_text):
 
 
 def test_a_sitemap_page_with_no_policy_words_is_skipped(monkeypatch):
-    # booking.com's Tromso airport page: "tos" in the URL, flights and hotels in the text.
+    # As booking.com's Tromso airport page: "tos" in the URL, flights and hotels in the text.
     _sitemap_site(monkeypatch, "Flights to Tromso. Hotels near the airport. Car rental. " * 40)
     assert discovery.resolve_document_url("https://e.com/", "terms")[0] == "https://e.com/legal"
 
@@ -194,6 +194,11 @@ def test_an_abbreviation_names_the_document_only_as_a_whole_segment():
     # ebay.com's sitemap: a clothing listing; yandex.ru's: a pharmacy product.
     for url in ("https://e.com/b/AGB-Polyester-Clothing-for-Women/15724/bn_3988555", "https://e.com/health/pills/product/x-stop-tos-30324"):
         assert not discovery._names_document(url, terms), url
+    # An abbreviation is also a code: booking.com lists Tromsø's and Augsburg's airports.
+    for url in ("https://e.com/airport/no/tos.ar.html", "https://e.com/airport/de/agb.bg.html", "https://e.com/shop/eula"):
+        assert not discovery._names_document(url, terms), url
+    for url in ("https://e.com/en-us/legal/tos", "https://e.com/policies/eula/", "https://e.com/terms/tos.html"):
+        assert discovery._names_document(url, terms), url
     # Full names inside a slug still count, and so does a segment that is the word itself.
     assert discovery._names_document("https://e.com/legal/terms-of-service-europe", terms)
     assert discovery._names_document("https://e.com/agb-shop/terms", terms)
