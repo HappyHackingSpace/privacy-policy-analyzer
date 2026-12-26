@@ -12,6 +12,7 @@ from urllib.parse import unquote, urldefrag, urljoin, urlparse, urlsplit, urluns
 from bs4 import BeautifulSoup
 
 from clause.fetching import MAX_DOWNLOAD_BYTES, _fetch_text, _head_ok, _http_get, _response_text
+from clause.flows import _service_name
 from clause.thirdparty import registrable_domain
 
 # Discovery used to print these to stderr on every run; they are for debugging only.
@@ -733,6 +734,36 @@ def _off_topic(url: str) -> bool:
     return len(text) >= _JUDGE_MIN_CHARS and not _POLICY_WORDS.search(text)
 
 
+_MAX_PARENT_TRIES = 2
+
+
+def _parent_document(
+    links: list[tuple[str, str]], profile: DocumentProfile, site: str, hub_score: tuple[int, int, int]
+) -> str | None:
+    """A link on a hub to the parent company's document that covers this site, if any.
+
+    mailchimp.com's /legal/ hub links "Privacy" to Intuit's statement. A reCAPTCHA notice
+    links Google's "Privacy Policy" just as plainly, so the page must name this site.
+    """
+    if not (brand := _service_name(site)):
+        return None
+    names_site = re.compile(rf"\b{re.escape(brand)}\b", re.IGNORECASE)
+    bare = _get_url_priority(profile.doc_type, profile)
+    scored = sorted(
+        (score, u)
+        for u, t in links
+        if (score := _score_candidate(u, t, profile, site))[0] == 1
+        and not _is_archived(u)
+        and score[1] <= bare
+        and score[1:] < hub_score[1:]
+    )
+    for _score, u in scored[:_MAX_PARENT_TRIES]:
+        resp = _http_get(u)
+        if resp and names_site.search(_response_text(resp) or ""):
+            return u
+    return None
+
+
 def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -> str:
     """The document a weak pick links to, or the pick itself.
 
@@ -770,11 +801,12 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
     # Same host as the hub or the site: legal.yahoo.com's terms link a regional shop's
     # terms (tw.buy.yahoo.com) under an exact "Terms of Service" label.
     hosts = {urlsplit(landed).hostname, urlsplit(site).hostname}
+    links = _collect_link_candidates(resp.text, landed, limit=100, profile=profile)
     # Ties keep page order: a hub lists its main document first (slack.com: user terms, then API terms).
     better = sorted(
         (
             (_score_candidate(u, t, profile, site), u)
-            for u, t in _collect_link_candidates(resp.text, landed, limit=100, profile=profile)
+            for u, t in links
             # A link to a section of this page ("/legal/#privacy") is the same document.
             if urldefrag(u)[0].rstrip("/") != here and urlsplit(u).hostname in hosts
         ),
@@ -782,8 +814,9 @@ def _past_hub(url: str, anchor_text: str, profile: DocumentProfile, site: str) -
     )
     # Every target is checked, even a strong one: a dead link must not replace a live hub.
     # A hub served in the visitor's language (spotify.com's, in Turkey) links that locale's copy.
-    target = _first_verified([u for s, u in better if s < score][:5])
-    return _default_locale(target) if target else url
+    if target := _first_verified([u for s, u in better if s < score][:5]):
+        return _default_locale(target)
+    return _parent_document(links, profile, site, score) or url
 
 
 def resolve_document_url(input_url: str, doc_type: str = "privacy") -> tuple[str, str | None]:

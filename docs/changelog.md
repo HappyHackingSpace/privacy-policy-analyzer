@@ -108,6 +108,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- A legal hub that links its parent company's policy leads to it when that policy names the site: mailchimp.com's
+  privacy resolves to Intuit's statement instead of the `/legal/` hub. CLI and library only; the extension has
+  permission for the site's own domain alone.
 - A path with a news date (`/22-04-13/`, `/2022/04/13/`) is an article, not a legal document, in the CLI and the
   extension: corriere.it's terms no longer resolve to a medical Q&A whose slug is "tos".
 - An exact label in another language ("Regulamin", "Datenschutz", "Gizlilik Politikası") counts like "Privacy
